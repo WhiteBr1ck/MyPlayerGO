@@ -70,6 +70,12 @@ func TestLatest(t *testing.T) {
 			{"name":"MyPlayerGO-0.2.0-macos-arm64.dmg","browser_download_url":"%[1]s/mac-arm64","size":%[2]d,"digest":"sha256:%[3]s"},
 			{"name":"MyPlayerGO-0.2.0-macos-universal.dmg","browser_download_url":"%[1]s/mac-uni","size":%[2]d,"digest":"sha256:%[3]s"}]}`, srv.URL, len(payload), sha(payload))
 	})
+	mux.HandleFunc("/mac-dual", func(w http.ResponseWriter, r *http.Request) {
+		fmt.Fprintf(w, `{"tag_name":"v0.2.0","assets":[
+			{"name":"MyPlayerGO-0.2.0-macos-arm64.dmg","browser_download_url":"%[1]s/mac-arm64","size":%[2]d,"digest":"sha256:%[3]s"},
+			{"name":"MyPlayerGO-0.2.0-macos-x64.dmg","browser_download_url":"%[1]s/mac-x64","size":%[2]d,"digest":"sha256:%[3]s"},
+			{"name":"MyPlayerGO-0.2.0-macos-universal.dmg","browser_download_url":"%[1]s/mac-uni","size":%[2]d,"digest":"sha256:%[3]s"}]}`, srv.URL, len(payload), sha(payload))
+	})
 	mux.HandleFunc("/sumfile", func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprintf(w, `{"tag_name":"0.3.0","assets":[
 			{"name":"MyPlayerGO-0.3.0-windows-x64-setup.exe","browser_download_url":"%[1]s/setup","size":%[2]d},
@@ -120,6 +126,14 @@ func TestLatest(t *testing.T) {
 	rel, err = LatestFor(ctx, srv.Client(), srv.URL+"/digest", "darwin", "amd64")
 	if err != nil || rel.Version != "0.2.0" || rel.Asset == nil || rel.Asset.URL != srv.URL+"/mac-uni" || rel.Asset.SHA256 != sha(payload) {
 		t.Fatalf("darwin amd64 universal fallback: %+v %v", rel, err)
+	}
+	rel, err = LatestFor(ctx, srv.Client(), srv.URL+"/mac-dual", "darwin", "amd64")
+	if err != nil || rel.Version != "0.2.0" || rel.Asset == nil || rel.Asset.URL != srv.URL+"/mac-x64" || rel.Asset.SHA256 != sha(payload) {
+		t.Fatalf("darwin amd64 x64 native match: %+v %v", rel, err)
+	}
+	rel, err = LatestFor(ctx, srv.Client(), srv.URL+"/mac-dual", "darwin", "arm64")
+	if err != nil || rel.Version != "0.2.0" || rel.Asset == nil || rel.Asset.URL != srv.URL+"/mac-arm64" || rel.Asset.SHA256 != sha(payload) {
+		t.Fatalf("darwin arm64 ignores x64: %+v %v", rel, err)
 	}
 	rel, err = LatestFor(ctx, srv.Client(), srv.URL+"/sumfile", "windows", "amd64")
 	if err != nil || rel.Version != "0.3.0" || rel.Asset == nil || rel.Asset.SHA256 != sha(payload) {
@@ -195,6 +209,31 @@ func TestMatchWindowsAsset(t *testing.T) {
 	for _, c := range cases {
 		if got := matchAsset(c.name, "0.0.17", "windows", c.arch); got != c.want {
 			t.Errorf("%s on %s: %d, want %d", c.name, c.arch, got, c.want)
+		}
+	}
+}
+
+func TestMatchMacAsset(t *testing.T) {
+	cases := []struct {
+		name, arch string
+		want       int
+	}{
+		{"MyPlayerGO-0.0.19-macos-arm64.dmg", "arm64", 2},
+		{"MyPlayerGO-0.0.19-macos-x64.dmg", "arm64", 0},
+		{"MyPlayerGO-0.0.19-macos-amd64.dmg", "arm64", 0},
+		{"MyPlayerGO-0.0.19-macos-universal.dmg", "arm64", 1},
+		{"MyPlayerGO-0.0.19-macos-x64.dmg", "amd64", 2},
+		{"MyPlayerGO-0.0.19-macos-X64.dmg", "amd64", 2},
+		{"MyPlayerGO-0.0.19-macos-amd64.dmg", "amd64", 2},
+		{"MyPlayerGO-0.0.19-macos-arm64.dmg", "amd64", 0},
+		{"MyPlayerGO-0.0.19-macos-universal.dmg", "amd64", 1},
+		{"MyPlayerGO-0.0.19-macos-x64.zip", "amd64", 0},
+		{"MyPlayerGO-0.0.18-macos-x64.dmg", "amd64", 0},
+		{"MyPlayerGO-0.0.19-windows-x64-setup.exe", "amd64", 0},
+	}
+	for _, c := range cases {
+		if got := matchAsset(c.name, "0.0.19", "darwin", c.arch); got != c.want {
+			t.Errorf("%s on darwin/%s: %d, want %d", c.name, c.arch, got, c.want)
 		}
 	}
 }

@@ -1,14 +1,64 @@
 #!/usr/bin/env bash
 # Build pinned FFmpeg (with Vulkan + libplacebo), libbluray 1.5.1, and patched
-# libmpv (+ mpv CLI helper) for macOS arm64 with Vulkan/MoltenVK (gpu-next +
-# macvk --wid embedding) and HTTP Blu-ray support.
+# libmpv (+ mpv CLI helper) for macOS (arm64 or x86_64) with Vulkan/MoltenVK
+# (gpu-next + macvk --wid embedding) and HTTP Blu-ray support.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../../.." && pwd)"
 
-BREW_PREFIX="${BREW_PREFIX:-$(command -v brew >/dev/null 2>&1 && brew --prefix || echo /opt/homebrew)}"
+RAW_ARCH="${TARGET_ARCH:-$(uname -m)}"
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --arch)
+      if [ $# -lt 2 ]; then
+        echo "usage: $0 [--arch <arm64|x64|amd64|x86_64>]" >&2
+        exit 1
+      fi
+      RAW_ARCH="$2"
+      shift 2
+      ;;
+    --arch=*)
+      RAW_ARCH="${1#--arch=}"
+      shift
+      ;;
+    *)
+      echo "usage: $0 [--arch <arm64|x64|amd64|x86_64>]" >&2
+      exit 1
+      ;;
+  esac
+done
+
+case "$RAW_ARCH" in
+  arm64|aarch64)
+    TARGET_ARCH="arm64"
+    DEFAULT_BREW_PREFIX="/opt/homebrew"
+    ;;
+  x86_64|amd64|x64)
+    TARGET_ARCH="x86_64"
+    DEFAULT_BREW_PREFIX="/usr/local"
+    ;;
+  *)
+    echo "error: unsupported macOS architecture '$RAW_ARCH' (expected arm64 or x86_64)" >&2
+    exit 1
+    ;;
+esac
+
+if [ "$(uname -m)" != "$TARGET_ARCH" ]; then
+  echo "error: build-libmpv.sh builds natively for '$TARGET_ARCH', but host is '$(uname -m)' (run on an $TARGET_ARCH Mac or under arch -$TARGET_ARCH)" >&2
+  exit 1
+fi
+
+if [ -z "${BREW_PREFIX:-}" ]; then
+  if command -v brew >/dev/null 2>&1; then
+    BREW_PREFIX="$(brew --prefix)"
+  elif [ -x "$DEFAULT_BREW_PREFIX/bin/brew" ]; then
+    BREW_PREFIX="$("$DEFAULT_BREW_PREFIX/bin/brew" --prefix)"
+  else
+    BREW_PREFIX="$DEFAULT_BREW_PREFIX"
+  fi
+fi
 export PATH="$BREW_PREFIX/bin:$BREW_PREFIX/sbin:$PATH"
 
 MPV_REPO="${MPV_REPO:-https://github.com/mpv-player/mpv.git}"
@@ -33,6 +83,10 @@ for tool in git curl tar shasum patch make meson ninja pkgconf clang swiftc; do
     exit 1
   fi
 done
+if [ "$TARGET_ARCH" = "x86_64" ] && ! command -v nasm >/dev/null 2>&1 && ! command -v yasm >/dev/null 2>&1; then
+  echo "error: nasm or yasm is required for x86_64 FFmpeg builds (install nasm via Homebrew)" >&2
+  exit 1
+fi
 
 for patch in "$PATCH_HTTP_BLURAY" "$PATCH_MACVK_WID" "$PATCH_DISPLAYLINK" "$PATCH_FFMPEG_VK"; do
   if [ ! -f "$patch" ]; then
@@ -98,10 +152,15 @@ git -C "$SRC_DIR" apply "$PATCH_DISPLAYLINK"
 
 rm -rf "$FFMPEG_BUILD_DIR" "$BLURAY_MESON_DIR" "$MESON_DIR" "$OUT_DIR"
 
-export PKG_CONFIG_PATH="$OUT_DIR/lib/pkgconfig:$BREW_PREFIX/opt/openssl@4/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig:$BREW_PREFIX/share/pkgconfig:${PKG_CONFIG_PATH:-}"
+export PKG_CONFIG_PATH="$OUT_DIR/lib/pkgconfig:$BREW_PREFIX/opt/openssl@4/lib/pkgconfig:$BREW_PREFIX/opt/openssl@3/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig:$BREW_PREFIX/share/pkgconfig:${PKG_CONFIG_PATH:-}"
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-14.0}"
 
-echo "==> Building FFmpeg $FFMPEG_VERSION (with Vulkan + libplacebo) from source..."
+FFMPEG_ARCH_ARGS=()
+if [ "$TARGET_ARCH" = "arm64" ]; then
+  FFMPEG_ARCH_ARGS+=(--enable-neon)
+fi
+
+echo "==> Building FFmpeg $FFMPEG_VERSION ($TARGET_ARCH, with Vulkan + libplacebo) from source..."
 mkdir -p "$FFMPEG_BUILD_DIR"
 (
   cd "$FFMPEG_BUILD_DIR"
@@ -139,7 +198,7 @@ mkdir -p "$FFMPEG_BUILD_DIR"
     --disable-sdl2 \
     --disable-libxcb \
     --disable-xlib \
-    --enable-neon
+    "${FFMPEG_ARCH_ARGS[@]}"
   make -j"$(sysctl -n hw.ncpu)"
   make install
 )
@@ -237,6 +296,11 @@ echo "==> libmpv dynamic dependencies:"
 otool -L "$DYLIB"
 for target in "$DYLIB" "$OUT_DIR/bin/mpv"; do
   [ -f "$target" ] || continue
+  GOT_ARCHS="$(lipo -archs "$target")"
+  if [ "$GOT_ARCHS" != "$TARGET_ARCH" ]; then
+    echo "error: expected $target architecture '$TARGET_ARCH', got '$GOT_ARCHS'" >&2
+    exit 1
+  fi
   if ! otool -L "$target" | grep -F "$OUT_DIR/lib/libbluray" >/dev/null; then
     if ! otool -L "$target" | grep -F "@rpath/libbluray" >/dev/null; then
       echo "error: $target is not linked against libbluray built in $OUT_DIR" >&2

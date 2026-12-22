@@ -1,33 +1,76 @@
 #!/usr/bin/env bash
-# Build MyPlayerGO.app (darwin/arm64) with embedded frontend, pure-Go binary,
-# self-contained libmpv + MoltenVK Frameworks, and optional install to ~/Applications.
+# Build MyPlayerGO.app (darwin/arm64 or darwin/amd64) with embedded frontend,
+# pure-Go binary, self-contained libmpv + MoltenVK Frameworks, and optional
+# install to ~/Applications.
 
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
 
-BREW_PREFIX="${BREW_PREFIX:-$(command -v brew >/dev/null 2>&1 && brew --prefix || echo /opt/homebrew)}"
+RAW_ARCH="${TARGET_ARCH:-$(uname -m)}"
+INSTALL_APP=0
+SKIP_FRONTEND=0
+MAKE_DMG=1
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --install) INSTALL_APP=1; shift ;;
+    --skip-frontend) SKIP_FRONTEND=1; shift ;;
+    --no-dmg) MAKE_DMG=0; shift ;;
+    --arch)
+      if [ $# -lt 2 ]; then
+        echo "usage: $0 [--install] [--skip-frontend] [--no-dmg] [--arch <arm64|x64|amd64|x86_64>]" >&2
+        exit 1
+      fi
+      RAW_ARCH="$2"
+      shift 2
+      ;;
+    --arch=*)
+      RAW_ARCH="${1#--arch=}"
+      shift
+      ;;
+    *)
+      echo "usage: $0 [--install] [--skip-frontend] [--no-dmg] [--arch <arm64|x64|amd64|x86_64>]" >&2
+      exit 1
+      ;;
+  esac
+done
+
+case "$RAW_ARCH" in
+  arm64|aarch64)
+    GO_ARCH="arm64"
+    DMG_ARCH="arm64"
+    LIPO_ARCH="arm64"
+    DEFAULT_BREW_PREFIX="/opt/homebrew"
+    ;;
+  x86_64|amd64|x64)
+    GO_ARCH="amd64"
+    DMG_ARCH="x64"
+    LIPO_ARCH="x86_64"
+    DEFAULT_BREW_PREFIX="/usr/local"
+    ;;
+  *)
+    echo "error: unsupported macOS architecture '$RAW_ARCH' (expected arm64 or x86_64)" >&2
+    exit 1
+    ;;
+esac
+
+if [ -z "${BREW_PREFIX:-}" ]; then
+  if [ "$LIPO_ARCH" = "$(uname -m)" ] && command -v brew >/dev/null 2>&1; then
+    BREW_PREFIX="$(brew --prefix)"
+  elif [ -x "$DEFAULT_BREW_PREFIX/bin/brew" ]; then
+    BREW_PREFIX="$("$DEFAULT_BREW_PREFIX/bin/brew" --prefix)"
+  else
+    BREW_PREFIX="$DEFAULT_BREW_PREFIX"
+  fi
+fi
 export PATH="$HOME/.local/bin:$BREW_PREFIX/bin:$BREW_PREFIX/sbin:$PATH"
 
 LIBMPV_PREFIX="${LIBMPV_PREFIX:-$REPO_ROOT/dist/libmpv-macos}"
 APP_OUT="${APP_OUT:-$REPO_ROOT/dist/MyPlayerGO.app}"
 BUNDLE_ID="${BUNDLE_ID:-io.github.whitebr1ck.myplayergo}"
-INSTALL_APP=0
-SKIP_FRONTEND=0
-MAKE_DMG=1
-
-for arg in "$@"; do
-  case "$arg" in
-    --install) INSTALL_APP=1 ;;
-    --skip-frontend) SKIP_FRONTEND=1 ;;
-    --no-dmg) MAKE_DMG=0 ;;
-    *)
-      echo "usage: $0 [--install] [--skip-frontend] [--no-dmg]" >&2
-      exit 1
-      ;;
-  esac
-done
+MIN_MACOS_VERSION="${MIN_MACOS_VERSION:-${MACOSX_DEPLOYMENT_TARGET:-14.0}}"
 
 VERSION="$(tr -d '[:space:]' < "$REPO_ROOT/VERSION")"
 if [ -z "$VERSION" ]; then
@@ -83,7 +126,7 @@ mkdir -p \
   "$APP_OUT/Contents/Resources/vulkan/icd.d" \
   "$APP_OUT/Contents/Resources/runtime/mediainfo"
 
-echo "==> Building Go binary (darwin/arm64, CGO_ENABLED=0)..."
+echo "==> Building Go binary (darwin/${GO_ARCH}, CGO_ENABLED=0)..."
 LDFLAGS="-s -w -X github.com/WhiteBr1ck/MyPlayerGO/internal/buildinfo.Version=${VERSION}"
 if [ -n "${TMDB_KEY:-}" ]; then
   LDFLAGS="${LDFLAGS} -X github.com/WhiteBr1ck/MyPlayerGO/internal/scrape.BuiltinTMDBKey=${TMDB_KEY}"
@@ -93,7 +136,7 @@ else
 fi
 (
   cd "$REPO_ROOT"
-  CGO_ENABLED=0 GOOS=darwin GOARCH=arm64 go build \
+  CGO_ENABLED=0 GOOS=darwin GOARCH="$GO_ARCH" go build \
     -trimpath \
     -ldflags="$LDFLAGS" \
     -o "$APP_OUT/Contents/MacOS/MyPlayerGO" \
@@ -227,7 +270,7 @@ cat > "$APP_OUT/Contents/Info.plist" <<EOF
   <key>LSApplicationCategoryType</key>
   <string>public.app-category.video</string>
   <key>LSMinimumSystemVersion</key>
-  <string>14.0</string>
+  <string>${MIN_MACOS_VERSION}</string>
   <key>NSHighResolutionCapable</key>
   <true/>
   <key>NSSupportsAutomaticGraphicsSwitching</key>
@@ -653,6 +696,20 @@ for base, real_src in bundled_sources.items():
 print(f"Relocated {len(bundled_sources)} dylibs into {frameworks_dir}")
 PYEOF
 
+echo "==> Verifying bundled Mach-O architectures ($LIPO_ARCH)..."
+for bin in \
+  "$APP_OUT/Contents/MacOS/MyPlayerGO" \
+  "$APP_OUT/Contents/MacOS/mpv" \
+  "$APP_OUT/Contents/Resources/runtime/mediainfo/mediainfo" \
+  "$APP_OUT/Contents/Frameworks/"*.dylib; do
+  [ -f "$bin" ] || continue
+  GOT_ARCHS="$(lipo -archs "$bin")"
+  if [ "$GOT_ARCHS" != "$LIPO_ARCH" ]; then
+    echo "error: expected $bin architecture '$LIPO_ARCH', got '$GOT_ARCHS'" >&2
+    exit 1
+  fi
+done
+
 echo "==> Ad-hoc code signing bundle (inside-out)..."
 for dylib in "$APP_OUT/Contents/Frameworks/"*.dylib; do
   codesign --force --sign - "$dylib" 2>/dev/null
@@ -670,7 +727,7 @@ codesign --verify --deep --strict "$APP_OUT"
 echo "==> Verifying HTTP Blu-ray marker in bundled libmpv..."
 LC_ALL=C grep -aFq "Opening Blu-ray folder over HTTP." "$APP_OUT/Contents/Frameworks/libmpv.2.dylib"
 
-if [ -x "$APP_OUT/Contents/MacOS/mpv" ]; then
+if [ -x "$APP_OUT/Contents/MacOS/mpv" ] && [ "$(uname -m)" = "$LIPO_ARCH" ]; then
   echo "==> Verifying libplacebo avfilter in bundled mpv..."
   "$APP_OUT/Contents/MacOS/mpv" --no-config --vf=help | grep -F "  libplacebo " >/dev/null
 fi
@@ -679,7 +736,7 @@ echo "==> Bundle size:"
 du -sh "$APP_OUT"
 
 if [ "$MAKE_DMG" -eq 1 ]; then
-  DMG_OUT="$REPO_ROOT/dist/MyPlayerGO-${VERSION}-macos-arm64.dmg"
+  DMG_OUT="${DMG_OUT:-$REPO_ROOT/dist/MyPlayerGO-${VERSION}-macos-${DMG_ARCH}.dmg}"
   echo "==> Packaging disk image at $DMG_OUT..."
   rm -f "$DMG_OUT" "$DMG_OUT.sha256"
   DMG_STAGE="$(mktemp -d)"

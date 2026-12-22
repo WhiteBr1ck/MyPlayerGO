@@ -3,7 +3,7 @@
 // installs it silently and starts the app again.
 //
 // A release carries MyPlayerGO-<version>-windows-x64-setup.exe (and
-// MyPlayerGO-<version>-macos-arm64.dmg) with its SHA-256: GitHub's
+// MyPlayerGO-<version>-macos-arm64.dmg / macos-x64.dmg) with its SHA-256: GitHub's
 // own asset digest, or a <installer>.sha256 / SHA256SUMS.txt asset
 // (scripts/README.md).
 package update
@@ -84,7 +84,7 @@ type ghRelease struct {
 
 var (
 	winSetupName = regexp.MustCompile(`(?i)^MyPlayerGO-v?(\d+\.\d+\.\d+[0-9A-Za-z.+-]*)-windows-(x64|arm64)-setup\.exe$`)
-	macDmgName   = regexp.MustCompile(`(?i)^MyPlayerGO-v?(\d+\.\d+\.\d+[0-9A-Za-z.+-]*)-macos-(arm64|amd64|universal)\.dmg$`)
+	macDmgName   = regexp.MustCompile(`(?i)^MyPlayerGO-v?(\d+\.\d+\.\d+[0-9A-Za-z.+-]*)-macos-(arm64|x64|amd64|universal)\.dmg$`)
 )
 
 // matchAsset reports whether name is an installable update asset for
@@ -107,7 +107,7 @@ func matchAsset(name, version, goos, goarch string) int {
 			return 0
 		}
 		arch := strings.ToLower(m[2])
-		if arch == goarch {
+		if arch == goarch || (goarch == "amd64" && arch == "x64") {
 			return 2
 		}
 		if arch == "universal" {
