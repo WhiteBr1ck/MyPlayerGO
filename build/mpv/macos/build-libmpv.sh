@@ -155,6 +155,8 @@ rm -rf "$FFMPEG_BUILD_DIR" "$BLURAY_MESON_DIR" "$MESON_DIR" "$OUT_DIR"
 export PKG_CONFIG_PATH="$OUT_DIR/lib/pkgconfig:$BREW_PREFIX/opt/openssl@4/lib/pkgconfig:$BREW_PREFIX/opt/openssl@3/lib/pkgconfig:$BREW_PREFIX/lib/pkgconfig:$BREW_PREFIX/share/pkgconfig:${PKG_CONFIG_PATH:-}"
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-14.0}"
 
+# Empty on x86_64; macOS' bash 3.2 calls an empty array unbound under set -u,
+# hence the ${a[@]+...} where it is used.
 FFMPEG_ARCH_ARGS=()
 if [ "$TARGET_ARCH" = "arm64" ]; then
   FFMPEG_ARCH_ARGS+=(--enable-neon)
@@ -198,7 +200,7 @@ mkdir -p "$FFMPEG_BUILD_DIR"
     --disable-sdl2 \
     --disable-libxcb \
     --disable-xlib \
-    "${FFMPEG_ARCH_ARGS[@]}"
+    ${FFMPEG_ARCH_ARGS[@]+"${FFMPEG_ARCH_ARGS[@]}"}
   make -j"$(sysctl -n hw.ncpu)"
   make install
 )
