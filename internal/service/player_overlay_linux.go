@@ -16,11 +16,11 @@ const (
 	playerNeedsCurtain = true
 )
 
-var darkButtonsOnce sync.Once
+var titleButtonsOnce sync.Once
 
-// darkWindowButtons: GTK draws the title buttons in the desktop's theme, and
-// a light one's are lost on the player's dark bar.
-func darkWindowButtons(w *mygo.Window) {
-	darkButtonsOnce.Do(func() { _ = mygo.Theme.SetGTKCSS(winx.DarkButtonsCSS) })
-	mygo.RunOnMain(func() { winx.DarkButtons(w.NativeHandle()) })
+// playerButtonsTheme: mygo leaves the title buttons in the desktop's theme on
+// Linux, and a light one's are lost on the player's dark bar.
+func playerButtonsTheme(w *mygo.Window, t mygo.ThemeSource) {
+	titleButtonsOnce.Do(func() { _ = mygo.Theme.SetGTKCSS(winx.TitleButtonsCSS) })
+	mygo.RunOnMain(func() { winx.TitleButtons(w.NativeHandle(), t == mygo.ThemeDark) })
 }

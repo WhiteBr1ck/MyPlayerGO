@@ -34,6 +34,7 @@ var gdkCalls struct {
 	moveDrag  func(window uintptr, button, x, y int32, time uint32)
 	style     func(widget uintptr) uintptr
 	addClass  func(style uintptr, class string)
+	dropClass func(style uintptr, class string)
 	isX11Type func() uintptr
 	display   func() uintptr
 	isA       func(instance, typ uintptr) bool
@@ -63,6 +64,7 @@ func loadGDK() error {
 			{gtk, &g.moveDrag, "gtk_window_begin_move_drag"},
 			{gtk, &g.style, "gtk_widget_get_style_context"},
 			{gtk, &g.addClass, "gtk_style_context_add_class"},
+			{gtk, &g.dropClass, "gtk_style_context_remove_class"},
 			{gdk, &g.xid, "gdk_x11_window_get_xid"},
 			{gdk, &g.isX11Type, "gdk_x11_display_get_type"},
 			{gdk, &g.display, "gdk_display_get_default"},
@@ -102,19 +104,30 @@ func xwindow(gtkWindow uintptr) (xproto.Window, error) {
 	return xproto.Window(g.xid(w)), nil
 }
 
-// DarkButtonsCSS draws the title buttons of windows marked by DarkButtons for
-// a dark title bar, whatever the desktop's theme.
-const DarkButtonsCSS = `
+// TitleButtonsCSS draws the title buttons of windows marked by TitleButtons for
+// a dark or a light title bar, whatever the desktop's theme.
+const TitleButtonsCSS = `
+window.mpg-light headerbar.mygo-window-controls button { color: #1c1c1e; background: none; border-color: transparent; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; }
+window.mpg-light headerbar.mygo-window-controls button:hover { background: rgba(0,0,0,.08); }
+window.mpg-light headerbar.mygo-window-controls button:active { background: rgba(0,0,0,.14); }
+window.mpg-light headerbar.mygo-window-controls button:backdrop { color: rgba(0,0,0,.5); }
 window.mpg-dark headerbar.mygo-window-controls button { color: #fff; background: none; border-color: transparent; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; }
 window.mpg-dark headerbar.mygo-window-controls button:hover { background: rgba(255,255,255,.14); }
 window.mpg-dark headerbar.mygo-window-controls button:active { background: rgba(255,255,255,.22); }
 window.mpg-dark headerbar.mygo-window-controls button:backdrop { color: rgba(255,255,255,.6); }`
 
-// DarkButtons marks a GtkWindow for DarkButtonsCSS. UI thread only.
-func DarkButtons(gtkWindow uintptr) {
-	if gtkWindow != 0 && loadGDK() == nil {
-		gdkCalls.addClass(gdkCalls.style(gtkWindow), "mpg-dark")
+// TitleButtons marks a GtkWindow for TitleButtonsCSS. UI thread only.
+func TitleButtons(gtkWindow uintptr, dark bool) {
+	if gtkWindow == 0 || loadGDK() != nil {
+		return
 	}
+	add, drop := "mpg-light", "mpg-dark"
+	if dark {
+		add, drop = drop, add
+	}
+	s := gdkCalls.style(gtkWindow)
+	gdkCalls.dropClass(s, drop)
+	gdkCalls.addClass(s, add)
 }
 
 // StartWindowDrag hands a pressed left button to the window manager's move,
