@@ -73,16 +73,13 @@ jobs:
 
           def md_inline_to_html(text: str) -> str:
               escaped = html.escape(text, quote=False)
-              # Inline code
-              escaped = re.sub(r"`([^`]+)`", r"<code></code>", escaped)
-              # Links [label](url)
+              escaped = re.sub(r"`([^`]+)`", r"<code>\1</code>", escaped)
               escaped = re.sub(
                   r"\[([^\]]+)\]\((https?://[^)\s]+)\)",
-                  r'<a href=""></a>',
+                  r'<a href="\2">\1</a>',
                   escaped,
               )
-              # Bold **text**
-              escaped = re.sub(r"\*\*([^*]+)\*\*", r"<b></b>", escaped)
+              escaped = re.sub(r"\*\*([^*]+)\*\*", r"<b>\1</b>", escaped)
               return escaped
 
           def md_to_telegram_html(md: str, max_len: int = 3400) -> str:
@@ -112,20 +109,15 @@ jobs:
                       continue
                   lines.append(md_inline_to_html(line))
 
-              out = "
-".join(lines).strip()
+              out = "\n".join(lines).strip()
               if len(out) > max_len:
-                  out = out[:max_len].rsplit("
-", 1)[0].rstrip() + "
-…（完整更新内容请点击下方按钮查看）"
+                  out = out[:max_len].rsplit("\n", 1)[0].rstrip() + "\n…（完整更新内容请点击下方按钮查看）"
               return out
 
           badge = "🧪 测试版发布" if prerelease else "🎬 新版本发布"
           header = f"{badge}｜<b>MyPlayerGO {html.escape(name, quote=False)}</b>"
           formatted_body = md_to_telegram_html(body) if body else "点击下方按钮查看完整更新说明并下载安装包。"
-          text = f"{header}
-
-{formatted_body}"
+          text = f"{header}\n\n{formatted_body}"
 
           payload = {
               "chat_id": chat_id,
