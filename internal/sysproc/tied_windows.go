@@ -31,7 +31,11 @@ var tiedJob = sync.OnceValues(func() (windows.Handle, error) {
 // Tied prepares cmd to end with this process, even after a crash: start it
 // with StartTied and end it with KillTied. It has no window.
 func Tied(cmd *exec.Cmd) *exec.Cmd {
-	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: CreateNoWindow}
+	var flags uint32
+	if cmd.SysProcAttr != nil {
+		flags = cmd.SysProcAttr.CreationFlags
+	}
+	cmd.SysProcAttr = &syscall.SysProcAttr{HideWindow: true, CreationFlags: flags | CreateNoWindow}
 	return cmd
 }
 
