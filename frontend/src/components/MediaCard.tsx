@@ -83,6 +83,7 @@ export const PlayOrb: React.FC<{ size?: number; onPlay?: () => void }> = ({ size
  * generated gradient. Wide cards prefer a backdrop; with only a poster they
  * show it over a blurred wash of itself. */
 export const Art: React.FC<{ item: MediaItem; aspect: 'poster' | 'wide'; bare?: boolean }> = ({ item, aspect, bare }) => {
+  if (aspect === 'wide' && item.artTries?.length) return <TriedArt key={item.artTries[0]} item={item} tries={item.artTries} bare={bare} />;
   if (aspect === 'wide' && item.backdropUrl) {
     return <img src={item.backdropUrl} alt="" draggable={false} loading="lazy" className="media-art h-full w-full object-cover" />;
   }
@@ -97,6 +98,13 @@ export const Art: React.FC<{ item: MediaItem; aspect: 'poster' | 'wide'; bare?: 
   if (item.posterUrl) return <img src={item.posterUrl} alt="" draggable={false} loading="lazy" className="media-art h-full w-full object-cover" />;
   if (aspect === 'wide') return <FrameArt item={item} bare={bare} />;
   return <PosterArt media={item} aspect={aspect} bare={bare} className="media-art" />;
+};
+
+/** The first of the pictures that loads, else the item's usual one. */
+const TriedArt: React.FC<{ item: MediaItem; tries: string[]; bare?: boolean }> = ({ item, tries, bare }) => {
+  const [i, setI] = React.useState(0);
+  if (i >= tries.length) return <Art item={{ ...item, artTries: undefined }} aspect="wide" bare={bare} />;
+  return <img src={tries[i]} alt="" draggable={false} loading="lazy" onError={() => setI((n) => n + 1)} className="media-art h-full w-full object-cover" />;
 };
 
 /** A wide card of a file without artwork: the generated gradient, with a

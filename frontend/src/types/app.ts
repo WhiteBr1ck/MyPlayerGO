@@ -74,6 +74,8 @@ export interface MediaItem {
   showSeason?: boolean;
   /** A wide image (media-server backdrop) when known. */
   backdropUrl?: string;
+  /** Pictures a wide card tries before those (a history entry's, from its media server). */
+  artTries?: string[];
   /** When it was added or last changed (ms), for 最近添加. */
   modTime?: number;
   posterTheme: {

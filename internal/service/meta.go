@@ -99,6 +99,7 @@ func (a *AppAPI) meta() *metaService {
 			}
 			return scrape.Config{TMDBKey: s.TmdbKey, Language: lang, Region: s.ScrapeRegion, Providers: s.ScrapeProviders, NFOOnline: s.ScrapeNFOOnline}
 		})
+		sc.UseClient(onlineClient(15 * time.Second))
 		ms := &metaService{store: st, sc: sc}
 		sc.OnUpdate = func(key string, m scrape.Meta) {
 			v := ms.view(a, key, m)

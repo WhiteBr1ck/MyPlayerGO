@@ -71,6 +71,9 @@ type Client struct {
 
 var httpClient = &http.Client{Timeout: 60 * time.Second} // the server asks the platforms while we wait
 
+// UseTransport sends the requests through rt (the app's: the system's proxy).
+func UseTransport(rt http.RoundTripper) { httpClient.Transport = rt }
+
 // CleanServer makes a typed address usable ("" when it isn't one).
 func CleanServer(s string) string {
 	s = strings.TrimSpace(s)

@@ -118,6 +118,9 @@ type flightCall struct {
 	err  error
 }
 
+// UseClient makes hc fetch the data and pictures, before the first lookup.
+func (sc *Scraper) UseClient(hc *http.Client) { sc.hc = hc }
+
 func New(store *Store, cfg func() Config) *Scraper {
 	sc := &Scraper{
 		store:     store,

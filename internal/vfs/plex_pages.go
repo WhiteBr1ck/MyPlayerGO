@@ -1268,8 +1268,9 @@ func listPlex(srv store.MountServer, gw, p string) ([]Entry, []Crumb, error) {
 
 // scanPlex lists the newest films and episodes of each library (or show)
 // the user added to the home page.
-func scanPlex(srv store.MountServer, gw string, roots []string) ([]MediaItem, error) {
+func scanPlex(srv store.MountServer, gw string, roots []string) ([]MediaItem, []ScanGap, error) {
 	items := []MediaItem{}
+	var gaps []ScanGap
 	var firstErr error
 	for _, root := range roots {
 		segs := strings.Split(strings.Trim(root, "/"), "/")
@@ -1302,6 +1303,9 @@ func scanPlex(srv store.MountServer, gw string, roots []string) ([]MediaItem, er
 					if firstErr == nil {
 						firstErr = err
 					}
+					if !IsNotFound(err) {
+						gaps = append(gaps, ScanGap{Root: root})
+					}
 					continue
 				}
 				metas = append(metas, mc.Metadata...)
@@ -1314,6 +1318,9 @@ func scanPlex(srv store.MountServer, gw string, roots []string) ([]MediaItem, er
 			if err != nil {
 				if firstErr == nil {
 					firstErr = err
+				}
+				if !IsNotFound(err) {
+					gaps = append(gaps, ScanGap{Root: root})
 				}
 				continue
 			}
@@ -1329,7 +1336,7 @@ func scanPlex(srv store.MountServer, gw string, roots []string) ([]MediaItem, er
 		}
 	}
 	if len(items) == 0 && firstErr != nil {
-		return items, firstErr
+		return items, gaps, firstErr
 	}
-	return items, nil
+	return items, gaps, nil
 }

@@ -13,6 +13,7 @@ import { Icon } from '../components/icons/Icon';
 import { REMOTE_FS, relativeTime, serverType } from '../lib/servers';
 import { isLocalPath, useItemMenus, type MediaPlayOpts } from '../components/menus';
 import { showsScrapedTitle, useMeta, withMeta } from '../lib/meta';
+import { remoteIdOf, serverArt } from '../lib/historyArt';
 import { mediaFromHistory } from './HomeView';
 import { t, useT } from '../i18n';
 import type { HistoryEntry, MediaItem, MetaView, MountServer } from '../types/app';
@@ -29,28 +30,6 @@ function dayLabel(ts: number): string {
   if (diff < 31) return t('history.thisMonth');
   return t('history.earlier');
 }
-
-/** The Jellyfin/Emby item an entry played: recorded, or read from its
- * stream address (entries made before it was recorded). */
-function remoteIdOf(h: HistoryEntry): string {
-  if (h.remoteId) return h.remoteId;
-  const m = /\/(?:Videos|Audio)\/([0-9a-f-]{16,})\//i.exec(h.path);
-  return m ? m[1] : '';
-}
-
-/**
- * An entry's picture: the media server's own artwork (its backdrop, else its
- * still or poster), the library's poster or backdrop, a frame from the file
- * where the setting allows, and the placeholder last.
- */
-const HistoryArt: React.FC<{ h: HistoryEntry; item: MediaItem; server?: MountServer }> = ({ h, item, server }) => {
-  const { gatewayBase } = useApp();
-  const remote = server && (server.protocol === 'Jellyfin' || server.protocol === 'Emby' || server.protocol === 'Plex') ? remoteIdOf(h) : '';
-  const tries = remote && gatewayBase ? ['Backdrop', 'Primary', 'Thumb'].map((t) => `${gatewayBase}/proxy/image/${encodeURIComponent(h.serverId)}/${encodeURIComponent(remote)}?type=${t}&w=480`) : [];
-  const [i, setI] = useState(0);
-  if (i < tries.length) return <img src={tries[i]} alt="" draggable={false} loading="lazy" onError={() => setI((n) => n + 1)} className="h-full w-full object-cover" />;
-  return <Art item={item} aspect="wide" bare />;
-};
 
 /** Where an entry came from: the server (with its mark) or this PC. */
 const Source: React.FC<{ server?: MountServer; serverId?: string; path: string }> = ({ server, serverId, path }) => {
@@ -103,7 +82,7 @@ function discFolderEntry(h: HistoryEntry, server?: MountServer): boolean {
 
 const HistoryRow: React.FC<{ h: HistoryEntry; index: number }> = ({ h, index }) => {
   const tr = useT();
-  const { media, servers, playRawPath, playItem, removeHistory } = useApp();
+  const { media, servers, gatewayBase, playRawPath, playItem, removeHistory } = useApp();
   const m = media.find((x) => x.id === h.mediaId || x.path === h.path);
   const server = servers.find((s) => s.id === h.serverId);
   const base = useMemo(() => {
@@ -112,6 +91,7 @@ const HistoryRow: React.FC<{ h: HistoryEntry; index: number }> = ({ h, index }) 
   }, [m, h, server]);
   const scraped = useMeta(base);
   const item = useMemo(() => withMeta(base, scraped), [base, scraped]);
+  const shown = useMemo(() => ({ ...item, artTries: serverArt(h, servers, gatewayBase) }), [item, h, servers, gatewayBase]);
   const title = entryTitle(base, scraped);
   const pct = h.durationSec > 0 ? Math.min(1, h.positionSec / h.durationSec) : 0;
   const done = pct > 0.95;
@@ -150,7 +130,7 @@ const HistoryRow: React.FC<{ h: HistoryEntry; index: number }> = ({ h, index }) 
       style={{ '--i': index } as React.CSSProperties}
     >
       <div className="relative h-[63px] w-[112px] shrink-0 overflow-hidden rounded-[9px]" style={{ background: 'var(--bg-sunken)' }}>
-        <HistoryArt h={h} item={item} server={server} />
+        <Art item={shown} aspect="wide" bare />
         {pct > 0 && !done && (
           <div className="absolute inset-x-1.5 bottom-1.5 h-[3px] overflow-hidden rounded-full bg-white/35">
             <div className="h-full rounded-full bg-white" style={{ width: `${Math.round(pct * 100)}%` }} />

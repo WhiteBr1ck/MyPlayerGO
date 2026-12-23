@@ -70,7 +70,7 @@ type MediaItem struct {
 	// library scan only); ShowPath the folder of the show it is an episode
 	// of, which the home shows as one poster. ShowSeason: that folder is one
 	// season, better known by its own name.
-	Dir        string `json:"-"`
+	Dir        string `json:"dir,omitempty"`
 	ShowPath   string `json:"showPath,omitempty"`
 	ShowSeason bool   `json:"showSeason,omitempty"`
 	// BackdropURL is a wide image (Jellyfin/Emby backdrop) when known.

@@ -2,6 +2,7 @@ package vfs
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -142,7 +143,11 @@ func mbAuth(srv store.MountServer, force bool) (mbSession, error) {
 }
 
 func mbGetJSON(srv store.MountServer, s mbSession, endpoint string, dst any) error {
-	req, err := http.NewRequest("GET", endpoint, nil)
+	return mbGetJSONCtx(context.Background(), srv, s, endpoint, dst)
+}
+
+func mbGetJSONCtx(ctx context.Context, srv store.MountServer, s mbSession, endpoint string, dst any) error {
+	req, err := http.NewRequestWithContext(ctx, "GET", endpoint, nil)
 	if err != nil {
 		return userErr(i18n.T("vfs.err.badAddress"), err)
 	}

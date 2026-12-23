@@ -24,6 +24,8 @@ import { profileNameLabel, t, useT, type MessageKey } from '../i18n';
 import { nameLibraries } from '../lib/libraryNames';
 import { useFullBackdrop } from '../lib/backdrop';
 import { useFolderCover } from '../lib/folderCover';
+import { serverArt } from '../lib/historyArt';
+import { useLogo } from '../lib/logo';
 import { resumeSec, watchProgress } from '../lib/resume';
 import { shelfUnits, type ShelfShow, type ShelfUnit } from '../lib/shelf';
 import { FolderShowPage, ShowFolder, useShowMeta } from '../components/FolderShow';
@@ -151,7 +153,7 @@ function useLibraries(): Library[] {
 /** Unfinished films from this PC's history (not media-server items, whose
  * resume points come from the server). */
 function useContinue(skipMediaServers: boolean) {
-  const { media, history, servers } = useApp();
+  const { media, history, servers, gatewayBase } = useApp();
   return useMemo(() => {
     const byPath = new Map(media.map((m) => [m.path, m]));
     const out: { item: MediaItem; remaining: number; fromHistory: HistoryEntry | null }[] = [];
@@ -162,12 +164,12 @@ function useContinue(skipMediaServers: boolean) {
         if (p === 'Jellyfin' || p === 'Emby' || p === 'Plex') continue;
       }
       const m = byPath.get(h.path) ?? media.find((x) => x.id === h.mediaId);
-      const item = m ? { ...m, progress: h.positionSec / h.durationSec } : mediaFromHistory(h);
+      const item = m ? { ...m, progress: h.positionSec / h.durationSec } : { ...mediaFromHistory(h), artTries: serverArt(h, servers, gatewayBase) };
       out.push({ item, remaining: Math.round(h.durationSec - h.positionSec), fromHistory: m ? null : h });
       if (out.length >= 12) break;
     }
     return out;
-  }, [media, history, servers, skipMediaServers]);
+  }, [media, history, servers, gatewayBase, skipMediaServers]);
 }
 
 function browseTarget(l: { serverId: string; shortcutId?: string; path: string }): MainNavId {
@@ -218,9 +220,10 @@ const LibraryHero: React.FC<{ items: MediaItem[]; metas?: Record<string, MetaVie
         .catch(() => {});
     }
   }, [item, index, items, isDesktop, details]);
+  const scraped = item ? metas[item.id] : undefined;
+  const d: ItemDetail | undefined = (item && details[item.id]) ?? (scraped ? metaToDetail(scraped, items[index % Math.max(1, items.length)]?.title) : undefined);
+  const [logo, logoFailed] = useLogo(d?.logoUrl || item?.logoUrl);
   if (!item) return null;
-  const scraped = metas[item.id];
-  const d: ItemDetail | undefined = details[item.id] ?? (scraped ? metaToDetail(scraped, items[index % Math.max(1, items.length)]?.title) : undefined);
   const at = watchProgress(item, history);
   const progress = at > 0.02 && at < 0.95 ? at : 0;
   const resumeAt = progress > 0 ? resumeSec(item, history) : 0;
@@ -265,8 +268,8 @@ const LibraryHero: React.FC<{ items: MediaItem[]; metas?: Record<string, MetaVie
       )}
       <div className="relative flex flex-col justify-end px-8 pt-24 pb-7" style={{ height: 'min(56vh, 540px)', minHeight: 380 }}>
         <div key={item.id} className="hero-copy max-w-[600px]">
-          {d?.logoUrl || item.logoUrl ? (
-            <img src={d?.logoUrl || item.logoUrl} alt={item.title} draggable={false} className="mb-3 max-h-[104px] max-w-[min(400px,80%)] object-contain object-left" style={{ filter: 'drop-shadow(0 4px 18px rgba(0,0,0,0.45))' }} />
+          {logo ? (
+            <img src={logo} onError={logoFailed} alt={item.title} draggable={false} className="mb-3 max-h-[104px] max-w-[min(400px,80%)] object-contain object-left" style={{ filter: 'drop-shadow(0 4px 18px rgba(0,0,0,0.45))' }} />
           ) : (
             <h2 className="mb-2 text-[34px] leading-[1.12] font-semibold tracking-[-0.02em] text-white" style={{ textShadow: '0 4px 24px rgba(0,0,0,0.4)' }}>
               {item.originalTitle && item.kind === 'series' ? item.originalTitle : item.title}

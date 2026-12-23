@@ -618,7 +618,7 @@ func (a *AppAPI) fetchTicketImage(src string) ([]byte, string, error) {
 	if u.Scheme == "http" && !strings.HasPrefix(src, a.gateway.BaseURL+"/") {
 		return nil, "", errors.New("unsupported image address")
 	}
-	client := &http.Client{Timeout: 15 * time.Second}
+	client := onlineClient(15 * time.Second)
 	resp, err := client.Get(src)
 	if err != nil {
 		return nil, "", err

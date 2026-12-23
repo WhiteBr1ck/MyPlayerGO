@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppStore';
 import { t, useLocale } from '../../i18n';
 import { desktopBridge } from '../bridge';
 import { useIptv } from '../iptv';
+import { serverArt } from '../historyArt';
 import { showsScrapedTitle } from '../meta';
 import { idSource } from '../workKey';
 import { mediaFromHistory } from '../../views/HomeView';
@@ -297,17 +298,17 @@ export function useRemoteSearch(raw: string, wantServers: boolean, wantOnlineAsk
 
 /** Recently played files, newest first, as library items (for the empty panel). */
 export function useRecentPlayed(limit: number): { item: MediaItem; progress: number }[] {
-  const { history, media } = useApp();
+  const { history, media, servers, gatewayBase } = useApp();
   return useMemo(
     () =>
       [...history]
         .sort((a, b) => b.playedAt - a.playedAt)
         .slice(0, limit)
         .map((h) => ({
-          item: media.find((m) => m.path === h.path || m.id === h.mediaId) ?? mediaFromHistory(h),
+          item: media.find((m) => m.path === h.path || m.id === h.mediaId) ?? { ...mediaFromHistory(h), artTries: serverArt(h, servers, gatewayBase) },
           progress: h.durationSec > 0 ? h.positionSec / h.durationSec : 0,
         })),
-    [history, media, limit],
+    [history, media, servers, gatewayBase, limit],
   );
 }
 

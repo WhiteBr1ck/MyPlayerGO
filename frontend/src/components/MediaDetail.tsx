@@ -15,6 +15,7 @@ import { CopyName, MediaInfo, Overview } from './ms/MSPages';
 import { useImmersive } from './ms/msCore';
 import type { ItemDetail, MediaItem, MSSource, MSStream, ProbeResult } from '../types/app';
 import { useFullBackdrop } from '../lib/backdrop';
+import { useLogo } from '../lib/logo';
 import { metaKey, metaToDetail, useMeta, withMeta } from '../lib/meta';
 import { resumeSec, watchProgress } from '../lib/resume';
 import { ticketable, useMakeTicket } from './ticket/TicketSheet';
@@ -138,7 +139,7 @@ export const MediaDetail: React.FC<{ item: MediaItem; onBack: () => void }> = ({
   const d = serverDetail ?? (scraped ? metaToDetail(scraped, rawItem.title) : null);
   const backdrop = useFullBackdrop(d?.backdropUrl || item.backdropUrl, scraped && !serverDetail ? metaKey(rawItem) : undefined);
   const poster = d?.posterUrl || item.posterUrl;
-  const logo = d?.logoUrl || item.logoUrl;
+  const [logo, logoFailed] = useLogo(d?.logoUrl || item.logoUrl);
   const at = watchProgress(item, history);
   const progress = at > 0.02 && at < 0.95 ? at : 0;
   const resumeAt = progress > 0 ? resumeSec(item, history) : 0;
@@ -204,7 +205,7 @@ export const MediaDetail: React.FC<{ item: MediaItem; onBack: () => void }> = ({
         <div className="max-w-[720px]">
           {logo ? (
             <>
-              <img src={logo} alt={title} draggable={false} className="detail-logo mb-3 max-h-[130px] max-w-[min(460px,80%)] object-contain object-left" />
+              <img src={logo} onError={logoFailed} alt={title} draggable={false} className="detail-logo mb-3 max-h-[130px] max-w-[min(460px,80%)] object-contain object-left" />
               <div className="ms-names t-base mb-3.5 font-medium text-white/80">
                 <CopyName text={title} />
                 {original && <CopyName text={original} label={t('detail.copyOriginal')} className="text-white/55" />}

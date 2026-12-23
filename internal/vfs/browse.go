@@ -117,24 +117,51 @@ func LibraryRoots(srv store.MountServer) []string {
 // Scan walks the server's home-page folders breadth-first, up to limit
 // items in all and a few levels deep, tagging each item with its library.
 func Scan(srv store.MountServer, gatewayBase string, limit int) ([]MediaItem, error) {
+	items, _, err := ScanGaps(srv, gatewayBase, limit)
+	return items, err
+}
+
+// ScanGap is a part of the library a scan could not read: a folder and all
+// under it, or with no Dir the whole library Root. One that is gone from the
+// server is no gap: it holds nothing any more.
+type ScanGap struct{ Root, Dir string }
+
+// Covers reports whether an item of an earlier scan lies in the gap.
+func (g ScanGap) Covers(m MediaItem) bool {
+	return m.LibraryPath == g.Root && (g.Dir == "" || m.Dir == g.Dir || strings.HasPrefix(m.Dir, strings.TrimRight(g.Dir, "/")+"/"))
+}
+
+// ScanGaps is Scan that also says what it could not read.
+func ScanGaps(srv store.MountServer, gatewayBase string, limit int) ([]MediaItem, []ScanGap, error) {
 	roots := LibraryRoots(srv)
 	if len(roots) == 0 {
-		return []MediaItem{}, nil
+		return []MediaItem{}, nil, nil
 	}
 	if srv.Protocol == "Plex" {
 		return scanPlex(srv, gatewayBase, roots)
 	}
 	if srv.Protocol == "Jellyfin" || srv.Protocol == "Emby" {
-		return scanMediaServer(srv, gatewayBase, roots)
+		items, err := scanMediaServer(srv, gatewayBase, roots)
+		if err == nil {
+			return items, nil, nil
+		}
+		// The first failure ends it.
+		gaps := make([]ScanGap, len(roots))
+		for i, root := range roots {
+			gaps[i].Root = root
+		}
+		return nil, gaps, err
 	}
 	per := limit / len(roots)
 	if per < 60 {
 		per = 60
 	}
 	var out []MediaItem
+	var gaps []ScanGap
 	var firstErr error
 	for _, root := range roots {
-		items, err := scanRoot(srv, gatewayBase, root, per)
+		items, missed, err := scanRoot(srv, gatewayBase, root, per)
+		gaps = append(gaps, missed...)
 		if err != nil && firstErr == nil {
 			firstErr = err
 		}
@@ -149,21 +176,22 @@ func Scan(srv store.MountServer, gatewayBase string, limit int) ([]MediaItem, er
 		out = append(out, items...)
 	}
 	if out == nil && firstErr != nil {
-		return nil, firstErr
+		return nil, gaps, firstErr
 	}
 	if out == nil {
 		out = []MediaItem{}
 	}
-	return out, nil
+	return out, gaps, nil
 }
 
-func scanRoot(srv store.MountServer, gatewayBase, root string, limit int) ([]MediaItem, error) {
+func scanRoot(srv store.MountServer, gatewayBase, root string, limit int) ([]MediaItem, []ScanGap, error) {
 	type node struct {
 		path  string
 		depth int
 	}
 	queue := []node{{root, 0}}
 	var out []MediaItem
+	var gaps []ScanGap
 	var firstErr error
 	visited := 0
 	for len(queue) > 0 && len(out) < limit && visited < 400 {
@@ -183,8 +211,13 @@ func scanRoot(srv store.MountServer, gatewayBase, root string, limit int) ([]Med
 			entries, err = listLocalLike(srv, n.path)
 		}
 		if err != nil {
+			gap := ScanGap{Root: root, Dir: n.path}
 			if n.depth == 0 {
 				firstErr = err
+				gap.Dir = ""
+			}
+			if !IsNotFound(err) {
+				gaps = append(gaps, gap)
 			}
 			continue
 		}
@@ -205,9 +238,9 @@ func scanRoot(srv store.MountServer, gatewayBase, root string, limit int) ([]Med
 		}
 	}
 	if out == nil && firstErr != nil {
-		return nil, firstErr
+		return nil, gaps, firstErr
 	}
-	return out, nil
+	return out, gaps, nil
 }
 
 func sortEntries(es []Entry) {

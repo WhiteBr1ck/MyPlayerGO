@@ -1595,7 +1595,7 @@ func (d *downloads) add(reqs []DownloadRequest) (DownloadsState, error) {
 	return st, nil
 }
 
-var artClient = &http.Client{Timeout: 30 * time.Second}
+var artClient = onlineClient(30 * time.Second)
 
 // saveArt keeps a copy of a download's poster or backdrop (gateway image
 // URLs need the server online), served from the gateway's /downloads/art/.

@@ -12,6 +12,7 @@ import { Art, PlayOrb } from './MediaCard';
 import { CopyName, Overview } from './ms/MSPages';
 import { useImmersive } from './ms/msCore';
 import { useFullBackdrop } from '../lib/backdrop';
+import { useLogo } from '../lib/logo';
 import { metaKey, showsScrapedTitle, useMeta, withMeta } from '../lib/meta';
 import { resumeSec } from '../lib/resume';
 import { openLocalDetail, useLocalDetail } from '../lib/detail';
@@ -371,6 +372,7 @@ export const LocalSeriesPage: React.FC<{ group: LocalSeriesGroup; onBack: () => 
   const original = showsScrapedTitle() && m.originalTitle && m.originalTitle !== title ? m.originalTitle : '';
   // The match is the first episode's that has the show's details.
   const backdrop = useFullBackdrop(m.backdropUrl, metaKey((group.episodes.find((e) => e.meta.backdropUrl === m.backdropUrl) ?? group.episodes[0]).item));
+  const [logo, logoFailed] = useLogo(m.logoUrl);
   const n = group.episodes.length;
   const resumeAt = st.resume > 0 ? resumeSec({ ...nextEp.item, progress: st.resume }, history) : 0;
   const playNext = () => playItem(withMeta(nextEp.item, nextEp.meta));
@@ -395,9 +397,9 @@ export const LocalSeriesPage: React.FC<{ group: LocalSeriesGroup; onBack: () => 
         <div className="h-10" />
         <div className="flex-1" />
         <div className="max-w-[720px]">
-          {m.logoUrl ? (
+          {logo ? (
             <>
-              <img src={m.logoUrl} alt={title} draggable={false} className="detail-logo mb-3 max-h-[130px] max-w-[min(460px,80%)] object-contain object-left" />
+              <img src={logo} onError={logoFailed} alt={title} draggable={false} className="detail-logo mb-3 max-h-[130px] max-w-[min(460px,80%)] object-contain object-left" />
               <div className="ms-names t-base mb-3.5 font-medium text-white/80">
                 <CopyName text={title} />
                 {original && <CopyName text={original} label={t('detail.copyOriginal')} className="text-white/55" />}

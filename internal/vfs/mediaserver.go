@@ -1,6 +1,7 @@
 package vfs
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"net/url"
@@ -175,11 +176,8 @@ func msConvert(srv store.MountServer, gw string, s mbSession, r msRaw) MSItem {
 	case m.BackdropURL != "":
 		m.ThumbURL = m.BackdropURL + "&w=720"
 	}
-	switch {
-	case it.ImageTags.Logo != "":
-		m.LogoURL = mbImage(srv, gw, s, it.ID, "Logo")
-	case r.ParentLogoID != "" && r.ParentLogoTag != "":
-		m.LogoURL = mbImage(srv, gw, s, r.ParentLogoID, "Logo")
+	if id := logoItem(it.Type, it.ID, it.ImageTags.Logo, r.ParentLogoID, r.ParentLogoTag); id != "" {
+		m.LogoURL = mbImage(srv, gw, s, id, "Logo")
 	}
 	if it.playable() {
 		media := mbToMedia(srv, gw, s, it)
@@ -195,11 +193,15 @@ func msConvert(srv store.MountServer, gw string, s mbSession, r msRaw) MSItem {
 }
 
 func msList(srv store.MountServer, gw string, s mbSession, endpoint string) ([]MSItem, int, error) {
+	return msListCtx(context.Background(), srv, gw, s, endpoint)
+}
+
+func msListCtx(ctx context.Context, srv store.MountServer, gw string, s mbSession, endpoint string) ([]MSItem, int, error) {
 	var resp struct {
 		Items            []msRaw `json:"Items"`
 		TotalRecordCount int     `json:"TotalRecordCount"`
 	}
-	if err := mbGetJSON(srv, s, endpoint, &resp); err != nil {
+	if err := mbGetJSONCtx(ctx, srv, s, endpoint, &resp); err != nil {
 		return nil, 0, err
 	}
 	out := make([]MSItem, 0, len(resp.Items))
@@ -225,6 +227,46 @@ func msUser(srv store.MountServer, gw string, s mbSession) MSUser {
 		out.Name, out.IsAdmin = u.Name, u.Policy.IsAdministrator
 		if u.PrimaryImageTag != "" {
 			out.AvatarURL = fmt.Sprintf("%s/proxy/image/%s/%s?token=%s&owner=user&w=160&tag=%s", gw, url.PathEscape(srv.ID), url.PathEscape(s.userID), url.QueryEscape(s.token), url.QueryEscape(u.PrimaryImageTag))
+		}
+	}
+	return out
+}
+
+// featuredCount is how many films and shows the top of the home page turns
+// through; featuredWait is how long the page waits for them.
+const featuredCount = 10
+
+var featuredWait = 6 * time.Second
+
+// msFeatured picks random films and shows that have a backdrop. Asking the
+// server for those with one takes a large Emby library longer than any
+// request may last, so more are asked for and those without are dropped; a
+// library where nearly none has one is asked the exact way after all.
+func msFeatured(srv store.MountServer, gw string, s mbSession, common url.Values) []MSItem {
+	ctx, cancel := context.WithTimeout(context.Background(), featuredWait)
+	defer cancel()
+	ask := func(limit string, exact bool) []MSItem {
+		q := cloneValues(common)
+		q.Set("IncludeItemTypes", "Movie,Series")
+		q.Set("Recursive", "true")
+		q.Set("SortBy", "Random")
+		q.Set("Limit", limit)
+		if exact {
+			q.Set("ImageTypes", "Backdrop")
+		}
+		items, _, _ := msListCtx(ctx, srv, gw, s, fmt.Sprintf("%s/Users/%s/Items?%s", mbBase(srv), s.userID, q.Encode()))
+		return items
+	}
+	all := ask("30", false)
+	var out []MSItem
+	for _, it := range all {
+		if it.BackdropURL != "" && len(out) < featuredCount {
+			out = append(out, it)
+		}
+	}
+	if len(all) > 0 && len(out) < 3 {
+		if more := ask("10", true); len(more) > len(out) {
+			return more
 		}
 	}
 	return out
@@ -281,13 +323,7 @@ func MediaServerHome(srv store.MountServer, gw string) (MSHome, error) {
 			mu.Unlock()
 		})
 		run(func() {
-			q := cloneValues(common)
-			q.Set("IncludeItemTypes", "Movie,Series")
-			q.Set("Recursive", "true")
-			q.Set("SortBy", "Random")
-			q.Set("ImageTypes", "Backdrop")
-			q.Set("Limit", "10")
-			items, _, _ := msList(srv, gw, s, fmt.Sprintf("%s/Users/%s/Items?%s", base, uid, q.Encode()))
+			items := msFeatured(srv, gw, s, common)
 			mu.Lock()
 			home.Featured = items
 			mu.Unlock()

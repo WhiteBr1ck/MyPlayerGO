@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppStore';
 import { desktopBridge, errorMessage } from '../../lib/bridge';
 import { Glyph, Icon } from '../icons/Icon';
 import { FeatureBadges } from '../FeatureBadges';
+import { useLogo } from '../../lib/logo';
 import { featuresFromStreams, ratioOf, type Feature } from '../../lib/features';
 import { audioCodecFull, containerFull, dynamicRangeFull, primariesFull, subCodecFull, videoCodecFull } from '../../lib/mediaNames';
 import { langName } from '../player/tracks';
@@ -39,6 +40,7 @@ export const MSHero: React.FC<{ items: MSItem[] }> = ({ items }) => {
   const paused = !useWindowFocused() || hovered;
   const raw = items[index % Math.max(1, items.length)];
   const item = useMSItem(raw);
+  const [logo, logoFailed] = useLogo(item?.logoUrl);
   useEffect(() => setIndex(0), [items.length]);
   useEffect(() => {
     if (paused || items.length < 2) return;
@@ -81,8 +83,8 @@ export const MSHero: React.FC<{ items: MSItem[] }> = ({ items }) => {
       )}
       <div className="relative flex flex-col justify-end px-10 pt-24 pb-7" style={{ height: 'min(58vh, 560px)', minHeight: 400 }}>
         <div key={item.id} className="hero-copy max-w-[620px]">
-          {item.logoUrl ? (
-            <img src={item.logoUrl} alt={item.name} draggable={false} className="mb-4 max-h-[110px] max-w-[min(420px,80%)] object-contain object-left" style={{ filter: 'drop-shadow(0 4px 18px rgba(0,0,0,0.45))' }} />
+          {logo ? (
+            <img src={logo} onError={logoFailed} alt={item.name} draggable={false} className="mb-4 max-h-[110px] max-w-[min(420px,80%)] object-contain object-left" style={{ filter: 'drop-shadow(0 4px 18px rgba(0,0,0,0.45))' }} />
           ) : (
             <h2 className="mb-2 text-[36px] leading-[1.12] font-semibold tracking-[-0.02em] text-white" style={{ textShadow: '0 4px 24px rgba(0,0,0,0.4)' }}>
               {item.name}
@@ -384,15 +386,16 @@ const ActionButtons: React.FC<{ item: MSItem; playLabel?: string; progress?: num
 const DetailHero: React.FC<{ item: MSItem; title: string; original?: string | null; above?: React.ReactNode; children: React.ReactNode }> = ({ item, title, original, above, children }) => {
   const tr = useT();
   const orig = original && original !== title ? original : '';
+  const [logo, logoFailed] = useLogo(item.logoUrl);
   return (
     <div className="relative z-[1] flex flex-col" style={{ minHeight: 'min(66vh, 680px)', padding: `8px ${PAD}px 30px` }}>
       <div className="h-10" />
       <div className="flex-1" />
       <div className="max-w-[720px]">
-        {above}
-        {item.logoUrl ? (
+        {!logo && above}
+        {logo ? (
           <>
-            <img src={item.logoUrl} alt={title} draggable={false} className="detail-logo mb-3 max-h-[130px] max-w-[min(460px,80%)] object-contain object-left" />
+            <img src={logo} onError={logoFailed} alt={title} draggable={false} className="detail-logo mb-3 max-h-[130px] max-w-[min(460px,80%)] object-contain object-left" />
             <div className="ms-names t-base mb-3.5 font-medium text-white/80">
               <CopyName text={title} />
               {orig && <CopyName text={orig} label={tr('detail.copyOriginal')} className="text-white/55" />}
@@ -900,7 +903,7 @@ export const MSItemPage: React.FC<{ serverId: string; id: string; seed?: MSItem 
         title={isEp ? item.seriesName || item.name : item.name}
         original={isEp ? undefined : item.originalTitle}
         above={
-          isEp && item.logoUrl ? null : isEp && item.seriesName ? (
+          isEp && item.seriesName ? (
             <button type="button" className="ms-meta-link t-base mb-2 font-semibold text-white/80" onClick={openSeries}>
               {item.seasonName || ''}
             </button>

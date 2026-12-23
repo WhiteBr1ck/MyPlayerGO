@@ -1,6 +1,7 @@
 package vfs
 
 import (
+	"encoding/json"
 	"fmt"
 	"math"
 	"net/url"
@@ -191,6 +192,40 @@ func convertSources(in []mbSource) []MSSource {
 	return out
 }
 
+// mbID is the id of a genre or a studio: text in Jellyfin, a number in Emby.
+type mbID string
+
+func (id *mbID) UnmarshalJSON(b []byte) error {
+	if len(b) > 0 && b[0] == '"' {
+		return json.Unmarshal(b, (*string)(id))
+	}
+	if string(b) == "null" {
+		return nil
+	}
+	var n json.Number
+	if err := json.Unmarshal(b, &n); err != nil {
+		return err
+	}
+	*id = mbID(n)
+	return nil
+}
+
+// logoItem is the item whose logo stands for an item, "" for none. An
+// episode's is its show's: some Emby servers list the show's logo as the
+// episode's own too, where it can't be fetched.
+func logoItem(typ, id, tag, parentID, parentTag string) string {
+	parent := parentID != "" && parentTag != ""
+	switch {
+	case typ == "Episode" && parent:
+		return parentID
+	case tag != "":
+		return id
+	case parent:
+		return parentID
+	}
+	return ""
+}
+
 // MediaServerDetail fetches an item's details from Jellyfin/Emby.
 func MediaServerDetail(srv store.MountServer, gatewayBase, itemID string) (ItemDetail, error) {
 	if srv.Protocol == "Plex" {
@@ -199,7 +234,7 @@ func MediaServerDetail(srv store.MountServer, gatewayBase, itemID string) (ItemD
 	var d ItemDetail
 	err := mbCall(srv, func(s mbSession) error {
 		type idName struct {
-			ID   string `json:"Id"`
+			ID   mbID   `json:"Id"`
 			Name string `json:"Name"`
 		}
 		var it struct {
@@ -286,11 +321,11 @@ func MediaServerDetail(srv store.MountServer, gatewayBase, itemID string) (ItemD
 		}
 		for _, st := range it.Studios {
 			d.Studios = append(d.Studios, st.Name)
-			d.StudioLinks = append(d.StudioLinks, MSLink{ID: st.ID, Name: st.Name})
+			d.StudioLinks = append(d.StudioLinks, MSLink{ID: string(st.ID), Name: st.Name})
 		}
 		if len(it.GenreItems) > 0 {
 			for _, g := range it.GenreItems {
-				d.GenreLinks = append(d.GenreLinks, MSLink{ID: g.ID, Name: g.Name})
+				d.GenreLinks = append(d.GenreLinks, MSLink{ID: string(g.ID), Name: g.Name})
 			}
 		} else {
 			for _, g := range it.Genres {
@@ -312,11 +347,8 @@ func MediaServerDetail(srv store.MountServer, gatewayBase, itemID string) (ItemD
 		case it.ImageTags.Thumb != "":
 			d.BackdropURL = mbImage(srv, gatewayBase, s, it.ID, "Thumb")
 		}
-		switch {
-		case it.ImageTags.Logo != "":
-			d.LogoURL = mbImage(srv, gatewayBase, s, it.ID, "Logo")
-		case it.ParentLogoItemID != "" && it.ParentLogoImageTag != "":
-			d.LogoURL = mbImage(srv, gatewayBase, s, it.ParentLogoItemID, "Logo")
+		if id := logoItem(it.Type, it.ID, it.ImageTags.Logo, it.ParentLogoItemID, it.ParentLogoImageTag); id != "" {
+			d.LogoURL = mbImage(srv, gatewayBase, s, id, "Logo")
 		}
 		for _, p := range it.People {
 			if len(d.People) >= 40 {

@@ -9,6 +9,7 @@ import { setStatsOpen, splashFormat, statsOpen, usePopupSender, useStatsOpen, ty
 import { currentTime, useTicker, type PlayerController } from './usePlayer';
 import { desktopBridge, hasModKey, isMacOS, modKbd } from '../../lib/bridge';
 import { featuresFromSnapshot } from '../../lib/features';
+import { useLogo } from '../../lib/logo';
 import { FeatureBadges } from '../FeatureBadges';
 import { StatsOverlay } from './StatsOverlay';
 import { DanmakuLayer } from './DanmakuLayer';
@@ -87,6 +88,7 @@ export const PlayerChrome: React.FC<{
 }> = ({ ctl, surface, video, onInsets }) => {
   const tr = useT();
   const s = ctl.snap;
+  const [logoUrl, logoFailed] = useLogo(s.logoUrl);
   const fullscreen = ctl.win.fullscreen;
   const transitioning = Boolean(ctl.win.transitioning);
   // Overlay layout: the desktop overlay window, or unified/simulator in full screen.
@@ -584,7 +586,7 @@ export const PlayerChrome: React.FC<{
       mo.disconnect();
       window.removeEventListener('resize', onWinResize);
     };
-  }, [islandBlurOn, overlayLayout, chromeShown, s.audio, s.chapters.length, ctl.netSpeedPinned, s.logoUrl, s.title, card, statsOn, cueOn, skipOn, blurOff]);
+  }, [islandBlurOn, overlayLayout, chromeShown, s.audio, s.chapters.length, ctl.netSpeedPinned, logoUrl, s.title, card, statsOn, cueOn, skipOn, blurOff]);
   useEffect(() => {
     if (!islandBlurOn) return;
     const b = blur.current;
@@ -951,9 +953,10 @@ export const PlayerChrome: React.FC<{
   // Full screen, the logo stands larger above the badges, with air around.
   const titleBlock = overlayLayout ? (
     <div className="min-w-0">
-      {s.logoUrl ? (
+      {logoUrl ? (
         <img
-          src={s.logoUrl}
+          src={logoUrl}
+          onError={logoFailed}
           alt={title}
           draggable={false}
           className="block object-contain object-left"
@@ -962,12 +965,12 @@ export const PlayerChrome: React.FC<{
       ) : (
         <div className="t-base truncate font-semibold text-white">{title}</div>
       )}
-      {features.length > 0 && <FeatureBadges features={features} size="sm" className={`${s.logoUrl ? 'mt-2.5' : 'mt-1'} !flex-nowrap overflow-hidden text-white/85`} />}
+      {features.length > 0 && <FeatureBadges features={features} size="sm" className={`${logoUrl ? 'mt-2.5' : 'mt-1'} !flex-nowrap overflow-hidden text-white/85`} />}
     </div>
   ) : (
     <div className="flex min-w-0 items-center gap-3">
-      {s.logoUrl ? (
-        <img src={s.logoUrl} alt={title} draggable={false} className="block shrink-0 object-contain object-left" style={{ maxHeight: 20, maxWidth: 'min(200px, 26vw)' }} />
+      {logoUrl ? (
+        <img src={logoUrl} onError={logoFailed} alt={title} draggable={false} className="block shrink-0 object-contain object-left" style={{ maxHeight: 20, maxWidth: 'min(200px, 26vw)' }} />
       ) : (
         <div className="t-base min-w-0 truncate font-semibold text-white">{title}</div>
       )}
@@ -1233,7 +1236,7 @@ export const PlayerChrome: React.FC<{
           {(s.loading || s.error) && stateCard}
           {centerPop}
           {topBar}
-          <StatsOverlay open={statsOn} top={s.logoUrl ? 132 : 100} left={24} />
+          <StatsOverlay open={statsOn} top={logoUrl ? 132 : 100} left={24} />
           <HdrSplash format={splash} playKey={s.path} motion="full" />
           <TicketCue path={s.path} surface="overlay" lift={chromeShown ? (bottomRef.current?.offsetHeight ?? 96) - 8 : 0} />
           <SkipButton ctl={ctl} surface="overlay" lift={chromeShown ? (bottomRef.current?.offsetHeight ?? 96) - 8 : 0} />

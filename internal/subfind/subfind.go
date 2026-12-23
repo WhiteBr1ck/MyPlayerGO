@@ -28,6 +28,9 @@ var Endpoint = "https://api-shoulei-ssl.xunlei.com/oracle/subtitle"
 
 var client = &http.Client{Timeout: 20 * time.Second}
 
+// UseTransport sends the requests through rt (the app's: the system's proxy).
+func UseTransport(rt http.RoundTripper) { client.Transport = rt }
+
 // ErrNotSubtitle: what was downloaded is no text subtitle.
 var ErrNotSubtitle = errors.New("not a subtitle file")
 

@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -438,10 +439,11 @@ func (a *AppAPI) BrowseServer(serverID, _ string) ([]vfs.MediaItem, error) {
 		return []vfs.MediaItem{}, nil
 	}
 	items, err := vfs.Scan(srv, a.gateway.BaseURL, vfs.ScanLimit)
-	a.markServer(serverID, err, -1, len(items))
 	if err != nil {
+		a.markServer(serverID, err, -1, -1)
 		return []vfs.MediaItem{}, err
 	}
+	a.markServer(serverID, nil, -1, len(items))
 	if items == nil {
 		items = []vfs.MediaItem{}
 	}
@@ -452,14 +454,27 @@ func (a *AppAPI) BrowseServer(serverID, _ string) ([]vfs.MediaItem, error) {
 // listSingleServer scans srv's library folders for the library wall. A
 // server with none in the library is not asked, and its status is left to
 // the launch check and the browser (a scan that asked nothing marked
-// unreachable servers online).
-func (a *AppAPI) listSingleServer(srv store.MountServer) ([]vfs.MediaItem, error) {
-	if len(vfs.LibraryRoots(srv)) == 0 {
-		return []vfs.MediaItem{}, nil
+// unreachable servers online). What can't be read now stays as old, the
+// library as last indexed, had it: a server that is off keeps its films.
+func (a *AppAPI) listSingleServer(srv store.MountServer, old []vfs.MediaItem) []vfs.MediaItem {
+	roots := vfs.LibraryRoots(srv)
+	if len(roots) == 0 {
+		return nil
 	}
-	items, err := vfs.Scan(srv, a.gateway.BaseURL, vfs.ScanLimit)
+	items, gaps, err := vfs.ScanGaps(srv, a.gateway.BaseURL, vfs.ScanLimit)
+	if len(gaps) > 0 {
+		have := map[string]bool{}
+		for _, m := range items {
+			have[m.Path] = true
+		}
+		for _, m := range old {
+			if m.ServerID == srv.ID && !have[m.Path] && slices.ContainsFunc(gaps, func(g vfs.ScanGap) bool { return g.Covers(m) }) {
+				items = append(items, m)
+			}
+		}
+	}
 	a.markServer(srv.ID, err, -1, len(items))
-	return items, err
+	return items
 }
 
 // SaveSidebarOrder stores the order of the sidebar's pinned servers and
@@ -548,6 +563,7 @@ func (a *AppAPI) ScanFolder(folderPath, shortcutID string) ([]vfs.MediaItem, err
 
 func (a *AppAPI) ScanAllSources() []vfs.MediaItem {
 	st := a.store.Snapshot()
+	old := a.GetCachedLibrary()
 	var all []vfs.MediaItem
 	for _, sc := range st.Shortcuts {
 		if (sc.SourceLabel == "本地" || sc.SourceLabel == "") && localPathHere(sc.Path) {
@@ -568,9 +584,7 @@ func (a *AppAPI) ScanAllSources() []vfs.MediaItem {
 		wg.Add(1)
 		go func(i int, srv store.MountServer) {
 			defer wg.Done()
-			if items, err := a.listSingleServer(srv); err == nil {
-				results[i] = items
-			}
+			results[i] = a.listSingleServer(srv, old)
 		}(i, srv)
 	}
 	wg.Wait()
