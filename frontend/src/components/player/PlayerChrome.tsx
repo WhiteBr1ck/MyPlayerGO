@@ -417,7 +417,7 @@ export const PlayerChrome: React.FC<{
   // The edge zones: the top bar's height and the bottom bar's (layout
   // boxes, so the hidden bars' slide doesn't move them) plus EDGE_MARGIN.
   const inEdge = (y: number) => {
-    const top = rootRef.current?.querySelector<HTMLElement>('.fs-title')?.parentElement;
+    const top = rootRef.current?.querySelector<HTMLElement>('.fs-title')?.closest<HTMLElement>('.chrome-fade');
     const bottom = bottomRef.current;
     const topEdge = (top ? top.offsetTop + top.offsetHeight : 96) + EDGE_MARGIN;
     const bottomEdge = (bottom ? bottom.offsetTop : window.innerHeight - 150) - EDGE_MARGIN;
@@ -1030,9 +1030,18 @@ export const PlayerChrome: React.FC<{
   // Full screen: no bar at all, only floating islands over the picture.
   const topBar = overlayLayout ? (
     <div className={`pointer-events-none relative z-20 flex shrink-0 items-start justify-between gap-3 px-4 pt-4 chrome-fade ${chromeShown && !transitioning ? '' : 'chrome-hidden-top'} ${transitioning ? 'chrome-snap' : ''}`} data-tip-mode={tipMode}>
-      <div className="fs-title pointer-events-auto max-w-[min(680px,62vw)] pt-2 pl-2" {...hover}>
-        {titleBlock}
-      </div>
+      {nativeBlur ? (
+        <div className="relative min-w-0 max-w-[min(680px,62vw)]">
+          {!s.audio && <div className="fs-title-blur" aria-hidden="true" />}
+          <div className="fs-title pointer-events-auto relative pt-2 pl-2" {...hover}>
+            {titleBlock}
+          </div>
+        </div>
+      ) : (
+        <div className="fs-title pointer-events-auto max-w-[min(680px,62vw)] pt-2 pl-2" {...hover}>
+          {titleBlock}
+        </div>
+      )}
     </div>
   ) : (
     <div

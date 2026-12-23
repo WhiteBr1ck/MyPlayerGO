@@ -968,28 +968,69 @@ input::-ms-clear { display: none; }
    in step with each element's own animation (PlayerChrome's nativeBlur). The
    tint is what mpv's darkening and the islands' own add up to elsewhere. */
 :root:not([data-blur="off"]):not([data-dm]) .player-root[data-native-blur="on"] { --island-glass-bg: rgba(16, 17, 21, 0.58); }
-:root:not([data-dm]) .player-root[data-native-blur="on"]:not([data-audio]) .player-card,
-:root:not([data-dm]) .player-root[data-native-blur="on"]:not([data-audio]) .stats-overlay,
+:root:not([data-dm]) .player-root[data-native-blur="on"]:not([data-audio]):not(:has(.tt-stage)) .player-card,
+:root:not([data-dm]) .player-root[data-native-blur="on"]:not([data-audio]):not(:has(.tt-stage)) .stats-overlay,
 :root:not([data-dm]) .player-root[data-native-blur="on"] .tk-cue,
 :root:not([data-dm]) .player-root[data-native-blur="on"] .skip-pill,
 :root:not([data-dm]) .player-root[data-native-blur="on"]:not(:has(.tt-stage)) .pod.glass {
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
 }
+/* Over the music screen, which may be light, the cards stay solid. */
+.player-root[data-native-blur="on"]:has(.tt-stage) .player-card,
+.player-root[data-native-blur="on"]:has(.tt-stage) .player-card::after,
+.player-root[data-native-blur="on"]:has(.tt-stage) .stats-overlay { background: rgba(24, 25, 29, 0.94); }
+/* The soft blur behind the full-screen title: full under the text, easing to
+   nothing 7vh around it, with no edge (mpv's ibT* elsewhere). It lies beside
+   the title, whose own fade would cut it off from the picture. */
+.player-root[data-native-blur="on"] .fs-title-blur {
+  --fs-fe: 7vh;
+  --fs-stops:
+    transparent 0,
+    rgba(0, 0, 0, 0.06) calc(var(--fs-fe) * 0.15),
+    rgba(0, 0, 0, 0.22) calc(var(--fs-fe) * 0.3),
+    rgba(0, 0, 0, 0.5) calc(var(--fs-fe) * 0.5),
+    rgba(0, 0, 0, 0.78) calc(var(--fs-fe) * 0.7),
+    rgba(0, 0, 0, 0.94) calc(var(--fs-fe) * 0.85),
+    #000 var(--fs-fe),
+    #000 calc(100% - var(--fs-fe)),
+    rgba(0, 0, 0, 0.94) calc(100% - var(--fs-fe) * 0.85),
+    rgba(0, 0, 0, 0.78) calc(100% - var(--fs-fe) * 0.7),
+    rgba(0, 0, 0, 0.5) calc(100% - var(--fs-fe) * 0.5),
+    rgba(0, 0, 0, 0.22) calc(100% - var(--fs-fe) * 0.3),
+    rgba(0, 0, 0, 0.06) calc(100% - var(--fs-fe) * 0.15),
+    transparent 100%;
+  position: absolute;
+  inset: calc(-1 * var(--fs-fe));
+  pointer-events: none;
+  background: rgba(13, 14, 17, 0.28);
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+  -webkit-mask-image: linear-gradient(to right, var(--fs-stops)), linear-gradient(to bottom, var(--fs-stops));
+  -webkit-mask-composite: source-in;
+  mask-image: linear-gradient(to right, var(--fs-stops)), linear-gradient(to bottom, var(--fs-stops));
+  mask-composite: intersect;
+}
+[data-blur="off"] .player-root[data-native-blur="on"] .fs-title-blur,
+[data-dm] .player-root[data-native-blur="on"] .fs-title-blur,
+.player-root[data-native-blur="on"]:has(.tt-stage) .fs-title-blur { display: none; }
 /* A parent that is see-through or filtered cuts its children's blur off from
    the picture: the bars stay as they are, and each island, hint and title
    fades by itself. */
 .player-root[data-native-blur="on"] .chrome-fade { transition: none; }
 .player-root[data-native-blur="on"] .chrome-hidden-top,
 .player-root[data-native-blur="on"] .chrome-hidden-bottom { opacity: 1; filter: none; }
-.player-root[data-native-blur="on"] .chrome-fade .pod.glass { transition: opacity 300ms var(--ease-out); }
+.player-root[data-native-blur="on"] .chrome-fade .pod.glass,
+.player-root[data-native-blur="on"] .chrome-fade .fs-title-blur { transition: opacity 300ms var(--ease-out); }
 .player-root[data-native-blur="on"] .chrome-fade .fs-title,
 .player-root[data-native-blur="on"] .chrome-fade .tip-text { transition: opacity 300ms var(--ease-out), filter 300ms var(--ease-out); }
 .player-root[data-native-blur="on"] .chrome-snap .pod.glass,
+.player-root[data-native-blur="on"] .chrome-snap .fs-title-blur,
 .player-root[data-native-blur="on"] .chrome-snap .fs-title,
 .player-root[data-native-blur="on"] .chrome-snap .tip-text { transition: none !important; }
 .player-root[data-native-blur="on"] .chrome-hidden-bottom .pod.glass,
-.player-root[data-native-blur="on"] .chrome-hidden-top .pod.glass { opacity: 0; pointer-events: none; }
+.player-root[data-native-blur="on"] .chrome-hidden-top .pod.glass,
+.player-root[data-native-blur="on"] .chrome-hidden-top .fs-title-blur { opacity: 0; pointer-events: none; }
 .player-root[data-native-blur="on"] .chrome-hidden-bottom .pointer-events-auto { pointer-events: none; }
 .player-root[data-native-blur="on"] .chrome-hidden-top .fs-title,
 .player-root[data-native-blur="on"] .chrome-hidden-bottom .tip-text { opacity: 0; filter: blur(10px); pointer-events: none; }
