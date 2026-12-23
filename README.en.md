@@ -254,7 +254,7 @@ The full guides are in the **[documentation](https://myplayergo.whitebr1ck.com/e
 - **Media servers** External subtitles on Jellyfin, Emby and Plex load automatically in the preferred language, and are saved with downloads
 - **Online subtitles** Damaged files are refused with a message instead of being picked and never shown
 - **Player** The subtitle menu lists only installed extensions
-- **macOS** Fixed the frosted glass lagging behind and beside the player's menus
+- **macOS** Fixed the frosted glass lagging behind and beside the player's menus (macOS 26 and later)
 
 ---
 

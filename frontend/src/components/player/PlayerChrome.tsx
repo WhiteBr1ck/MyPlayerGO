@@ -30,6 +30,8 @@ import { useBlurOff } from '../../lib/blurPref';
 
 export type ChromeSurface = 'window' | 'overlay' | 'sim' | 'unified';
 
+const SYSTEM_GLASS = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('glass') === '1';
+
 /** The windowed player's top bar; the caption buttons sit in it. */
 const TOP_H = 50;
 
@@ -467,11 +469,12 @@ export const PlayerChrome: React.FC<{
   const videoBoxRef = useRef<HTMLDivElement | null>(null);
   const blur = useRef({ level: 0, timer: 0, rects: [] as number[], title: [] as number[], floats: 0, key: '' });
   const blurOff = useBlurOff();
-  // On the Mac the page lies over the picture in one window, and the system
-  // blurs what is under an element (backdrop-filter) in step with its own
-  // animation. mpv's blur is redrawn only with a new frame of the film: at
-  // 24 a second it trailed behind the cards.
-  const nativeBlur = surface === 'unified' && isMacOS() && ctl.kind === 'mpv';
+  // On the Mac the page lies over the picture in one window, and a recent
+  // system (glass=1, playerPage in Go) blurs what is under an element
+  // (backdrop-filter) in step with its own animation. mpv's blur is redrawn
+  // only with a new frame of the film: at 24 a second it trailed behind the
+  // cards.
+  const nativeBlur = surface === 'unified' && SYSTEM_GLASS && ctl.kind === 'mpv';
   const islandBlurOn = (surface === 'overlay' || surface === 'unified') && !nativeBlur && ctl.kind === 'mpv' && !transitioning;
   useEffect(() => {
     if (!islandBlurOn) return;
