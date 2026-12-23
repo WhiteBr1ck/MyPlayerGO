@@ -69,6 +69,12 @@ jobs:
           name = (release.get("name") or tag_name).strip()
           html_url = release.get("html_url") or f"https://github.com/{os.environ['REPO']}/releases"
           body = (release.get("body") or "").strip()
+          # The notes hold a part for each language after <!-- lang:xx --> (scripts/README.md):
+          # the group gets the Chinese one. The marks themselves are never shown.
+          zh = re.search(r"<!--\s*lang:zh\s*-->(.*?)(?=<!--\s*lang:|\Z)", body, re.S)
+          if zh:
+              body = zh.group(1)
+          body = re.sub(r"<!--.*?-->", "", body, flags=re.S).strip()
           prerelease = bool(release.get("prerelease"))
 
           def md_inline_to_html(text: str) -> str:
