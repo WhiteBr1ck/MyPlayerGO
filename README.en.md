@@ -46,6 +46,8 @@
 - **Picture Enhancement**: Tunable HDR tone mapping; live HDR luminance stats with nit readouts right beside peak/min markers, CIE 1976 chromaticity scatter plot, luminance waveform, luminance false color, and gamut false color; optional Anime4K, SDR-to-HDR, NVIDIA RTX Video Super Resolution / RTX HDR, and NVIDIA AI interpolation.
 - **Subtitles**: Internal and external ASS, SSA, SRT, VTT, PGS (SUP), and SUB+IDX, with automatic loading of sidecar subtitles next to videos on SMB, WebDAV, NFS, SFTP, and FTP shares; dual subtitles, style overrides, horizontal/vertical scaling, bitmap subtitle position protection, and HDR subtitle dimming. Load local `.ttf / .otf / .ttc / .otc` font folders directly for ASS rendering without installing fonts to the OS. Find subtitles online (Xunlei, ASSRT, OpenSubtitles) from a title's page or in the player.
 - **Live Comments (Danmaku)**: Matched automatically from your own danmu_api-compatible server, or loaded from a local XML file, with style, area, blocked words, and delay settings.
+- **Playlist**: Open a file and see the other videos in its folder, the episodes of the season, or the songs of the album, one click away. Previous / next shortcuts, automatic next (off by default), and play-next queueing; music adds shuffle and repeat.
+- **Resume & Watched Marks**: Every title resumes where you left off. Finished films and episodes carry a watched mark on posters and lists, can be marked by hand, and stay in step with Jellyfin, Emby, and Plex.
 - **Intro & Credits Skip**: Reads media server markers and chapter names to detect intros, recaps, credits, and previews, with one-click skip, auto-skip, and auto-play next episode.
 - **Offline Downloads**: Download files, matching external subtitles, whole seasons, or entire folders (including Blu-ray discs) from SMB, WebDAV, NFS, SFTP, FTP, Jellyfin, Emby, and Plex, with resume, speed limits, and concurrency control. Downloaded titles play from disk while keeping original library progress, with optional pause-while-playing and delete-after-watching.
 - **Live TV (IPTV)**: Remote or local M3U / M3U8 playlists and XMLTV EPG guides with channel groups, favorites, watch history, live Now / Up Next bars, custom User-Agent, and scheduled refresh.
@@ -208,6 +210,8 @@ The API listens on localhost only, never exposes server passwords or secrets by 
 
 Download `MyPlayerGO-<version>-windows-x64-setup.exe` from [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) and finish the three-step installer (Options, Installing, Done). It installs per-user by default with no admin prompt, offers optional video/audio file associations, and launches a short first-run setup guide for appearance, account, and media servers.
 
+Prefer not to install? Get the portable `MyPlayerGO-<version>-windows-x64-portable.zip`: extract it to any writable folder (not Program Files) and open `MyPlayerGO.exe`. Settings and history stay in the `data` folder beside it. The portable version announces new versions but doesn't update itself: quit it and extract the new archive over the old folder, and `data` is left alone. It can't run at the same time as an installed copy.
+
 ### macOS
 
 Download `MyPlayerGO-<version>-macos-arm64.dmg` (Apple silicon) or `MyPlayerGO-<version>-macos-x64.dmg` (Intel) from [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) and drag **MyPlayerGO.app** into **Applications**.
@@ -259,6 +263,7 @@ All settings are organized into 10 live-updating categories with cross-category 
 | --- | --- | --- |
 | Hardware Decoding | `d3d11va` / `videotoolbox` | Enabled by default on Windows and macOS for 4K and dual-layer Dolby Vision playback |
 | Remember Progress / On Finish | On / Pause | Stay on last frame, close window, or loop at end of playback |
+| Play Next Automatically / After a Song | Off / Next song | Goes on with the next video in the playlist; songs play the next one or stop |
 | Hide Controls in Full Screen | `3 s` | Never, after 1 / 2 / 3 / 5 seconds, or only while the pointer is at the top or bottom edge |
 | Seek Forward / Back Step | `10 s` / `10 s` | Custom step duration and optional keyframe seeking |
 | Preferred Audio / Subtitles | Original / zh-Hans→zh-Hant→en | Matches track languages in order and auto-loads external subtitles |
@@ -287,7 +292,7 @@ All settings are organized into 10 live-updating categories with cross-category 
 | `%LOCALAPPDATA%\Programs\MyPlayerGO\` | Default Windows per-user install location |
 | `%APPDATA%\MyPlayerGO\` | Default Windows data directory (settings, history, servers, metadata cache, tickets, extensions); movable to another drive in **Settings › About** |
 | `~/Library/Application Support/MyPlayerGO/` | Default macOS data directory |
-| `<portable dir>\data\` | Default Windows portable data directory |
+| `<portable dir>\data\` | Default Windows portable data directory; `cache\` beside it holds the interface's cache and can be deleted |
 | `Videos\MyPlayerGO\` / `~/Movies/MyPlayerGO/` | Default Windows / macOS offline downloads folder |
 | `MPG_DATA_DIR` | Environment variable to override the data directory |
 

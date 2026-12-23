@@ -16,7 +16,7 @@
 
 所有脚本都可以从任意目录运行，它们会切换到仓库根目录。Go 工具链优先使用仓库里的 `.tools\go\bin`，否则用 PATH 里的 `go`（`CGO_ENABLED=0`）。
 
-## 便携版
+## 开发构建
 
 ```powershell
 ./scripts/build-portable.ps1
@@ -36,10 +36,11 @@ go build -ldflags -H=windowsgui -o dist\MyPlayerGO-Portable\MyPlayerGO.exe ./cmd
 
 # 发布新版本
 
-MyPlayerGO 通过 GitHub Releases 分发和自动更新。v0.0.17 是第一个公开版本（之前的 Release 已删除）。每个版本上传两个文件，都是安装包，同时也是自动更新下载的文件：
+MyPlayerGO 通过 GitHub Releases 分发和自动更新。v0.0.17 是第一个公开版本（之前的 Release 已删除）。每个版本上传四个文件：
 
-- `MyPlayerGO-<版本>-windows-x64-setup.exe`：Windows
-- `MyPlayerGO-<版本>-macos-arm64.dmg`：macOS（不再上传 .zip）
+- `MyPlayerGO-<版本>-windows-x64-setup.exe`：Windows 安装包，也是自动更新下载的文件
+- `MyPlayerGO-<版本>-windows-x64-portable.zip`：Windows 便携版。没有 `MyPlayerGO.installed` 标记，数据放在程序旁边的 `data\`，WebView2 等缓存放在 `cache\`（`cmd/myplayergo/portable_windows.go`）；只提示新版本，不自动更新
+- `MyPlayerGO-<版本>-macos-arm64.dmg`、`MyPlayerGO-<版本>-macos-x64.dmg`：macOS，也是自动更新下载的文件
 
 校验值不用另外上传：GitHub 会为每个附件生成 SHA-256（API 里的 `digest`），客户端读的就是它。附件没有 `digest` 时，客户端才会去找 `<安装包名>.sha256` 或 `SHA256SUMS.txt`。
 
@@ -61,7 +62,7 @@ Set-Content -NoNewline VERSION 0.2.0
 ./scripts/build-installer.ps1
 ```
 
-生成 `dist\MyPlayerGO-0.2.0-windows-x64-setup.exe`，并打印它的 SHA-256（发布后可以和 GitHub 上显示的对照）。
+生成 `dist\MyPlayerGO-0.2.0-windows-x64-setup.exe` 和 `dist\MyPlayerGO-0.2.0-windows-x64-portable.zip`，并打印它们的 SHA-256（发布后可以和 GitHub 上显示的对照）。
 
 `secrets\tmdb.key` 存在时会内置 TMDB Key（不会打印，也不会进入 git）。
 
@@ -71,7 +72,7 @@ Set-Content -NoNewline VERSION 0.2.0
 
 ```powershell
 $v = (Get-Content -Raw VERSION).Trim()
-gh release create "v$v" --repo WhiteBr1ck/MyPlayerGO --target main --title "v$v" --notes-file notes.md "dist/MyPlayerGO-$v-windows-x64-setup.exe"
+gh release create "v$v" --repo WhiteBr1ck/MyPlayerGO --target main --title "v$v" --notes-file notes.md "dist/MyPlayerGO-$v-windows-x64-setup.exe" "dist/MyPlayerGO-$v-windows-x64-portable.zip"
 ```
 
 - 标签必须是 `v` 加上 `VERSION` 里的版本号，附件名里的版本号必须与标签一致，否则客户端不会把它当作这个版本的安装包。
