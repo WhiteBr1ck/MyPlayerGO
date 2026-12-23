@@ -308,5 +308,7 @@
 
 - **开源协议**：[GPL-3.0-or-later](LICENSE)
 - **第三方组件**：见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+- **常见问题与讨论**：[GitHub Discussions](https://github.com/WhiteBr1ck/MyPlayerGO/discussions)（[常见问题 FAQ](https://github.com/WhiteBr1ck/MyPlayerGO/discussions/27)）
 - **问题反馈**：[GitHub Issues](https://github.com/WhiteBr1ck/MyPlayerGO/issues)（提交时请附上系统版本、软件版本与复现步骤）
+- **交流群**：[Telegram 官方交流群](https://t.me/myplayergo)
 - **友情链接**：[LINUX DO](https://linux.do/) - 新的理想型社区
