@@ -1,0 +1,37 @@
+name: ✨ 功能建议 / Feature Request
+description: 提出新功能想法或交互体验优化建议
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        欢迎提出建议！如果不确定思路是否合适，也可以先在 [GitHub Discussions · Ideas](https://github.com/WhiteBr1ck/MyPlayerGO/discussions/categories/ideas) 发起讨论。
+        MyPlayerGO 的主程序保持轻量克制，重依赖或偏小众的能力通常会优先考虑以**扩展插件**的形式提供。
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: 使用场景与痛点 / Use Case
+      description: 你在什么场景下需要这个功能？目前遇到什么不便？
+    validations:
+      required: true
+
+  - type: textarea
+    id: solution
+    attributes:
+      label: 期望的效果或交互 / Proposed Solution
+      description: 你希望它如何工作？如果有参考截图或交互说明欢迎附上。
+    validations:
+      required: true
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 功能形态偏好 / Scope Preference
+      options:
+        - 都可以 / 由维护者评估
+        - 希望内置在主程序
+        - 做成可选扩展插件也可以
+    validations:
+      required: false

@@ -1055,10 +1055,9 @@ func (c *Controller) loadInto(req PlayRequest) error {
 	if stageDir != "" {
 		_, _ = cc.call(time.Second, "set_property", "sub-fonts-dir", stageDir)
 	}
-	// Reverse play, EL disable, and EOF pause are per-file states: the next file starts playing forward.
+	// Reverse play and EL disable are per-file states: the next file starts playing forward.
 	_, _ = cc.call(time.Second, "set_property", "play-direction", "forward")
 	_, _ = cc.call(time.Second, "vf", "remove", "@mpgel")
-	_, _ = cc.call(time.Second, "set_property", "pause", false)
 	c.mu.Lock()
 	oldCh := c.chaptersTempFile
 	c.chaptersTempFile = req.ChaptersFile
@@ -1081,8 +1080,8 @@ func (c *Controller) loadInto(req PlayRequest) error {
 	if _, err := cc.call(3*time.Second, "loadfile", target, "replace", -1, strings.Join(opts, ",")); err != nil {
 		return err
 	}
-	// Again: at the end of a file keep-open pauses at once, so the unpause
-	// above was lost and the next file started paused.
+	// Only now: a file held at its end by --keep-open (a song above all) is
+	// paused again at once when it is told to go on before the next one loads.
 	_, _ = cc.call(time.Second, "set_property", "pause", false)
 	c.mu.Lock()
 	c.currentReq = req

@@ -225,6 +225,13 @@ func (a *AppAPI) writeSyncedSubtitle(ctx context.Context, job *subSyncJob, req m
 		return keep, nil
 	}
 
+	// What a crash left behind: the sound of a film can be 700 MB.
+	old, _ := filepath.Glob(filepath.Join(os.TempDir(), "myplayergo-sync-*"))
+	for _, dir := range old {
+		if fi, err := os.Stat(dir); err == nil && time.Since(fi.ModTime()) > 24*time.Hour {
+			_ = os.RemoveAll(dir)
+		}
+	}
 	tmp, err := os.MkdirTemp("", "myplayergo-sync-")
 	if err != nil {
 		return "", err

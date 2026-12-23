@@ -14,7 +14,7 @@ import (
 const tiedScript = `parent=$1; shift
 "$@" & child=$!
 trap 'kill $child 2>/dev/null; wait $child; exit' TERM INT HUP
-while kill -0 $parent 2>/dev/null && kill -0 $child 2>/dev/null; do sleep 1; done
+while kill -0 $parent 2>/dev/null && kill -0 $child 2>/dev/null; do sleep 0.2; done
 kill $child 2>/dev/null
 wait $child`
 
@@ -24,6 +24,7 @@ func Tied(cmd *exec.Cmd) *exec.Cmd {
 	args := append([]string{"-c", tiedScript, "sh", strconv.Itoa(os.Getpid()), cmd.Path}, cmd.Args[1:]...)
 	t := exec.Command("/bin/sh", args...)
 	t.Dir, t.Env = cmd.Dir, cmd.Env
+	t.Stdin, t.Stdout, t.Stderr = cmd.Stdin, cmd.Stdout, cmd.Stderr
 	t.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	return t
 }

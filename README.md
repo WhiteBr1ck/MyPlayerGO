@@ -11,7 +11,8 @@
     <a href="https://github.com/WhiteBr1ck/MyPlayerGO/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/MyPlayerGO?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/MyPlayerGO?label=License&color=16a34a" height="20" alt="GPL-3.0 License" /></a>
     <img src="https://img.shields.io/badge/Core-mpv%20%2B%20libplacebo-0f172a" height="20" alt="mpv + libplacebo" />
-    <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20macOS-475569" height="20" alt="Windows 10/11 & macOS" />
+    <a href="https://github.com/WhiteBr1ck/MyPlayerGO/issues/28"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%26%20iOS%20(WIP)-475569" height="20" alt="Windows | macOS | Linux & iOS (WIP)" /></a>
+    <a href="https://t.me/myplayergo"><img src="https://img.shields.io/badge/Telegram-%40myplayergo-26A5E4?logo=telegram&logoColor=white" height="20" alt="Telegram 交流群" /></a>
   </p>
 
   <p><strong>简体中文</strong> | <a href="README.en.md">English</a></p>
@@ -173,7 +174,7 @@
 | 画面增强 | 画质 | ~0.3 MB | 解锁 Anime4K、SDR 转 HDR、HDR 转 SDR 精调以及 NVIDIA RTX / Intel 超分 |
 | HDR 分析 | 专业 | ~0.2 MB | 播放时实时查看亮度统计（极值点直接标注尼特）、CIE 1976 色域分布、亮度示波器、亮度伪色图与色域伪色图 |
 | 网盘 | 交互 | ~60 MB | 登录夸克、115、百度、阿里、天翼、123、UC 等网盘直接播放（内含官方 OpenList，仅在本机运行） |
-| 字幕自动对轴 | 交互 | ~11 MB | 听影片里的说话声，把提前或滞后的文本字幕自动对准（使用 LAPSE；macOS 版约 14 MB） |
+| 字幕自动对轴 | 交互 | ~11 MB | 根据对白自动校正文本字幕的时间，支持本地与网络影片（使用 LAPSE） |
 | NVIDIA AI 插帧 | 画质 | ~8 MB | 用 RTX 40 / 50 系显卡补帧，仅 Windows；另需同意 NVIDIA 的协议后从 NVIDIA 下载约 179 MB 组件 |
 
 > 扩展均在 **设置 › 扩展插件** 中按需一键下载；已安装的扩展有新版本时支持后台自动更新（正在播放时会等播完再替换），也可在设置中关闭。
@@ -297,16 +298,23 @@
 
 ## 更新日志
 
-### v0.0.24
+### v0.0.25
+
+**新功能**
+- **播放列表** 列出同文件夹视频、当季剧集或同专辑歌曲（快捷键 Q），支持自动连播（默认关闭）和插队播放，音乐支持随机与循环
+- **便携版** 新增 Windows 便携版，解压即用，数据保存在程序目录
+- **字幕自动对轴** 新扩展，根据对白自动校正字幕时间，支持本地与网络影片（由 CudtMFrag 贡献）
 
 **改进与修复**
-- **macOS** 修复 Apple 芯片版在 macOS 27 以下的系统上无法播放
-- **媒体服务器** 修复新版 Emby 的影片详情缺少版本切换、规格、演职员和媒体信息
-- **媒体服务器** 影片很多的 Emby 首页打开更快，不再被顶部大图拖住
-- **媒体服务器** 从服务器播放过的影片，在「最近播放」和「继续观看」里也有封面
-- **媒体服务器** 片名 Logo 加载失败时改为显示片名
-- **片库** 服务器离线时刷新，影片不再从片库里消失
-- **网络** 刮削、在线搜索、在线字幕和弹幕会使用系统代理
+- **片库** 返回长列表更快，海报不再重复淡入，滚动位置保持不变
+- **片库** 播放结束后，列表不再缩回第一页
+- **片库** 退格键、Alt+← 和鼠标后退键在各页面统一可用，有弹窗时先关弹窗
+- **外观** 修复浅色主题返回时闪黑，以及更换强调色后窗口按钮看不清
+- **播放器** 进度条右侧可切换剩余时间与总时长
+- **播放器** 点击进度条和关键帧跳转时，时间数字也有滚动动画
+- **播放器** 修复歌曲播完后，切换到的下一个文件停在开头不播放
+- **媒体服务器** 修复部分反向代理下 Emby、Jellyfin 无法播放，播放失败时显示状态码
+- **更新** Windows 版检查和下载更新时使用系统代理
 
 ---
 
@@ -314,5 +322,7 @@
 
 - **开源协议**：[GPL-3.0-or-later](LICENSE)
 - **第三方组件**：见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+- **常见问题与讨论**：[GitHub Discussions](https://github.com/WhiteBr1ck/MyPlayerGO/discussions)（[常见问题 FAQ](https://github.com/WhiteBr1ck/MyPlayerGO/discussions/27)）
 - **问题反馈**：[GitHub Issues](https://github.com/WhiteBr1ck/MyPlayerGO/issues)（提交时请附上系统版本、软件版本与复现步骤）
+- **交流群**：[Telegram 官方交流群](https://t.me/myplayergo)
 - **友情链接**：[LINUX DO](https://linux.do/) - 新的理想型社区

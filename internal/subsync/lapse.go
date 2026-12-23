@@ -70,11 +70,14 @@ var heard = regexp.MustCompile(`(\d+)%`)
 // progress gets the share of the sound listened to, 0 to 1.
 func Align(ctx context.Context, dir, media, subtitle, output string, audio int, progress func(float64)) (Result, error) {
 	var result Result
+	if err := ctx.Err(); err != nil {
+		return result, err
+	}
 	program := executable(dir, runtime.GOOS+"-"+runtime.GOARCH)
 	if runtime.GOOS != "windows" {
 		_ = os.Chmod(program, 0o755) // a zip packed on Windows doesn't say so
 	}
-	cmd := exec.CommandContext(ctx, program,
+	cmd := exec.Command(program,
 		"--json", "--no-sidecar", "--no-backup", "--no-embedded", "--no-cache", "--encoding", "utf8",
 		"--audio-track", strconv.Itoa(audio), "--min-shift", "80", "--output", output, media, subtitle)
 	sysproc.Background(cmd, true, sysproc.CreateNoWindow|sysproc.BelowNormalPriority)
@@ -87,7 +90,21 @@ func Align(ctx context.Context, dir, media, subtitle, output string, audio int, 
 			progress(float64(min(n, 100)) / 100)
 		}
 	}}
-	err := cmd.Run()
+	// Tied: it must not go on after the app quits or crashes.
+	cmd = sysproc.Tied(cmd)
+	if err := sysproc.StartTied(cmd); err != nil {
+		return result, fmt.Errorf("LAPSE: %w", err)
+	}
+	done := make(chan error, 1)
+	go func() { done <- cmd.Wait() }()
+	var err error
+	select {
+	case <-ctx.Done():
+		sysproc.KillTied(cmd)
+		<-done
+		return result, ctx.Err()
+	case err = <-done:
+	}
 	raw := stdout.Bytes()
 	if ctx.Err() != nil {
 		return result, ctx.Err()

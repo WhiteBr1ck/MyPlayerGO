@@ -1,0 +1,32 @@
+changelog:
+  exclude:
+    labels:
+      - duplicate
+      - invalid
+      - wontfix
+  categories:
+    - title: ✨ 新功能与改进 / Features & Improvements
+      labels:
+        - enhancement
+        - "area: ui"
+    - title: 🎬 播放、解码与 HDR / Player & HDR
+      labels:
+        - "area: player/hdr"
+    - title: 🗂️ 片库与刮削 / Library & Scraper
+      labels:
+        - "area: library/scraper"
+    - title: 🌐 网络共享、媒体服务器与网盘 / Network & Media Servers
+      labels:
+        - "area: network/nas"
+    - title: 🧩 扩展插件 / Extensions
+      labels:
+        - "area: extension"
+    - title: 🐛 问题修复 / Bug Fixes
+      labels:
+        - bug
+    - title: 📝 文档 / Documentation
+      labels:
+        - documentation
+    - title: 其他改动 / Other Changes
+      labels:
+        - "*"

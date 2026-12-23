@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 📖 常见问题（FAQ）
+    url: https://github.com/WhiteBr1ck/MyPlayerGO/discussions/27
+    about: 报毒、macOS 无法打开、刮削代理、HDR 输出、数据迁移等常见解答
+  - name: 💬 问答与功能讨论（GitHub Discussions）
+    url: https://github.com/WhiteBr1ck/MyPlayerGO/discussions
+    about: 使用求助、NAS / 网盘配置交流、功能脑暴与海报墙展示
+  - name: ✈️ Telegram 官方交流群（@myplayergo）
+    url: https://t.me/myplayergo
+    about: 加入社区实时交流、参与测试版体验与反馈

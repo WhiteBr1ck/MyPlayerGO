@@ -132,10 +132,7 @@ func (a *AppAPI) updater() *updater {
 		case "darwin":
 			canInstall = buildinfo.IsRelease() && update.CanSelfUpdate()
 		}
-		hc := &http.Client{Timeout: 0}
-		if runtime.GOOS != "windows" {
-			hc.Transport = extHTTPClient().Transport
-		}
+		hc := extHTTPClient() // through the system's proxy
 		dir := filepath.Join(base, mygo.App.Name(), "updates")
 		if appLayout.Portable() {
 			dir = filepath.Join(appLayout.CacheDir(), "updates")
