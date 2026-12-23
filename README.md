@@ -15,7 +15,7 @@
     <a href="https://t.me/myplayergo"><img src="https://img.shields.io/badge/Telegram-%40myplayergo-26A5E4?logo=telegram&logoColor=white" height="20" alt="Telegram 交流群" /></a>
   </p>
 
-  <p><strong><a href="https://myplayergo.whitebr1ck.com">官网</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/docs">使用文档</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/#download">下载</a></strong></p>
+  <p><strong><a href="https://myplayergo.whitebr1ck.com">官网</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/docs/install">使用文档</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/#download">下载</a></strong></p>
   <p><strong>简体中文</strong> | <a href="README.en.md">English</a></p>
   <p>
     <a href="#主要功能">主要功能</a> |
@@ -208,8 +208,6 @@
 
 ## 安装与更新
 
-> 平台支持：提供 **Windows 10 / 11（64 位）** 与 **macOS（Apple 芯片与 Intel）** 版本。Windows 端依赖系统自带的 WebView2 运行时（Windows 11 默认内置）。
-
 ### Windows 安装
 
 从[官网](https://myplayergo.whitebr1ck.com/#download)或 [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) 下载 `MyPlayerGO-<版本>-windows-x64-setup.exe` 运行，三步即可完成安装（选项、安装、完成），默认安装到当前用户目录，无需管理员权限。安装时可选关联视频与音频文件，首次启动会有引导帮你配好外观、账户与媒体服务器。
@@ -231,7 +229,7 @@
 
 ## 使用文档
 
-完整教程见 **[使用文档](https://myplayergo.whitebr1ck.com/docs)**。
+完整教程见 **[使用文档](https://myplayergo.whitebr1ck.com/docs/install)**。
 
 | 想做什么 | 文档 |
 | --- | --- |

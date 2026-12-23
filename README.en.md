@@ -15,7 +15,7 @@
     <a href="https://t.me/myplayergo"><img src="https://img.shields.io/badge/Telegram-%40myplayergo-26A5E4?logo=telegram&logoColor=white" height="20" alt="Telegram Group" /></a>
   </p>
 
-  <p><strong><a href="https://myplayergo.whitebr1ck.com/en/">Website</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/en/docs">Documentation</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/en/#download">Download</a></strong></p>
+  <p><strong><a href="https://myplayergo.whitebr1ck.com/en/">Website</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/en/docs/install">Documentation</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/en/#download">Download</a></strong></p>
   <p><a href="README.md">简体中文</a> | <strong>English</strong></p>
   <p>
     <a href="#features">Features</a> |
@@ -208,8 +208,6 @@ The API listens on localhost only, never exposes server passwords or secrets by 
 
 ## Installation and Updates
 
-> Platform support: Available for **Windows 10 / 11 (64-bit)** and **macOS (Apple silicon and Intel)**. Windows builds use the system WebView2 runtime (built into Windows 11).
-
 ### Windows
 
 Download `MyPlayerGO-<version>-windows-x64-setup.exe` from the [website](https://myplayergo.whitebr1ck.com/en/#download) or [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) and finish the three-step installer (Options, Installing, Done). It installs per-user by default with no admin prompt, offers optional video/audio file associations, and launches a short first-run setup guide for appearance, account, and media servers.
@@ -235,7 +233,7 @@ Download `MyPlayerGO-<version>-macos-arm64.dmg` (Apple silicon) or `MyPlayerGO-<
 
 ## Documentation
 
-The full guides are in the **[documentation](https://myplayergo.whitebr1ck.com/en/docs)**.
+The full guides are in the **[documentation](https://myplayergo.whitebr1ck.com/en/docs/install)**.
 
 | Topic | Pages |
 | --- | --- |
