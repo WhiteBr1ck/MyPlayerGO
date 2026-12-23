@@ -55,7 +55,9 @@ var roundCalls struct {
 	monitorAt                          func(display, gdkWindow uintptr) uintptr
 	workarea                           func(monitor uintptr, rect *[4]int32)
 	geometry                           func(monitor uintptr, rect *[4]int32)
-	newPath, closePath, clip           func(cr uintptr)
+	newPath, closePath, clip, fill     func(cr uintptr)
+	color                              func(cr uintptr, r, g, b float64)
+	rectangle                          func(cr uintptr, x, y, w, h float64)
 	children                           func(container uintptr) uintptr
 	propagate                          func(container, child, cr uintptr)
 	freeList                           func(list uintptr)
@@ -98,7 +100,8 @@ func loadRound() error {
 			"libgdk-3.so.0": {"gdk_window_get_state": &g.state, "gdk_screen_is_composited": &g.composited, "gdk_window_get_origin": &g.origin, "gdk_window_set_opaque_region": &g.setOpaque,
 				"gdk_display_get_monitor_at_window": &g.monitorAt, "gdk_monitor_get_workarea": &g.workarea, "gdk_monitor_get_geometry": &g.geometry},
 			"libcairo.so.2": {"cairo_region_create_rectangle": &g.region, "cairo_region_union_rectangle": &g.union, "cairo_region_destroy": &g.freeRegion,
-				"cairo_new_path": &g.newPath, "cairo_close_path": &g.closePath, "cairo_clip": &g.clip, "cairo_arc": &g.arc},
+				"cairo_new_path": &g.newPath, "cairo_close_path": &g.closePath, "cairo_clip": &g.clip, "cairo_arc": &g.arc,
+				"cairo_fill": &g.fill, "cairo_set_source_rgb": &g.color, "cairo_rectangle": &g.rectangle},
 		} {
 			h, err := purego.Dlopen(lib, purego.RTLD_NOW|purego.RTLD_GLOBAL)
 			if err != nil {
@@ -199,6 +202,13 @@ func drawPage(page, cr uintptr) uintptr {
 	g.arc(cr, r, r, r, math.Pi, 3*math.Pi/2)
 	g.closePath(cr)
 	g.clip(cr)
+	if !f.opaque {
+		// The black under the film leaves out the corners (wlhost).
+		g.color(cr, 0x0b/255., 0x0b/255., 0x0d/255.)
+		g.rectangle(cr, 0, 0, w, r)
+		g.rectangle(cr, 0, h-r, w, r)
+		g.fill(cr)
+	}
 	list := g.children(page)
 	for l := list; l != 0; l = pointers(l)[1] {
 		g.propagate(page, pointers(l)[0], cr)

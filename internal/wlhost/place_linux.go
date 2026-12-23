@@ -11,8 +11,8 @@ import (
 // after each of these calls the window has to be drawn anew.
 
 // SetWindow says where the page is in the window's surface. round is the radius
-// of its corners: the backdrop keeps out of them, and the page's bars cover
-// what it leaves.
+// of its corners: the backdrop keeps out of them, and the window fills what it
+// leaves (winx.RoundWindow).
 func (h *Host) SetWindow(surface uintptr, page Rect, round int32) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

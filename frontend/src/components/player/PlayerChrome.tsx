@@ -7,7 +7,7 @@ import { PlayerCard, fmtSpeed } from './PlayerCards';
 import { BusySpinner, ScrubBubble } from './PopupLayerView';
 import { setStatsOpen, splashFormat, statsOpen, usePopupSender, useStatsOpen, type BusyState, type CardKind, type PopupMessage, type ScrubPreview } from './popupLayer';
 import { currentTime, useTicker, type PlayerController } from './usePlayer';
-import { desktopBridge, hasModKey, isLinux, isMacOS, modKbd } from '../../lib/bridge';
+import { desktopBridge, hasModKey, isMacOS, modKbd } from '../../lib/bridge';
 import { featuresFromSnapshot } from '../../lib/features';
 import { useLogo } from '../../lib/logo';
 import { FeatureBadges } from '../FeatureBadges';
@@ -27,10 +27,6 @@ import { driveSkip, pillHitAt, pillPoke, pillSkip, usePill, usePillRect, useSkip
 import { t, useT } from '../../i18n';
 import { FLOAT_SEL, ISLAND_STRIDE, islandAlpha, islandPump, pushIsland, touchesFloat } from './islandBlur';
 import { useBlurOff } from '../../lib/blurPref';
-
-/** On Linux the black behind the picture leaves out the window's round
- * corners (internal/wlhost): the page fills them, also where its bars don't. */
-const ROUND_ENDS = 'linear-gradient(#0b0b0d, #0b0b0d) top / 100% 12px no-repeat, linear-gradient(#0b0b0d, #0b0b0d) bottom / 100% 12px no-repeat';
 
 export type ChromeSurface = 'window' | 'overlay' | 'sim' | 'unified';
 
@@ -1263,7 +1259,7 @@ export const PlayerChrome: React.FC<{
       {/* Full screen, this window lies under the overlay's controls: when the
           picture is hidden (a file reloading) its own bars would show through
           as a second layer, so it shows only black then. */}
-      <div ref={rootRef} className="player-root relative flex h-full w-full flex-col overflow-hidden" data-theme="dark" data-audio={s.audio || undefined} style={{ background: surface === 'unified' ? (isLinux() && !fullscreen ? ROUND_ENDS : 'transparent') : fullscreen && surface === 'window' ? '#000' : '#0b0b0d' }}>
+      <div ref={rootRef} className="player-root relative flex h-full w-full flex-col overflow-hidden" data-theme="dark" data-audio={s.audio || undefined} style={{ background: surface === 'unified' ? 'transparent' : fullscreen && surface === 'window' ? '#000' : '#0b0b0d' }}>
         {fullscreen && surface === 'window' && <div className="absolute inset-0 z-[999]" style={{ background: '#000' }} />}
         {s.audio && !(fullscreen && surface === 'window') && <MusicStage ctl={ctl} layer="backdrop" />}
         {topBar}
