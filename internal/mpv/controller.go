@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -1832,7 +1833,11 @@ func (c *Controller) RemoveSubtitlesIn(dir string) {
 	}
 }
 
-func (c *Controller) AddSubtitle(subPath string) error {
+func (c *Controller) AddSubtitle(subPath string) error { return c.AddSubtitleAs(subPath, "", true) }
+
+// AddSubtitleAs loads a subtitle file in a language ("" unknown), and shows
+// it with show.
+func (c *Controller) AddSubtitleAs(subPath, lang string, show bool) error {
 	ext := strings.ToLower(filepath.Ext(subPath))
 	if ext == ".ass" || ext == ".ssa" {
 		if dir, matches := c.fonts.StageForVideo(subPath); len(matches) > 0 {
@@ -1845,7 +1850,43 @@ func (c *Controller) AddSubtitle(subPath string) error {
 			}
 		}
 	}
-	return c.send("sub-add", subPath, "select")
+	args := []any{"sub-add", subPath, "auto"}
+	if show {
+		args[2] = "select"
+	}
+	if lang != "" {
+		args = append(args, filepath.Base(subPath), lang)
+	}
+	return c.send(args...)
+}
+
+// SubLangRank is how high a subtitle stands in the preferred languages, 0
+// first, by its language tag or by the marks in its name (".sc.ass"); one
+// that is in none of them comes last.
+func SubLangRank(langs []string, tag, name string) int {
+	tag = strings.ToLower(tag)
+	marks := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return strings.ContainsRune(". _[]()&,", r) })
+	has := func(w ...string) bool {
+		return slices.ContainsFunc(marks, func(m string) bool { return slices.Contains(w, m) })
+	}
+	hant := has("tc", "cht", "big5", "zh-hant", "zh-tw", "zh-hk") || strings.ContainsAny(name, "繁")
+	hans := has("sc", "chs", "gb", "zh-hans", "zh-cn") || strings.ContainsAny(name, "简簡")
+	for i, l := range langs {
+		switch {
+		case l == "orig":
+			return len(langs)
+		case l == "zh-Hans" && hant && !hans, l == "zh-Hant" && hans && !hant:
+			continue
+		case l == "zh-Hans" && hans, l == "zh-Hant" && hant:
+			return i
+		}
+		for _, t := range strings.Split(strings.ToLower(langTags[l]), ",") {
+			if t != "" && (t == tag || has(t)) {
+				return i
+			}
+		}
+	}
+	return len(langs)
 }
 
 // selectedSubIsASS reports whether the selected subtitle track is styled

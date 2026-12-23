@@ -924,10 +924,12 @@ func (a *AppAPI) playMedia(req mpv.PlayRequest, list []PlaylistItem, listed bool
 		return mpv.LiveSnapshot{}, err
 	}
 	req = resolved
+	stream := req.Path
 	if req, err = a.resolveStrm(req); err != nil {
 		return mpv.LiveSnapshot{}, err
 	}
-	req.SubFiles = append(a.onlineSubFiles(req), a.sideSubtitles(req)...)
+	own := a.onlineSubFiles(req)
+	req.SubFiles = append(own, a.sideSubtitles(req)...)
 	if vfs.IsAudioFile(req.DisplayPath) && (req.Title == "" || req.Title == fileOf(req.DisplayPath)) {
 		req.Title = vfs.AudioTitle(fileOf(req.DisplayPath))
 	} else if req.Title == "" || req.Title == filepath.Base(req.DisplayPath) {
@@ -951,6 +953,7 @@ func (a *AppAPI) playMedia(req mpv.PlayRequest, list []PlaylistItem, listed bool
 	}
 	if err == nil {
 		go a.fillServerLogo(req)
+		go a.addServerSubs(req, stream, len(own) > 0)
 		if !listed {
 			a.playlistFor(req, list)
 		}

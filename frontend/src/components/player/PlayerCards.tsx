@@ -13,6 +13,7 @@ import { DanmakuCard } from './DanmakuCard';
 import { PlaylistCard } from './PlaylistCard';
 import { SubTranslatePanel } from './SubTranslatePanel';
 import { SubSyncPanel } from './SubSyncPanel';
+import { SUBSYNC_ID, SUBTRANS_ID, useExtensions } from './playerExt';
 import { OnlineSubsPanel } from './OnlineSubsPanel';
 import { AspectPanel, AudioOutputPanel, ChaptersPanel, ChoiceRow, InfoPanel, PicturePanel, SubtitleStylePanel } from './PlayerPanels';
 import { useT, type MessageKey } from '../../i18n';
@@ -221,6 +222,9 @@ const TrackCard: React.FC<{ ctl: PlayerController; kind: 'sub' | 'audio'; maxH: 
   const [translate, setTranslate] = useState(false);
   const [sync, setSync] = useState(false);
   const [online, setOnline] = useState(false);
+  // The extensions' entries are there once they are installed and on.
+  const { list: exts } = useExtensions();
+  const has = (id: string) => Boolean(exts?.some((x) => x.id === id && x.installed && x.enabled));
   const s = ctl.snap;
   const tracks: MpvTrack[] = s.tracks.filter((t) => t.type === kind);
   const current = kind === 'sub' ? s.subId : s.audioId;
@@ -275,7 +279,7 @@ const TrackCard: React.FC<{ ctl: PlayerController; kind: 'sub' | 'audio'; maxH: 
           </button>
         </div>
       )}
-      {isSub && ctl.kind === 'mpv' && !s.live && !s.discMenuMode && tracks.some((t) => !t.image) && (
+      {isSub && has(SUBSYNC_ID) && ctl.kind === 'mpv' && !s.live && !s.discMenuMode && tracks.some((t) => !t.image) && (
         <div className="shrink-0 px-1.5">
           <button type="button" className="card-row" onClick={() => setSync(true)}>
             <span className="t-base min-w-0 flex-1 truncate font-medium text-white">{tr('subSync.title')}</span>
@@ -285,7 +289,7 @@ const TrackCard: React.FC<{ ctl: PlayerController; kind: 'sub' | 'audio'; maxH: 
           </button>
         </div>
       )}
-      {isSub && ctl.kind === 'mpv' && tracks.some((t) => !t.image) && (
+      {isSub && has(SUBTRANS_ID) && ctl.kind === 'mpv' && tracks.some((t) => !t.image) && (
         <div className="shrink-0 px-1.5">
           <button type="button" className="card-row" onClick={() => setTranslate(true)}>
             <span className="t-base min-w-0 flex-1 truncate font-medium text-white">{tr('subTrans.title')}</span>

@@ -264,8 +264,23 @@ func download(ctx context.Context, addr string) ([]byte, error) {
 // isSubtitle finds a cue in b, whatever its encoding (UTF-16's zero bytes
 // are skipped; the marks looked for are plain ASCII).
 func isSubtitle(b []byte) bool {
+	if damaged(b) {
+		return false
+	}
 	b = bytes.ReplaceAll(b, []byte{0}, nil)
 	return bytes.Contains(b, []byte("-->")) || bytes.Contains(b, []byte("Dialogue:"))
+}
+
+// damaged: a UTF-16 or Big5 file someone once saved as UTF-8, with a
+// replacement mark for every byte that didn't fit. Its text is gone, and mpv
+// doesn't even take it for a subtitle. (The library has many of them.)
+func damaged(b []byte) bool {
+	mark := []byte("\uFFFD")
+	if bytes.HasPrefix(b, append(mark, mark...)) {
+		return true
+	}
+	n := bytes.Count(b, mark)
+	return n > 20 && n*3 > len(b)/100
 }
 
 // bare is err without the address asked.

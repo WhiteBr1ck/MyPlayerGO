@@ -798,7 +798,12 @@ func (d *downloads) list(ctx context.Context, id string, srv store.MountServer, 
 			sources = append(sources, dlFile{Addr: f.Addr, Rel: sanitizeRel(f.Rel), Size: f.Size})
 		}
 	case isMediaServer(srv):
-		sources = []dlFile{{Rel: filepath.Base(e.LocalPath), Size: e.Total}}
+		local := filepath.Base(e.LocalPath)
+		sources = []dlFile{{Rel: local, Size: e.Total}}
+		_, version := vfs.StreamVersion(e.StreamURL)
+		if subs, err := vfs.MediaServerSubs(srv, e.RemoteID, version); err == nil {
+			sources = append(sources, serverSubFiles(subs, local)...)
+		}
 	default:
 		size, err := vfs.StatRemote(srv, e.Path)
 		if err != nil {
@@ -860,6 +865,9 @@ func dlSidecars(entries []vfs.RemoteFile, video, local string) []dlFile {
 // fetch downloads one file into partial, resuming what is there; it
 // returns the file's size.
 func (d *downloads) fetch(ctx context.Context, srv store.MountServer, e dlEntry, src dlFile, partial string, progress func(cur, total int64) error) (int64, error) {
+	if isMediaServer(srv) && src.Optional {
+		return fetchServerSub(ctx, srv, e, src, partial)
+	}
 	switch srv.Protocol {
 	case "SMB":
 		return d.fetchSMB(ctx, srv, src, partial, progress)
@@ -901,6 +909,33 @@ func (d *downloads) fetch(ctx context.Context, srv store.MountServer, e dlEntry,
 		return d.fetchHTTP(ctx, vfs.StreamClient(srv), target, func(*http.Request) {}, partial, src.Size, func() (bool, error) { return false, nil }, progress)
 	}
 	return 0, permanent(dlUserErr("dl.err.unsupported"))
+}
+
+// fetchServerSub downloads a subtitle next to the film; whatever goes wrong
+// with it doesn't hold the film up.
+func fetchServerSub(ctx context.Context, srv store.MountServer, e dlEntry, src dlFile, partial string) (int64, error) {
+	_, version := vfs.StreamVersion(e.StreamURL)
+	list, err := vfs.MediaServerSubs(srv, e.RemoteID, version)
+	for _, s := range list {
+		if serverSubAddr(s) != src.Addr {
+			continue
+		}
+		b, err := vfs.ReadServerSub(ctx, srv, s)
+		if ctx.Err() != nil {
+			return 0, ctx.Err()
+		}
+		if err != nil {
+			return 0, permanent(err)
+		}
+		if err := os.WriteFile(partial, b, 0o644); err != nil {
+			return 0, permanent(dlUserErr("dl.err.write", err.Error()))
+		}
+		return int64(len(b)), nil
+	}
+	if err == nil {
+		err = dlUserErr("dl.err.remoteMissing")
+	}
+	return 0, permanent(err)
 }
 
 func sameHost(srv store.MountServer, addr string) bool {
