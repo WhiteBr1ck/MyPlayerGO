@@ -9,8 +9,10 @@ import (
 	"strings"
 
 	"github.com/ebitengine/purego"
+	"github.com/egoist/mygo"
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/service"
 )
 
 // prepareSystem runs before anything of GTK. It reports false when the
@@ -31,6 +33,7 @@ func prepareSystem() bool {
 			return false
 		}
 	}
+	mygo.App.WhenReady(service.SetWindowIcon)
 	return true
 }
 

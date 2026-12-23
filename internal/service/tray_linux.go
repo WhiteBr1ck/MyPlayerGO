@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/ebitengine/purego"
+	"github.com/egoist/mygo"
 
 	"github.com/jezek/xgb/xproto"
 
@@ -17,6 +18,15 @@ import (
 //
 //go:embed assets/tray.png
 var trayPNG []byte
+
+// windowIconPNG is what windows show in the task bar where no desktop entry is
+// installed (an AppImage).
+//
+//go:embed assets/icon_linux.png
+var windowIconPNG []byte
+
+// SetWindowIcon gives every window the app's icon. Once the app is ready.
+func SetWindowIcon() { _ = mygo.App.Dock.SetIcon(windowIconPNG) }
 
 const (
 	trayIconIsTemplate     = false
