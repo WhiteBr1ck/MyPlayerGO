@@ -106,7 +106,7 @@ func StartWindowDrag(hwnd uintptr) {
 	if err != nil {
 		return
 	}
-	c, err := xgb.NewConn()
+	c, err := DialX()
 	if err != nil {
 		return
 	}
@@ -144,7 +144,7 @@ func NewVideoHost(parent uintptr) (*VideoHost, error) {
 	if err != nil {
 		return nil, err
 	}
-	conn, err := xgb.NewConn()
+	conn, err := DialX()
 	if err != nil {
 		return nil, err
 	}

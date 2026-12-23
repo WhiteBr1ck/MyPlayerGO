@@ -7,8 +7,10 @@ import (
 	"sync"
 
 	"github.com/ebitengine/purego"
-	"github.com/jezek/xgb"
+
 	"github.com/jezek/xgb/xproto"
+
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/winx"
 )
 
 // trayPNG is the logo at the tray's size.
@@ -82,7 +84,7 @@ var busCalls = sync.OnceValue(func() *busAPI {
 
 // xembedTray looks for an older panel's tray.
 func xembedTray() bool {
-	c, err := xgb.NewConn()
+	c, err := winx.DialX()
 	if err != nil {
 		return false
 	}

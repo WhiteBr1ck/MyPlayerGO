@@ -253,13 +253,15 @@ func main() {
 		if standaloneMode {
 			// Opened from a file: only the player, no library window.
 			go func() {
-				_, _ = api.PlayMedia(mpv.PlayRequest{
+				if _, err := api.PlayMedia(mpv.PlayRequest{
 					Path:       directFile,
 					Title:      filepath.Base(directFile),
 					ServerID:   "local",
 					MediaID:    "file:" + directFile,
 					Standalone: true,
-				})
+				}); err != nil {
+					log.Print("playing the file failed: ", err)
+				}
 			}()
 			return
 		}
