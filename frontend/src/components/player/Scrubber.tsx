@@ -96,16 +96,17 @@ function writeRolling(root: HTMLElement, text: string, dir: 0 | 1 | -1) {
   }
 }
 
-/** A clock readout: the playhead (or what's left), rolling on manual seeks. */
+/** A clock readout: the playhead, what's left of the file or its length,
+ * rolling on manual seeks. */
 export const ClockText: React.FC<{
   clock: PlaybackClock;
-  remaining?: boolean;
+  show?: 'time' | 'remaining' | 'total';
   /** While set (dragging the bar), shows this time instead, without rolling. */
   override?: React.MutableRefObject<number | null>;
   className?: string;
   onClick?: () => void;
   title?: string;
-}> = ({ clock, remaining, override, className = '', onClick, title }) => {
+}> = ({ clock, show = 'time', override, className = '', onClick, title }) => {
   const ref = useRef<HTMLSpanElement | null>(null);
   const seenJump = useRef(clock.jumpSeq);
   const render = () => {
@@ -113,11 +114,11 @@ export const ClockText: React.FC<{
     if (!el) return;
     const ov = override?.current ?? null;
     const t = ov ?? clock.now();
-    const text = remaining ? `-${fmtTime(Math.max(0, clock.duration - t))}` : fmtTime(t);
+    const text = show === 'remaining' ? `-${fmtTime(Math.max(0, clock.duration - t))}` : fmtTime(show === 'total' ? clock.duration : t);
     let dir: 0 | 1 | -1 = 0;
     if (ov === null && clock.jumpSeq !== seenJump.current) {
       seenJump.current = clock.jumpSeq;
-      dir = (remaining ? -clock.jumpDir : clock.jumpDir) as 1 | -1;
+      dir = (show === 'remaining' ? -clock.jumpDir : clock.jumpDir) as 1 | -1;
     } else if (ov !== null) {
       seenJump.current = clock.jumpSeq;
     }
@@ -374,7 +375,7 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
       </div>
       <ClockText
         clock={clock}
-        remaining={showRemaining}
+        show={showRemaining ? 'remaining' : 'total'}
         override={dragTime}
         onClick={() => setShowRemaining((v) => !v)}
         title={showRemaining ? tr('player.scrubber.showTotal') : tr('player.scrubber.showRemaining')}
