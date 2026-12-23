@@ -8,6 +8,7 @@ const (
 	playerPageURL      = "/?mode=player"
 	playerNeedsOverlay = true
 	playerNeedsCurtain = true
+	playerTransparent  = false
 )
 
 func windowButtonsTheme(w *mygo.Window, t mygo.ThemeSource) { w.SetWindowButtonsTheme(t) }

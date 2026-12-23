@@ -21,6 +21,7 @@
 #     libdrm ffnvcodec-headers alsa-lib pulseaudio-client xorg-libx11 \
 #     xorg-libxext xorg-libxrandr xorg-libxscrnsaver xorg-libxfixes \
 #     xorg-libxrender xorg-xorgproto libxcb libgl-devel libegl-devel \
+#     wayland wayland-protocols libxkbcommon \
 #     "sysroot_linux-64=2.28"
 #   micromamba create -y --no-rc -p <tmp>/tools --platform linux-64 \
 #     -c conda-forge --override-channels nasm cmake meson ninja pkg-config \
@@ -119,6 +120,7 @@ install_env tools
 for t in nasm cmake meson ninja make patch patchelf git; do ln -s "$TOOLS/bin/$t" "bin/$t"; done
 if [ -x "$TOOLS/bin/pkg-config.bin" ]; then ln -s "$TOOLS/bin/pkg-config.bin" bin/pkg-config
 else ln -s "$TOOLS/bin/pkg-config" bin/pkg-config; fi
+ln -s "$DEPS/bin/wayland-scanner" bin/wayland-scanner
 T="$TOOLS/bin/x86_64-conda-linux-gnu"
 export PATH="$BUILD_DIR/bin:/usr/bin:/bin"
 export CC="$T-gcc" CXX="$T-g++" AR="$T-gcc-ar" NM="$T-gcc-nm" RANLIB="$T-gcc-ranlib" STRIP="$T-strip" LD="$T-ld"
@@ -179,7 +181,8 @@ mkdir b-ffmpeg
   make install
 ) > ffmpeg.log 2>&1 || { tail -40 ffmpeg.log >&2; tail -20 b-ffmpeg/ffbuild/config.log >&2; exit 1; }
 
-# 5. mpv. Our window is an X11 window (XWayland on Wayland desktops). drm=auto:
+# 5. mpv. Our window is an X11 window (XWayland on Wayland desktops), or on an
+# HDR screen a Wayland surface (internal/wlhost). drm=auto:
 # libdrm for passing decoded frames to OpenGL, without output to a bare console.
 clone "$MPV_REPO" "$SRC/mpv" "$MPV_COMMIT"
 for p in "$REPO_ROOT"/build/mpv/patches/*.patch; do
@@ -190,7 +193,8 @@ meson setup b-mpv "$SRC/mpv" --prefix="$PREFIX" --libdir=lib --buildtype=release
   -Dx11=enabled -Dgl=enabled -Degl=enabled -Degl-x11=enabled -Dvulkan=enabled \
   -Dvaapi=enabled -Dvaapi-x11=enabled -Dvaapi-drm=disabled -Ddrm=auto -Dlibcurl=enabled \
   -Dcuda-hwaccel=enabled -Dcuda-interop=enabled \
-  -Dalsa=enabled -Dpulse=enabled -Dwayland=disabled -Dpipewire=disabled \
+  -Dwayland=enabled -Degl-wayland=enabled -Dvaapi-wayland=enabled -Ddmabuf-wayland=disabled \
+  -Dalsa=enabled -Dpulse=enabled -Dpipewire=disabled \
   -Dlibbluray=enabled -Dlua=luajit -Duchardet=enabled -Dlcms2=enabled -Djpeg=enabled \
   -Dmanpage-build=disabled -Dhtml-build=disabled -Dpdf-build=disabled
 meson install -C b-mpv --quiet

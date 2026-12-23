@@ -10,6 +10,7 @@ const (
 	playerPageURL      = "/?mode=player&unified=1"
 	playerNeedsOverlay = false
 	playerNeedsCurtain = false
+	playerTransparent  = false
 )
 
 func windowButtonsTheme(w *mygo.Window, t mygo.ThemeSource) { w.SetWindowButtonsTheme(t) }

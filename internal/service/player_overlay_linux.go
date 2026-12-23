@@ -10,11 +10,21 @@ import (
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/winx"
 )
 
-const (
+// On X11 the controls over the picture are a window of their own. On Wayland
+// (HDR, winx.UseWayland) the picture lies under the player's page, as on macOS.
+var (
 	playerPageURL      = "/?mode=player"
 	playerNeedsOverlay = true
 	playerNeedsCurtain = true
+	playerTransparent  = false
 )
+
+// UseWayland is called at the start when the app runs on Wayland itself.
+func UseWayland() {
+	winx.UseWayland()
+	playerPageURL = "/?mode=player&unified=1"
+	playerNeedsOverlay, playerNeedsCurtain, playerTransparent = false, false, true
+}
 
 // beforeOverlayShows: a card opens in the overlay window while the keyboard stays with
 // the player page, which closes it by the same key and handles all others.

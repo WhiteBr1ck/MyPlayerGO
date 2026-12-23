@@ -195,6 +195,7 @@ func (a *AppAPI) ensurePlayerWindow(title string) (*mygo.Window, *winx.VideoHost
 		TitleBarHeight:  playerTitleBarHeight,
 		BackgroundColor: "#0b0b0d",
 		StateKey:        "player",
+		Transparent:     playerTransparent,
 	})
 	// Windows' own caption buttons (with Windows 11's snap layouts), dark to
 	// match the player's bar whatever the system theme.
@@ -524,7 +525,7 @@ func (a *AppAPI) onPlayerClosed(w *mygo.Window) {
 			mygo.RunOnMain(mygo.App.Quit)
 		}
 	}
-	if a.store.ReadOnly && playerNeedsOverlay {
+	if a.store.ReadOnly && (playerNeedsOverlay || runtime.GOOS == "linux") {
 		work()
 		return
 	}
@@ -602,6 +603,9 @@ func (a *AppAPI) onPlayerFullscreenPhase(phase string) {
 
 func (a *AppAPI) onPlayerFullscreen(on bool) {
 	if !playerNeedsOverlay {
+		if runtime.GOOS == "linux" { // GTK tells only when it is done
+			a.onPlayerFullscreenPhase(map[bool]string{true: "did-enter", false: "did-exit"}[on])
+		}
 		// macOS updates layout, insets, and blur via onPlayerFullscreenPhase
 		// at will-enter / will-exit so the transition never flips at the end.
 		if s := a.mpv.Snapshot(); s.Running {

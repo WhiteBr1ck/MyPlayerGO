@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useApp } from '../context/AppStore';
-import { desktopBridge, errorMessage, isLinux, isMacOS, modKbd, notWindows, type MetaProvider, type SettingsResetScope } from '../lib/bridge';
+import { desktopBridge, errorMessage, isLinux, isMacOS, modKbd, noHdrOutput, notWindows, type MetaProvider, type SettingsResetScope } from '../lib/bridge';
 import { resetMetaMisses, useScrapeStatus } from '../lib/meta';
 import { forgetCovers } from '../lib/folderCover';
 import { onSettingsSection, takeSettingsSection } from '../lib/settingsNav';
@@ -1270,7 +1270,7 @@ const EnhanceSheet: React.FC<{ open: boolean; onClose: () => void; ext?: Extensi
     <ExtSheet open={open} onClose={onClose} ext={ext} subtitle={ext?.enabled === false ? tr('settings.lab.enhance.disabledSub') : tr('settings.lab.enhance.enabledSub')}>
       <SettingRow icon="sparkles" label={tr('settings.lab.ext.anime4kName')} description={tr('settings.lab.enhance.a4kInstalledDesc')} control={toggle('anime4k', tr('settings.lab.ext.anime4kName'))} />
       <SettingRow icon="film" label={tr('player.enhance.groupInterp')} description={tr('settings.lab.enhance.interpDesc')} control={toggle('interp', tr('player.enhance.groupInterp'))} />
-      {!isLinux() && <SettingRow icon="sun" label={tr('settings.lab.ext.sdr2hdrName')} description={tr('settings.lab.enhance.sdr2hdrDesc')} control={toggle('sdrToHdr', tr('settings.lab.ext.sdr2hdrName'))} />}
+      {!noHdrOutput() && <SettingRow icon="sun" label={tr('settings.lab.ext.sdr2hdrName')} description={tr('settings.lab.enhance.sdr2hdrDesc')} control={toggle('sdrToHdr', tr('settings.lab.ext.sdr2hdrName'))} />}
       <SettingRow icon="sliders" label={tr('settings.lab.ext.hdr2sdrName')} description={tr('settings.lab.enhance.hdr2sdrDesc')} last={notWindows() && !ext?.installed} control={toggle('hdrToSdr', tr('settings.lab.ext.hdr2sdrName'))} />
       {!notWindows() && (
         <SettingRow
@@ -2048,7 +2048,7 @@ export const SettingsView: React.FC = () => {
                 }
               />
               <SettingRow icon="history" label={tr('settings.playback.rememberProgressLabel')} description={tr('settings.playback.rememberProgressDesc')} control={<Switch checked={settings.rememberProgress} onChange={(rememberProgress) => updateSettings({ rememberProgress })} ariaLabel={tr('settings.playback.rememberProgressLabel')} />} />
-              {!isLinux() && (
+              {!noHdrOutput() && (
                 <SettingRow
                   icon="sun"
                   label={tr('settings.playback.hdrSplashLabel')}

@@ -1,5 +1,5 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import { isLinux, isMacOS } from '../lib/bridge';
+import { noHdrOutput, notWindows } from '../lib/bridge';
 import { zhCN } from './zh-CN';
 import { enUS } from './en-US';
 
@@ -175,7 +175,7 @@ export function extDescLabel(id: string, locale: Locale = currentLocale): string
     'ext-subtitle-translate': 'subTrans.desc',
     'ext-subtitle-sync': 'subSync.desc',
     'ext-hdr-falsecolor': 'settings.lab.ext.hdrAnalysisDesc',
-    'ext-enhance': isLinux() ? 'settings.lab.ext.enhanceDescLinux' : isMacOS() ? 'settings.lab.ext.enhanceDescMac' : 'settings.lab.ext.enhanceDesc',
+    'ext-enhance': noHdrOutput() ? 'settings.lab.ext.enhanceDescLinux' : notWindows() ? 'settings.lab.ext.enhanceDescMac' : 'settings.lab.ext.enhanceDesc',
     'ext-nvidia-interp': 'settings.lab.ext.nvidiaInterpDesc',
     'ext-cloud-drives': 'drives.extDesc',
     'ext-fsrcnnx': 'settings.lab.ext.fsrcnnxDesc',

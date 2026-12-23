@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,14 +16,20 @@ import (
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/service"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/winx"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/wlhost"
 )
 
 // prepareSystem runs before anything of GTK. It reports false when the
 // system lacks something the app can't start without, having said so.
 func prepareSystem() bool {
 	// Only X11 lets mpv draw into our window (internal/winx/videohost_linux.go):
-	// on a Wayland desktop the app runs in XWayland.
-	if os.Getenv("DISPLAY") != "" {
+	// on a Wayland desktop the app runs in XWayland. That has no HDR, so on an
+	// HDR screen the app runs on Wayland itself (internal/wlhost).
+	if hdrDesktop() {
+		os.Setenv("GDK_BACKEND", "wayland")
+		service.UseWayland()
+	} else if os.Getenv("DISPLAY") != "" {
 		os.Setenv("GDK_BACKEND", "x11")
 	} else if os.Getenv("WAYLAND_DISPLAY") != "" {
 		tellMissing(i18n.TLang(systemLang(), "linux.needX11"))
@@ -43,16 +50,41 @@ func prepareSystem() bool {
 	return true
 }
 
+// hdrDesktop reports a Wayland desktop with a screen in HDR mode and all it
+// takes to show HDR there. MYPLAYERGO_HDR=0 or 1 decides instead of the screen.
+func hdrDesktop() bool {
+	force := os.Getenv("MYPLAYERGO_HDR")
+	if force == "0" || os.Getenv("WAYLAND_DISPLAY") == "" {
+		return false
+	}
+	screens, err := wlhost.Screens()
+	if err == nil {
+		err = wlhost.Usable()
+	}
+	if err != nil {
+		if force != "" {
+			fmt.Fprintln(os.Stderr, "MyPlayerGO: no HDR:", err)
+		}
+		return false
+	}
+	// Without X11 at all, better the way HDR takes than none.
+	return force == "1" || os.Getenv("DISPLAY") == "" || slices.ContainsFunc(screens, wlhost.Screen.HDR)
+}
+
 // plainPages: pages are drawn on the processor alone, where nothing behind a
 // frosted panel gets blurred.
 var plainPages bool
 
-// pageOptions goes with the library window's address (lib/blurPref.ts).
-func pageOptions() string {
+// pageOptions goes with the library window's address (lib/blurPref.ts,
+// noHdrOutput in lib/bridge.ts).
+func pageOptions() (opts string) {
 	if plainPages {
-		return "&glass=0"
+		opts = "&glass=0"
 	}
-	return ""
+	if winx.OnWayland() {
+		opts += "&hdr=1"
+	}
+	return opts
 }
 
 // choosePageRenderer turns on WebKitGTK's accelerated renderer, which mygo

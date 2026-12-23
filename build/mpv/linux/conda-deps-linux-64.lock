@@ -82,6 +82,7 @@ https://conda.anaconda.org/conda-forge/linux-64/libvulkan-headers-1.4.370.0-h4db
 https://conda.anaconda.org/conda-forge/linux-64/libvulkan-loader-1.4.370.0-h0e34353_0.conda#ee9fe5ffbdf8df7bac46b1ea8975595ccbc75a8c58fb851948b8fd32a1321dbc
 https://conda.anaconda.org/conda-forge/linux-64/libwebp-base-1.6.0-hd42ef1d_1.conda#8415001414f488c85b72b9d8cc2071dfb3981a47bc3c8eb56ef91a57d12eae7f
 https://conda.anaconda.org/conda-forge/linux-64/libxcb-1.17.0-hb83e432_3.conda#38021f35547021762c04860d1c9f2d3186b83e090e5f1773216045de06cf10cc
+https://conda.anaconda.org/conda-forge/linux-64/libxkbcommon-1.13.3-h59c2f34_0.conda#100f06f59923c2a532787c0bb1b4d5b732eb17673a75f64dd38e35e806636048
 https://conda.anaconda.org/conda-forge/linux-64/libxml2-2.15.4-he62e462_2.conda#e1984aba9fc49279cc458bb9871f89f2a8dec244bcb2db3e33a71bf079907ec4
 https://conda.anaconda.org/conda-forge/linux-64/libxml2-16-2.15.4-h8e18bcb_2.conda#3b856d9f0aebb61e94c5ad92796f176438f62e14054f2ce98674fabbab37adb3
 https://conda.anaconda.org/conda-forge/linux-64/libxml2-devel-2.15.4-he62e462_2.conda#6ed6809031ea731e9a0694468e9e52d0a1d7c900e1884881d44a87402cadf5d3
@@ -101,6 +102,7 @@ https://conda.anaconda.org/conda-forge/noarch/tzdata-2026e-h5d301ff_0.conda#2b7c
 https://conda.anaconda.org/conda-forge/linux-64/uchardet-0.0.8-h00ab1b0_0.conda#e7a9e1a34b3a5b77926b50fb723cb31bb516da29fb3f8130cc6705b570dfaa95
 https://conda.anaconda.org/conda-forge/linux-64/wayland-1.26.0-hc1c935e_2.conda#df65b987979e6d7f88e756494da5a230d4f2d08d17437d04eecd35559c3a04e4
 https://conda.anaconda.org/conda-forge/noarch/wayland-protocols-1.50-hd8ed1ab_0.conda#9061869103bf527526ccecfb217f0b9b553104fd6aee0fb91cafcd6ef6a5ff8f
+https://conda.anaconda.org/conda-forge/linux-64/xkeyboard-config-2.48-hebe6cf0_1.conda#5d803109509756b39e018b780746ed4210cff640eb428fd58fa6c64c9c15ae6b
 https://conda.anaconda.org/conda-forge/linux-64/xorg-libice-1.1.2-h280c20c_0.conda#49b532d1df875c6749d9078b56a76f3f5db49a5abe0ca620b593ed474ef0ebf1
 https://conda.anaconda.org/conda-forge/linux-64/xorg-libsm-1.2.6-h0d788c3_1.conda#ef907caee0665cf3b0f775602cc50e388e3bade8ce22ecade0873ff26604b2fd
 https://conda.anaconda.org/conda-forge/linux-64/xorg-libx11-1.8.14-hb83e432_0.conda#1815dc9900bf3a4678caeb343bccbbc74cd5e5a5ff3f6e0a2c01c5e19cd9d30b

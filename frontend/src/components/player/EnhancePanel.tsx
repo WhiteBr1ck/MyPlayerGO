@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { Segmented, Switch } from '../ui/Primitives';
 import { PanelHead } from './PlayerPanels';
 import type { PlayerController } from './usePlayer';
-import { desktopBridge, isLinux, isMacOS, isMyGoDesktop, notWindows } from '../../lib/bridge';
+import { desktopBridge, isMacOS, isMyGoDesktop, noHdrOutput, notWindows } from '../../lib/bridge';
 import { t, useT, type MessageKey } from '../../i18n';
 import type { Anime4KMode, EnhanceCaps, EnhanceFeatureKey, EnhanceSettings, ExtensionItem } from '../../types/app';
 import { ENHANCE_ID, ExtDownload, enhanceCapsOnce, extList, extState, useExtensions } from './playerExt';
@@ -90,7 +90,7 @@ export function enhanceActive(e: EnhanceSettings): boolean {
   const on = (key: EnhanceFeatureKey) => partOn(extList(), key);
   return Boolean(
     (on('anime4k') && e.anime4k) ||
-    (!isLinux() && on('sdrToHdr') && e.sdrToHdr) ||
+    (!noHdrOutput() && on('sdrToHdr') && e.sdrToHdr) ||
     (on('hdrToSdr') && (e.hdrCurve || e.hdrContrast || e.hdrHighlights || e.hdrSaturation)) ||
     (e.interp === 'nvidia' ? nvidiaExtOn(extList()) : on('interp') && e.interp) ||
     (!notWindows() && on('rtx') && (e.nvidiaVsr || e.nvidiaHdr)),
@@ -321,7 +321,7 @@ export const EnhancePanel: React.FC<{ ctl: Pick<PlayerController, 'snap'>; maxH:
             <ExtDownload id={ENHANCE_ID} text={tr('player.enhance.needDownload')} />
           </Plate>
         )}
-        {!missing && !(isLinux() ? (['anime4k', 'interp', 'hdrToSdr'] as EnhanceFeatureKey[]) : isMacOS() ? (['anime4k', 'interp', 'sdrToHdr', 'hdrToSdr'] as EnhanceFeatureKey[]) : (['anime4k', 'interp', 'sdrToHdr', 'hdrToSdr', 'rtx'] as EnhanceFeatureKey[])).some(shown) && (
+        {!missing && !(noHdrOutput() ? (['anime4k', 'interp', 'hdrToSdr'] as EnhanceFeatureKey[]) : notWindows() ? (['anime4k', 'interp', 'sdrToHdr', 'hdrToSdr'] as EnhanceFeatureKey[]) : (['anime4k', 'interp', 'sdrToHdr', 'hdrToSdr', 'rtx'] as EnhanceFeatureKey[])).some(shown) && (
           <Plate>
             <Hint>{enh && !enh.enabled ? tr('player.enhance.disabledHint') : tr('player.enhance.allPartsOffHint')}</Hint>
           </Plate>
@@ -390,7 +390,7 @@ export const EnhancePanel: React.FC<{ ctl: Pick<PlayerController, 'snap'>; maxH:
           </Group>
         )}
 
-        {!isLinux() && shown('sdrToHdr') && (
+        {!noHdrOutput() && shown('sdrToHdr') && (
           <Group title={tr('player.enhance.groupSdr2Hdr')}>
             <Plate>
               <ToggleRow

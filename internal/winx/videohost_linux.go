@@ -13,10 +13,46 @@ import (
 	"github.com/jezek/xgb/xproto"
 )
 
-// The player window is an X11 window (main sets GDK_BACKEND=x11, XWayland on
-// a Wayland desktop): only there can another process, mpv, draw into a window
-// of ours, and only there do windows have positions, which the overlay over
-// the picture needs.
+// VideoHost is the place of mpv's picture in the player window. On an HDR
+// screen that is a Wayland surface (videohost_wayland_linux.go), everywhere else
+// an X11 window.
+type VideoHost struct{ surface }
+
+type surface interface {
+	// HWND names the surface for mpv's start (--wid).
+	HWND() uintptr
+	Size() (int32, int32)
+	Show()
+	Hide()
+	// Hold hides the picture until Release, without changing whether it is
+	// meant to be shown.
+	Hold()
+	Release()
+	// SetInsets places the surface inside the parent, leaving the given room.
+	SetInsets(in Insets)
+	Destroy()
+}
+
+// NewVideoHost creates the surface inside the GtkWindow parent. UI thread.
+func NewVideoHost(parent uintptr) (*VideoHost, error) {
+	if onWayland {
+		w, err := newWaylandHost(parent)
+		if err != nil {
+			return nil, err
+		}
+		return &VideoHost{w}, nil
+	}
+	x, err := newX11Host(parent)
+	if err != nil {
+		return nil, err
+	}
+	return &VideoHost{x}, nil
+}
+
+// The player window is otherwise an X11 window (main sets GDK_BACKEND=x11,
+// XWayland on a Wayland desktop): only there can another process, mpv, draw
+// into a window of ours, and only there do windows have positions, which the
+// overlay over the picture needs.
 //
 // The surface is made over a connection of its own, spoken in Go. Its calls
 // come from any goroutine, never wait for GTK's thread, and a window that is
@@ -172,6 +208,10 @@ func OnBackButton(gtkWindow uintptr, back func()) {
 // so dragging the picture moves the windowed player. UI thread only. A button
 // released meanwhile (the request comes from the page) starts nothing.
 func StartWindowDrag(hwnd uintptr) {
+	if onWayland {
+		startWaylandDrag(hwnd)
+		return
+	}
 	xid, err := xwindow(hwnd)
 	if err != nil {
 		return
@@ -189,10 +229,10 @@ func StartWindowDrag(hwnd uintptr) {
 	gdkCalls.moveDrag(hwnd, 1, int32(p.RootX)/scale, int32(p.RootY)/scale, 0)
 }
 
-// VideoHost is a black child window of the player window that mpv draws into
+// x11Host is a black child window of the player window that mpv draws into
 // (--wid). Its input shape is empty, so the mouse goes to the player page
 // under it, as with the disabled child window on Windows.
-type VideoHost struct {
+type x11Host struct {
 	mu     sync.Mutex
 	conn   *xgb.Conn
 	win    xproto.Window
@@ -208,8 +248,7 @@ type VideoHost struct {
 	w, h   int32
 }
 
-// NewVideoHost creates the surface inside the GtkWindow parent. UI thread.
-func NewVideoHost(parent uintptr) (*VideoHost, error) {
+func newX11Host(parent uintptr) (*x11Host, error) {
 	pw, err := xwindow(parent)
 	if err != nil {
 		return nil, err
@@ -254,18 +293,18 @@ func NewVideoHost(parent uintptr) (*VideoHost, error) {
 			}
 		}
 	}()
-	return &VideoHost{conn: conn, win: id, parent: pw, scale: float64(max(gdkCalls.scale(parent), 1))}, nil
+	return &x11Host{conn: conn, win: id, parent: pw, scale: float64(max(gdkCalls.scale(parent), 1))}, nil
 }
 
 // Size is the surface's size in pixels.
-func (v *VideoHost) Size() (int32, int32) {
+func (v *x11Host) Size() (int32, int32) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	return v.w, v.h
 }
 
 // HWND is the X11 window mpv receives as --wid.
-func (v *VideoHost) HWND() uintptr {
+func (v *x11Host) HWND() uintptr {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	return uintptr(v.win)
@@ -273,7 +312,7 @@ func (v *VideoHost) HWND() uintptr {
 
 // Hold hides the picture until Release, without changing whether it is meant
 // to be shown.
-func (v *VideoHost) Hold() {
+func (v *x11Host) Hold() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.held = true
@@ -281,7 +320,7 @@ func (v *VideoHost) Hold() {
 }
 
 // Release ends a Hold.
-func (v *VideoHost) Release() {
+func (v *x11Host) Release() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.held = false
@@ -290,7 +329,7 @@ func (v *VideoHost) Release() {
 }
 
 // Show reveals the surface; Hide hides it.
-func (v *VideoHost) Show() {
+func (v *x11Host) Show() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.visible = true
@@ -299,7 +338,7 @@ func (v *VideoHost) Show() {
 }
 
 // Hide hides the surface.
-func (v *VideoHost) Hide() {
+func (v *x11Host) Hide() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.visible = false
@@ -307,7 +346,7 @@ func (v *VideoHost) Hide() {
 }
 
 // apply maps or unmaps the surface. Called with mu held.
-func (v *VideoHost) apply() {
+func (v *x11Host) apply() {
 	if v.win == 0 {
 		return
 	}
@@ -322,21 +361,14 @@ func (v *VideoHost) apply() {
 }
 
 // SetInsets places the surface inside the parent, leaving the given room.
-func (v *VideoHost) SetInsets(in Insets) {
+func (v *x11Host) SetInsets(in Insets) {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	v.insets = in
 	v.layout()
 }
 
-// Layout re-applies the insets to the parent's size.
-func (v *VideoHost) Layout() {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	v.layout()
-}
-
-func (v *VideoHost) layout() {
+func (v *x11Host) layout() {
 	if v.win == 0 {
 		return
 	}
@@ -372,7 +404,7 @@ func surfaceRect(pw, ph int32, scale float64, in Insets) (x, y, w, h int32) {
 }
 
 // Destroy removes the surface.
-func (v *VideoHost) Destroy() {
+func (v *x11Host) Destroy() {
 	v.mu.Lock()
 	defer v.mu.Unlock()
 	if v.win == 0 {
