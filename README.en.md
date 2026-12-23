@@ -297,16 +297,16 @@ All settings are organized into 10 live-updating categories with cross-category 
 
 ## Changelog
 
-### v0.0.23
-
-**Features**
-- **Cloud drives** A new extension: Quark, 115, Baidu, Aliyun Drive, Tianyi, 123 and UC, browsed and played like a network share once signed in; More Drives adds OneDrive, China Mobile Cloud, Thunder and others. Sign-ins stay on this computer
-- **NVIDIA AI interpolation** A new extension: in-between frames made by the AI of RTX 40 and 50 cards, 2×, or 4× up to 1080p (Windows only)
+### v0.0.24
 
 **Improvements & Fixes**
-- **Extensions** Each one can be switched off without uninstalling it
-- **Media servers** Large files over WebDAV are read faster, so drives mounted with AList or OpenList buffer sooner
-- **Settings** Searching for "key" or "token" finds the fields for them
+- **macOS** The Apple silicon version now plays on systems older than macOS 27 too
+- **Media servers** Details from recent Emby servers show versions, formats, cast and media information again
+- **Media servers** The home page of a large Emby library opens faster and no longer waits for the big picture at the top
+- **Media servers** Films played from a server have their covers in Recently Played and Continue Watching
+- **Media servers** A title logo that fails to load gives way to the title
+- **Library** Films stay in the library when it is refreshed while their server is offline
+- **Network** Scraping, online search, online subtitles and danmaku use the system proxy
 
 ---
 
