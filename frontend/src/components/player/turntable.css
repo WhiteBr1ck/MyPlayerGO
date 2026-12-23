@@ -345,6 +345,8 @@
 .player-root:has(.tt-stage[data-tone="light"]) .pod .btn-round[data-tone="accent"] { background: #1d1e22; color: #fff; }
 .player-root:has(.tt-stage[data-tone="light"]) .pod .pod-btn { color: rgba(23, 24, 27, 0.82) !important; }
 .player-root:has(.tt-stage[data-tone="light"]) .pod :is(.text-white, [class*="text-white/"]) { color: rgba(23, 24, 27, 0.7) !important; }
+.player-root:has(.tt-stage[data-tone="light"]) .player-caption-btn { color: rgba(23, 24, 27, 0.78); }
+.player-root:has(.tt-stage[data-tone="light"]) .player-caption-btn:hover { background: rgba(0, 0, 0, 0.06); color: #111; }
 .player-root:has(.tt-stage[data-tone="light"]) .pod .scrub-rail { background: rgba(0, 0, 0, 0.1); }
 .player-root:has(.tt-stage[data-tone="light"]) .pod .scrub[data-active="true"] .scrub-rail,
 .player-root:has(.tt-stage[data-tone="light"]) .pod .flat-slider:hover .scrub-rail { background: rgba(0, 0, 0, 0.14); }

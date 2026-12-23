@@ -136,9 +136,9 @@ func (a *AppAPI) SetCaptionDark(dark bool) {
 		return
 	}
 	if dark {
-		w.SetWindowButtonsTheme(mygo.ThemeDark)
+		windowButtonsTheme(w, mygo.ThemeDark)
 	} else {
-		w.SetWindowButtonsTheme(mygo.ThemeSystem)
+		windowButtonsTheme(w, mygo.ThemeSystem)
 	}
 }
 

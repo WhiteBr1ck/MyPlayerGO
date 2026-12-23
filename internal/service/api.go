@@ -209,7 +209,7 @@ func (a *AppAPI) SetTheme(theme string) {
 		if a.captionDark.Load() {
 			src = mygo.ThemeDark
 		}
-		mw.SetWindowButtonsTheme(src)
+		windowButtonsTheme(mw, src)
 	}
 	// The music screen follows the theme (also the OS theme, under 系统:
 	// the library page calls this again when it changes).

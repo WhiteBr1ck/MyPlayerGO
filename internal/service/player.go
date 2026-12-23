@@ -198,7 +198,7 @@ func (a *AppAPI) ensurePlayerWindow(title string) (*mygo.Window, *winx.VideoHost
 	})
 	// Windows' own caption buttons (with Windows 11's snap layouts), dark to
 	// match the player's bar whatever the system theme.
-	playerButtonsTheme(w, mygo.ThemeDark)
+	windowButtonsTheme(w, mygo.ThemeDark)
 
 	var host *winx.VideoHost
 	var herr error

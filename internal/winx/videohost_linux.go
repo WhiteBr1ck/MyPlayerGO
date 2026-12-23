@@ -116,18 +116,20 @@ window.mpg-dark headerbar.mygo-window-controls button:hover { background: rgba(2
 window.mpg-dark headerbar.mygo-window-controls button:active { background: rgba(255,255,255,.22); }
 window.mpg-dark headerbar.mygo-window-controls button:backdrop { color: rgba(255,255,255,.6); }`
 
-// TitleButtons marks a GtkWindow for TitleButtonsCSS. UI thread only.
-func TitleButtons(gtkWindow uintptr, dark bool) {
+// TitleButtons marks a GtkWindow for TitleButtonsCSS: tone is "dark", "light",
+// or "" for the desktop's own look. UI thread only.
+func TitleButtons(gtkWindow uintptr, tone string) {
 	if gtkWindow == 0 || loadGDK() != nil {
 		return
 	}
-	add, drop := "mpg-light", "mpg-dark"
-	if dark {
-		add, drop = drop, add
-	}
 	s := gdkCalls.style(gtkWindow)
-	gdkCalls.dropClass(s, drop)
-	gdkCalls.addClass(s, add)
+	for _, t := range []string{"dark", "light"} {
+		if t == tone {
+			gdkCalls.addClass(s, "mpg-"+t)
+		} else {
+			gdkCalls.dropClass(s, "mpg-"+t)
+		}
+	}
 }
 
 // StartWindowDrag hands a pressed left button to the window manager's move,

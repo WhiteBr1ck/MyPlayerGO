@@ -10,4 +10,4 @@ const (
 	playerNeedsCurtain = true
 )
 
-func playerButtonsTheme(w *mygo.Window, t mygo.ThemeSource) { w.SetWindowButtonsTheme(t) }
+func windowButtonsTheme(w *mygo.Window, t mygo.ThemeSource) { w.SetWindowButtonsTheme(t) }

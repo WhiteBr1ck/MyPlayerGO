@@ -1081,11 +1081,9 @@ func (c *Controller) loadInto(req PlayRequest) error {
 	if _, err := cc.call(3*time.Second, "loadfile", target, "replace", -1, strings.Join(opts, ",")); err != nil {
 		return err
 	}
-	if runtime.GOOS == "linux" {
-		// Again: at the end of a file keep-open pauses at once, so the
-		// unpause above was lost and the next file started paused.
-		_, _ = cc.call(time.Second, "set_property", "pause", false)
-	}
+	// Again: at the end of a file keep-open pauses at once, so the unpause
+	// above was lost and the next file started paused.
+	_, _ = cc.call(time.Second, "set_property", "pause", false)
 	c.mu.Lock()
 	c.currentReq = req
 	c.snap.Loading = true

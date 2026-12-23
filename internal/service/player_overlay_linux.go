@@ -18,9 +18,10 @@ const (
 
 var titleButtonsOnce sync.Once
 
-// playerButtonsTheme: mygo leaves the title buttons in the desktop's theme on
-// Linux, and a light one's are lost on the player's dark bar.
-func playerButtonsTheme(w *mygo.Window, t mygo.ThemeSource) {
+// windowButtonsTheme: mygo leaves the title buttons in the desktop's theme on
+// Linux, and a light one's are lost on a dark bar.
+func windowButtonsTheme(w *mygo.Window, t mygo.ThemeSource) {
 	titleButtonsOnce.Do(func() { _ = mygo.Theme.SetGTKCSS(winx.TitleButtonsCSS) })
-	mygo.RunOnMain(func() { winx.TitleButtons(w.NativeHandle(), t == mygo.ThemeDark) })
+	tone := map[mygo.ThemeSource]string{mygo.ThemeDark: "dark", mygo.ThemeLight: "light"}[t]
+	mygo.RunOnMain(func() { winx.TitleButtons(w.NativeHandle(), tone) })
 }
