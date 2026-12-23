@@ -1,0 +1,97 @@
+//go:build linux
+
+package main
+
+import (
+	"fmt"
+	"os"
+	"os/exec"
+	"strings"
+
+	"github.com/ebitengine/purego"
+
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
+)
+
+// prepareSystem runs before anything of GTK. It reports false when the
+// system lacks something the app can't start without, having said so.
+func prepareSystem() bool {
+	// Only X11 lets mpv draw into our window (internal/winx/videohost_linux.go):
+	// on a Wayland desktop the app runs in XWayland.
+	if os.Getenv("DISPLAY") != "" {
+		os.Setenv("GDK_BACKEND", "x11")
+	} else if os.Getenv("WAYLAND_DISPLAY") != "" {
+		tellMissing(i18n.TLang(systemLang(), "linux.needX11"))
+		return false
+	}
+	for _, lib := range []string{"libgtk-3.so.0", "libwebkit2gtk-4.1.so.0"} {
+		if _, err := purego.Dlopen(lib, purego.RTLD_NOW|purego.RTLD_GLOBAL); err != nil {
+			fmt.Fprintln(os.Stderr, "MyPlayerGO:", err)
+			tellMissing(i18n.TLang(systemLang(), "linux.needWebKit"))
+			return false
+		}
+	}
+	return true
+}
+
+// systemLang is the language to use before the settings are read.
+func systemLang() string {
+	for _, k := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
+		if v := os.Getenv(k); v != "" {
+			if strings.HasPrefix(v, "zh") {
+				return i18n.ZhCN
+			}
+			return i18n.EnUS
+		}
+	}
+	return i18n.EnUS
+}
+
+// tellMissing shows text in a window, by GTK itself or whatever dialog
+// program the desktop has, and on the terminal.
+func tellMissing(text string) {
+	fmt.Fprintln(os.Stderr, "MyPlayerGO: "+text)
+	if gtkMessage(text) {
+		return
+	}
+	for _, c := range [][]string{
+		{"zenity", "--error", "--no-markup", "--title=MyPlayerGO", "--text=" + text},
+		{"kdialog", "--title", "MyPlayerGO", "--error", text},
+		{"xmessage", "-center", text},
+		{"notify-send", "MyPlayerGO", text},
+	} {
+		if p, err := exec.LookPath(c[0]); err == nil && exec.Command(p, c[1:]...).Run() == nil {
+			return
+		}
+	}
+}
+
+func gtkMessage(text string) bool {
+	gtk, err := purego.Dlopen("libgtk-3.so.0", purego.RTLD_NOW|purego.RTLD_GLOBAL)
+	if err != nil {
+		return false
+	}
+	var (
+		initCheck func(argc, argv uintptr) bool
+		newDialog func(parent uintptr, flags, kind, buttons int32, format string) uintptr
+		setTitle  func(window uintptr, title string)
+		run       func(dialog uintptr) int32
+	)
+	for name, fn := range map[string]any{
+		"gtk_init_check": &initCheck, "gtk_message_dialog_new": &newDialog,
+		"gtk_window_set_title": &setTitle, "gtk_dialog_run": &run,
+	} {
+		p, err := purego.Dlsym(gtk, name)
+		if err != nil {
+			return false
+		}
+		purego.RegisterFunc(fn, p)
+	}
+	if !initCheck(0, 0) {
+		return false
+	}
+	d := newDialog(0, 0, 3 /* error */, 2 /* close */, strings.ReplaceAll(text, "%", "%%"))
+	setTitle(d, "MyPlayerGO")
+	run(d)
+	return true
+}

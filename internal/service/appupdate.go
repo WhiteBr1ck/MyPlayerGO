@@ -115,7 +115,7 @@ var (
 func (a *AppAPI) updater() *updater {
 	updOnce.Do(func() {
 		var base string
-		if runtime.GOOS == "darwin" {
+		if runtime.GOOS != "windows" {
 			if c, err := os.UserCacheDir(); err == nil && c != "" {
 				base = c
 			}
@@ -133,7 +133,7 @@ func (a *AppAPI) updater() *updater {
 			canInstall = buildinfo.IsRelease() && update.CanSelfUpdate()
 		}
 		hc := &http.Client{Timeout: 0}
-		if runtime.GOOS == "darwin" {
+		if runtime.GOOS != "windows" {
 			hc.Transport = extHTTPClient().Transport
 		}
 		u := &updater{

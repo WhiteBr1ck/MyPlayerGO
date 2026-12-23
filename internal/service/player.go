@@ -710,6 +710,9 @@ func (a *AppAPI) emitNowPlaying(s mpv.LiveSnapshot) {
 		a.lastNowPlayingAt = time.Now()
 	}
 	a.mu.Unlock()
+	if np.Running != last.Running && trayMenuChanged != nil {
+		go mygo.RunOnMain(trayMenuChanged) // its 回到播放 item
+	}
 	if due {
 		a.instanceNotify(np) // an extra player reports to the main process (instance_link.go)
 	}
@@ -1140,6 +1143,11 @@ type ScreenshotResult struct {
 
 // userPicturesDir is the user's Pictures folder.
 func userPicturesDir() string {
+	if runtime.GOOS == "linux" { // by its own name (~/图片)
+		if p, err := mygo.App.Path(mygo.PathPictures); err == nil && p != "" {
+			return p
+		}
+	}
 	if runtime.GOOS != "windows" {
 		if h, err := os.UserHomeDir(); err == nil && h != "" {
 			return filepath.Join(h, "Pictures")
@@ -1149,7 +1157,7 @@ func userPicturesDir() string {
 	return filepath.Join(os.Getenv("USERPROFILE"), "Pictures")
 }
 
-// defaultShotDir is Pictures\MyPlayerGO (~/Pictures/MyPlayerGO on macOS).
+// defaultShotDir is Pictures\MyPlayerGO (~/Pictures/MyPlayerGO on macOS and Linux).
 func defaultShotDir() string {
 	return filepath.Join(userPicturesDir(), "MyPlayerGO")
 }

@@ -775,9 +775,14 @@ func (a *AppAPI) ExportConfig() (string, error) {
 	mw := a.mainWin
 	a.mu.Unlock()
 	dir := a.store.PortableRoot
-	if runtime.GOOS == "darwin" {
+	switch runtime.GOOS {
+	case "darwin":
 		if h, err := os.UserHomeDir(); err == nil && h != "" {
 			dir = filepath.Join(h, "Desktop")
+		}
+	case "linux": // the program folder is read-only
+		if d, err := mygo.App.Path(mygo.PathDocuments); err == nil {
+			dir = d
 		}
 	}
 	outPath, err := mygo.Dialog.Save(mygo.SaveDialogOptions{

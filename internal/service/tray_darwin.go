@@ -12,4 +12,7 @@ var trayPNG []byte
 const (
 	trayIconIsTemplate     = true
 	trayLeftClickOpensMenu = true
+	trayHasMenu            = false
 )
+
+func trayShown() bool { return true }

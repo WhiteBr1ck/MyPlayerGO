@@ -1,0 +1,25 @@
+//go:build linux
+
+package store
+
+func defaultFallbackFont() string { return "Noto Sans CJK SC" }
+
+func defaultHwdecMode() string { return "auto" }
+
+// normalizeFallbackFont: the default of Windows and of macOS (settings that
+// came with an account) is not on Linux; fontconfig would pick any font.
+func normalizeFallbackFont(f string) string {
+	switch f {
+	case "", "Microsoft YaHei", "PingFang SC":
+		return defaultFallbackFont()
+	}
+	return f
+}
+
+func normalizeHwdecMode(m string) string {
+	switch m {
+	case "", "d3d11va", "videotoolbox":
+		return defaultHwdecMode()
+	}
+	return m
+}

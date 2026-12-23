@@ -8,6 +8,7 @@ require (
 	github.com/egoist/mygo v0.10.0
 	github.com/go-git/go-billy/v5 v5.9.2
 	github.com/hirochachacha/go-smb2 v1.1.0
+	github.com/jezek/xgb v1.3.1
 	github.com/jlaffaye/ftp v0.2.4
 	github.com/pkg/sftp v1.13.13
 	github.com/willscott/go-nfs v0.1.0

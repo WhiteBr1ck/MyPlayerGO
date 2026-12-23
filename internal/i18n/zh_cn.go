@@ -45,6 +45,10 @@ var zhCN = map[string]string{
 	"winx.appDesc":   "高画质本地与 NAS 影音播放器",
 	"winx.audioType": "MyPlayerGO 音频",
 
+	// Linux: what the system lacks
+	"linux.needWebKit": "缺少 WebKitGTK 4.1，请先安装：\nDebian、Ubuntu：libwebkit2gtk-4.1-0\nFedora：webkit2gtk4.1\nArch：webkit2gtk-4.1\nopenSUSE：libwebkit2gtk-4_1-0",
+	"linux.needX11":    "需要 X11 或 XWayland",
+
 	// 关于: updates and the data folder
 	"svc.update.downloadFailed": "下载没有完成，请稍后重试",
 	"svc.update.checksumFailed": "下载的文件不完整，请重试",
@@ -139,6 +143,7 @@ var zhCN = map[string]string{
 	"svc.err.noDiscPlaying":         "当前没有正在播放的光盘",
 	"svc.err.revealLocalOnly":       "只有本机上的文件可以在资源管理器中显示",
 	"svc.err.revealLocalOnlyFinder": "只有本机上的文件可以在访达中显示",
+	"svc.err.revealLocalOnlyFiles":  "只有本机上的文件可以在文件管理器中显示",
 	"svc.err.speedCancelled":        "测速已取消",
 	"svc.err.speedTooSmall":         "文件太小，无法测速",
 	"svc.err.serverHttp":            "服务器返回 HTTP %d",

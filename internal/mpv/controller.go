@@ -662,7 +662,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 	}
 	args = append(args, gpuAPIArgs()...)
 	args = append(args,
-		"--target-colorspace-hint=yes",
+		"--target-colorspace-hint="+colorspaceHint,
 		"--hwdec="+hwdecArg(st.Settings.HwdecMode),
 		"--osc=no",
 		"--osd-bar=no",

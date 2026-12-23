@@ -51,6 +51,9 @@ func main() {
 	if code, ok := runCommand(os.Args[1:]); ok {
 		os.Exit(code)
 	}
+	if !prepareSystem() {
+		os.Exit(1)
+	}
 	// A relaunch (an update, a data move) inherits the variable already set.
 	if prev := os.Getenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"); !strings.Contains(prev, webviewArguments) {
 		os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", strings.TrimSpace(prev+" "+webviewArguments))
