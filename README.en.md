@@ -173,7 +173,7 @@
 | Picture Enhancement | Quality | ~0.3 MB | Unlocks Anime4K, SDR-to-HDR, HDR-to-SDR tuning, and NVIDIA RTX / Intel upscaling |
 | HDR Analysis | Pro | ~0.2 MB | Real-time luminance stats (with peak/min nit readouts), CIE 1976 gamut plot, waveform scope, luminance false color, and gamut false color |
 | Cloud Drives | Interaction | ~60 MB | Sign in to Quark, 115, Baidu, Aliyun, Tianyi, 123, UC and other drives and play from them (holds the official OpenList, which runs on this computer only) |
-| Auto-sync Subtitles | Interaction | ~11 MB | Moves text subtitles that come early or late to fit the speech in the film (powered by LAPSE; about 14 MB on macOS) |
+| Auto-sync Subtitles | Interaction | ~11 MB | Corrects text subtitle timing from the dialogue, for local and network films (powered by LAPSE) |
 | NVIDIA AI Interpolation | Quality | ~8 MB | Frame interpolation on RTX 40 / 50 cards, Windows only; about 179 MB more comes from NVIDIA after accepting its license |
 
 > Extensions install on demand from **Settings › Extensions**. Installed extensions update automatically in the background when a new version is out (waiting until playback ends if a video is playing), and auto-updates can be turned off in Settings.
@@ -303,16 +303,23 @@ All settings are organized into 10 live-updating categories with cross-category 
 
 ## Changelog
 
-### v0.0.24
+### v0.0.25
+
+**Features**
+- **Playlist** Lists the videos in the folder, the season's episodes or the album's songs (Q), with autoplay (off by default) and play next; shuffle and repeat for music
+- **Portable version** A Windows portable package: extract and run, with data kept in the program folder
+- **Auto-sync subtitles** A new extension that corrects subtitle timing from the dialogue, for local and network films (contributed by CudtMFrag)
 
 **Improvements & Fixes**
-- **macOS** The Apple silicon version now plays on systems older than macOS 27 too
-- **Media servers** Details from recent Emby servers show versions, formats, cast and media information again
-- **Media servers** The home page of a large Emby library opens faster and no longer waits for the big picture at the top
-- **Media servers** Films played from a server have their covers in Recently Played and Continue Watching
-- **Media servers** A title logo that fails to load gives way to the title
-- **Library** Films stay in the library when it is refreshed while their server is offline
-- **Network** Scraping, online search, online subtitles and danmaku use the system proxy
+- **Library** Long lists return faster, posters no longer fade in again, and scroll positions are kept
+- **Library** Lists no longer shrink to the first page after playback
+- **Library** Backspace, Alt+← and the mouse's back button work on every page and close dialogs first
+- **Appearance** Fixed a dark flash when going back in the light theme, and unreadable window buttons after changing the accent color
+- **Player** The right side of the progress bar switches between time left and total length
+- **Player** Time digits also roll on progress bar clicks and keyframe jumps
+- **Player** Fixed the next file staying paused at the start after a song had ended
+- **Media servers** Fixed playback from Emby and Jellyfin behind some reverse proxies; failures now show the status code
+- **Updates** The Windows version checks for and downloads updates through the system proxy
 
 ---
 
