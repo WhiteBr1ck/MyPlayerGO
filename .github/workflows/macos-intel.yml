@@ -53,19 +53,19 @@ jobs:
         with:
           path: |
             dist/deps-x64
-            dist/tools-x64-host
-          key: macos-intel-deps-v4-${{ hashFiles('build/mpv/macos/setup-x64-deps.sh', 'build/mpv/macos/conda-*.lock') }}
+            dist/tools-host
+          key: macos-intel-deps-v5-${{ hashFiles('build/mpv/macos/setup-deps.sh', 'build/mpv/macos/conda-deps-osx-64.lock', 'build/mpv/macos/conda-tools-osx-64.lock') }}
 
       - name: Prepare x86_64 dependencies (conda-forge osx-64)
         if: steps.deps-cache.outputs.cache-hit != 'true'
-        run: ./build/mpv/macos/setup-x64-deps.sh
+        run: ./build/mpv/macos/setup-deps.sh --arch x86_64
 
       - name: Cache libmpv (x86_64)
         id: libmpv-cache
         uses: actions/cache@v4
         with:
           path: dist/libmpv-macos-x64
-          key: macos-intel-libmpv-v4-${{ hashFiles('build/mpv/macos/setup-x64-deps.sh', 'build/mpv/macos/conda-*.lock', 'build/mpv/macos/build-libmpv.sh', 'build/mpv/macos/patches/**', 'build/mpv/patches/**') }}
+          key: macos-intel-libmpv-v5-${{ hashFiles('build/mpv/macos/setup-deps.sh', 'build/mpv/macos/conda-deps-osx-64.lock', 'build/mpv/macos/conda-tools-osx-64.lock', 'build/mpv/macos/build-libmpv.sh', 'build/mpv/macos/patches/**', 'build/mpv/patches/**') }}
 
       - name: Build libmpv (x86_64)
         if: steps.libmpv-cache.outputs.cache-hit != 'true'

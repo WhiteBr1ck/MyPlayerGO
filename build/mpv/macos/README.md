@@ -11,14 +11,12 @@
 
 ## Prerequisites
 
-Install Xcode (or Command Line Tools with Swift) and Homebrew dependencies:
+Install Xcode (or Command Line Tools with Swift). Runtime libraries and build tools are installed into an isolated prefix from pinned conda-forge lock files so all bundled binaries target macOS 14.0 (`MACOSX_DEPLOYMENT_TARGET=14.0`) without relying on host Homebrew bottles:
 
 ```sh
-brew install \
-  dav1d lame libvmaf libvpx openssl@4 opus svt-av1 x264 x265 xz \
-  libplacebo shaderc molten-vk vulkan-loader vulkan-headers \
-  libass luajit libudfread freetype fontconfig uchardet little-cms2 \
-  meson ninja pkgconf
+./build/mpv/macos/setup-deps.sh --arch arm64
+# or for Intel (native on Intel Macs or cross-compiled on Apple Silicon):
+./build/mpv/macos/setup-deps.sh --arch x64
 ```
 
 To also compile the BD-J 1.5.1 JARs (`dist/libmpv-macos/share/java/libbluray-*j2se-1.5.1.jar`), have Apache Ant and a JDK 17 on `PATH` and pass `BDJ_JAR_OPT=enabled`.
@@ -26,7 +24,9 @@ To also compile the BD-J 1.5.1 JARs (`dist/libmpv-macos/share/java/libbluray-*j2
 ## Build
 
 ```sh
-./build/mpv/macos/build-libmpv.sh
+./build/mpv/macos/build-libmpv.sh --arch arm64
+# or for Intel:
+./build/mpv/macos/build-libmpv.sh --arch x64
 ```
 
 Output is installed to `dist/libmpv-macos/` (`lib/libav*.dylib`, `lib/libsw*.dylib`, `lib/libbluray.4.dylib`, `lib/libmpv.2.dylib`, `bin/mpv`, `include/`).

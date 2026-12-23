@@ -5,7 +5,7 @@
 #
 # Supports native arm64 (default on Apple Silicon), native x86_64 (on Intel
 # Macs / macos-15-intel CI), and cross-compiling x86_64 on Apple Silicon using
-# the conda-forge osx-64 sysroot prepared by setup-x64-deps.sh.
+# the pinned conda-forge sysroots prepared by setup-deps.sh.
 
 set -euo pipefail
 
@@ -38,13 +38,15 @@ HOST_ARCH="$(uname -m)"
 case "$RAW_ARCH" in
   arm64|aarch64)
     TARGET_ARCH="arm64"
-    DEFAULT_BREW_PREFIX="/opt/homebrew"
+    ARCH_SHORT="arm64"
+    DEFAULT_DEPS_PREFIX="$REPO_ROOT/dist/deps-arm64"
     DEFAULT_OUT_DIR="$REPO_ROOT/dist/libmpv-macos"
     DEFAULT_BUILD_DIR="${TMPDIR:-/tmp}/myplayergo-libmpv-macos"
     ;;
   x86_64|amd64|x64)
     TARGET_ARCH="x86_64"
-    DEFAULT_BREW_PREFIX="/usr/local"
+    ARCH_SHORT="x64"
+    DEFAULT_DEPS_PREFIX="${X64_DEPS_PREFIX:-$REPO_ROOT/dist/deps-x64}"
     DEFAULT_OUT_DIR="$REPO_ROOT/dist/libmpv-macos-x64"
     DEFAULT_BUILD_DIR="${TMPDIR:-/tmp}/myplayergo-libmpv-macos-x64"
     ;;
@@ -64,35 +66,31 @@ if [ "$HOST_ARCH" != "$TARGET_ARCH" ]; then
   fi
 fi
 
-# Resolve dependency prefix:
-# - arm64 uses Homebrew (unchanged).
-# - x86_64 prefers DEPS_PREFIX or dist/deps-x64 (conda-forge osx-64 sysroot
-#   from setup-x64-deps.sh), falling back to Homebrew if present.
-USE_ISOLATED_DEPS=0
-if [ -n "${DEPS_PREFIX:-}" ]; then
-  USE_ISOLATED_DEPS=1
-elif [ "$TARGET_ARCH" = "x86_64" ] && [ -d "$REPO_ROOT/dist/deps-x64/lib/pkgconfig" ]; then
-  DEPS_PREFIX="$REPO_ROOT/dist/deps-x64"
-  USE_ISOLATED_DEPS=1
-else
-  if [ -z "${BREW_PREFIX:-}" ]; then
-    if [ "$IS_CROSS" -eq 0 ] && command -v brew >/dev/null 2>&1; then
-      BREW_PREFIX="$(brew --prefix)"
-    elif [ -x "$DEFAULT_BREW_PREFIX/bin/brew" ]; then
-      BREW_PREFIX="$("$DEFAULT_BREW_PREFIX/bin/brew" --prefix)"
-    else
-      BREW_PREFIX="$DEFAULT_BREW_PREFIX"
-    fi
-  fi
-  DEPS_PREFIX="$BREW_PREFIX"
+# Resolve dependency sysroot:
+# Both arm64 and x86_64 use their pinned conda-forge sysroot prepared by
+# setup-deps.sh (dist/deps-arm64 or dist/deps-x64), never silently falling back
+# to Homebrew bottles built for the host macOS version.
+DEPS_PREFIX="${DEPS_PREFIX:-$DEFAULT_DEPS_PREFIX}"
+if [ ! -d "$DEPS_PREFIX/lib/pkgconfig" ]; then
+  echo "error: ${TARGET_ARCH} dependency sysroot not found at $DEPS_PREFIX; run ./build/mpv/macos/setup-deps.sh --arch $ARCH_SHORT first" >&2
+  exit 1
 fi
 
-TOOLS_PREFIX="${TOOLS_PREFIX:-$REPO_ROOT/dist/tools-x64-host}"
-if [ "$USE_ISOLATED_DEPS" -eq 1 ] && [ -d "$TOOLS_PREFIX/bin" ]; then
-  export PATH="$TOOLS_PREFIX/bin:$PATH"
+if [ -z "${TOOLS_PREFIX:-}" ]; then
+  if [ -d "$REPO_ROOT/dist/tools-host/tool-bin" ]; then
+    TOOLS_PREFIX="$REPO_ROOT/dist/tools-host"
+  elif [ -d "$REPO_ROOT/dist/tools-host/bin" ]; then
+    TOOLS_PREFIX="$REPO_ROOT/dist/tools-host"
+  elif [ -d "$REPO_ROOT/dist/tools-x64-host/bin" ]; then
+    TOOLS_PREFIX="$REPO_ROOT/dist/tools-x64-host"
+  else
+    TOOLS_PREFIX="$REPO_ROOT/dist/tools-host"
+  fi
 fi
-if [ "$USE_ISOLATED_DEPS" -eq 0 ]; then
-  export PATH="$DEPS_PREFIX/bin:$DEPS_PREFIX/sbin:$PATH"
+if [ -d "$TOOLS_PREFIX/tool-bin" ]; then
+  export PATH="$TOOLS_PREFIX/tool-bin:$PATH"
+elif [ -d "$TOOLS_PREFIX/bin" ]; then
+  export PATH="$TOOLS_PREFIX/bin:$PATH"
 fi
 
 MPV_REPO="${MPV_REPO:-https://github.com/mpv-player/mpv.git}"
@@ -123,7 +121,7 @@ for tool in git curl tar shasum patch make meson ninja clang swiftc; do
   fi
 done
 if [ "$TARGET_ARCH" = "x86_64" ] && ! command -v nasm >/dev/null 2>&1 && ! command -v yasm >/dev/null 2>&1; then
-  echo "error: nasm or yasm is required for x86_64 FFmpeg builds (run ./build/mpv/macos/setup-x64-deps.sh)" >&2
+  echo "error: nasm or yasm is required for x86_64 FFmpeg builds (run ./build/mpv/macos/setup-deps.sh --arch x64)" >&2
   exit 1
 fi
 
@@ -193,25 +191,22 @@ rm -rf "$FFMPEG_BUILD_DIR" "$BLURAY_MESON_DIR" "$MESON_DIR" "$OUT_DIR"
 
 export MACOSX_DEPLOYMENT_TARGET="${MACOSX_DEPLOYMENT_TARGET:-14.0}"
 
-if [ "$USE_ISOLATED_DEPS" -eq 1 ]; then
-  export PKG_CONFIG_LIBDIR="$OUT_DIR/lib/pkgconfig:$DEPS_PREFIX/lib/pkgconfig:$DEPS_PREFIX/share/pkgconfig"
-  unset PKG_CONFIG_PATH || true
-else
-  export PKG_CONFIG_PATH="$OUT_DIR/lib/pkgconfig:$DEPS_PREFIX/opt/openssl@4/lib/pkgconfig:$DEPS_PREFIX/opt/openssl@3/lib/pkgconfig:$DEPS_PREFIX/lib/pkgconfig:$DEPS_PREFIX/share/pkgconfig:${PKG_CONFIG_PATH:-}"
-fi
+export PKG_CONFIG_LIBDIR="$OUT_DIR/lib/pkgconfig:$DEPS_PREFIX/lib/pkgconfig:$DEPS_PREFIX/share/pkgconfig"
+unset PKG_CONFIG_PATH || true
 
 FFMPEG_ARCH_ARGS=()
-MESON_CROSS_ARGS=()
-MPV_EXTRA_ARGS=()
-EXTRA_ARCH_CFLAGS=""
-EXTRA_ARCH_LDFLAGS=""
+MESON_MACHINE_ARGS=()
+# swiftc ignores MACOSX_DEPLOYMENT_TARGET and defaults to the host macOS SDK
+# version, emitting a hard undefined _swift_coroFrameAlloc and host minos unless
+# -target is explicitly passed for both native and cross builds.
+MPV_EXTRA_ARGS=(-Dswift-flags="-target ${TARGET_ARCH}-apple-macosx${MACOSX_DEPLOYMENT_TARGET}")
+EXTRA_ARCH_CFLAGS="-arch $TARGET_ARCH"
+EXTRA_ARCH_LDFLAGS="-arch $TARGET_ARCH"
 
 if [ "$TARGET_ARCH" = "arm64" ]; then
   FFMPEG_ARCH_ARGS+=(--enable-neon)
 fi
 if [ "$IS_CROSS" -eq 1 ]; then
-  EXTRA_ARCH_CFLAGS="-arch $TARGET_ARCH"
-  EXTRA_ARCH_LDFLAGS="-arch $TARGET_ARCH"
   FFMPEG_ARCH_ARGS+=(
     --enable-cross-compile
     --arch="$TARGET_ARCH"
@@ -221,8 +216,8 @@ if [ "$IS_CROSS" -eq 1 ]; then
     --ld="clang -arch $TARGET_ARCH"
     --pkg-config="$PKG_CONFIG_BIN"
   )
-  CROSS_FILE="$BUILD_DIR/meson-cross-${TARGET_ARCH}.ini"
-  cat > "$CROSS_FILE" <<EOF
+  MACHINE_FILE="$BUILD_DIR/meson-cross-${TARGET_ARCH}.ini"
+  cat > "$MACHINE_FILE" <<EOF
 [binaries]
 c = ['clang', '-arch', '${TARGET_ARCH}', '-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}']
 cpp = ['clang++', '-arch', '${TARGET_ARCH}', '-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}']
@@ -246,13 +241,29 @@ cpu_family = '${TARGET_ARCH}'
 cpu = '${TARGET_ARCH}'
 endian = 'little'
 EOF
-  MESON_CROSS_ARGS=(--cross-file "$CROSS_FILE")
-  MPV_EXTRA_ARGS+=(-Dswift-flags="-target ${TARGET_ARCH}-apple-macosx${MACOSX_DEPLOYMENT_TARGET}")
+  MESON_MACHINE_ARGS=(--cross-file "$MACHINE_FILE")
 else
   FFMPEG_ARCH_ARGS+=(--cc=clang --pkg-config="$PKG_CONFIG_BIN")
-  if [ "$USE_ISOLATED_DEPS" -eq 1 ]; then
-    MPV_EXTRA_ARGS+=(-Dc_args="-I${DEPS_PREFIX}/include" -Dc_link_args="-L${DEPS_PREFIX}/lib" -Dobjc_args="-I${DEPS_PREFIX}/include" -Dobjc_link_args="-L${DEPS_PREFIX}/lib")
-  fi
+  MACHINE_FILE="$BUILD_DIR/meson-native-${TARGET_ARCH}.ini"
+  cat > "$MACHINE_FILE" <<EOF
+[binaries]
+c = ['clang', '-arch', '${TARGET_ARCH}', '-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}']
+cpp = ['clang++', '-arch', '${TARGET_ARCH}', '-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}']
+objc = ['clang', '-arch', '${TARGET_ARCH}', '-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}']
+objcpp = ['clang++', '-arch', '${TARGET_ARCH}', '-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}']
+ar = 'ar'
+strip = 'strip'
+pkg-config = '${PKG_CONFIG_BIN}'
+
+[built-in options]
+c_args = ['-arch', '${TARGET_ARCH}', '-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}', '-I${DEPS_PREFIX}/include']
+c_link_args = ['-arch', '${TARGET_ARCH}', '-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}', '-L${DEPS_PREFIX}/lib']
+cpp_args = ['-arch', '${TARGET_ARCH}', '-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}', '-I${DEPS_PREFIX}/include']
+cpp_link_args = ['-arch', '${TARGET_ARCH}', '-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}', '-L${DEPS_PREFIX}/lib']
+objc_args = ['-arch', '${TARGET_ARCH}', '-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}', '-I${DEPS_PREFIX}/include']
+objc_link_args = ['-arch', '${TARGET_ARCH}', '-mmacosx-version-min=${MACOSX_DEPLOYMENT_TARGET}', '-L${DEPS_PREFIX}/lib']
+EOF
+  MESON_MACHINE_ARGS=(--native-file "$MACHINE_FILE")
 fi
 
 echo "==> Building FFmpeg $FFMPEG_VERSION ($TARGET_ARCH, deps=$DEPS_PREFIX, cross=$IS_CROSS) from source..."
@@ -269,7 +280,7 @@ mkdir -p "$FFMPEG_BUILD_DIR"
     --enable-version3 \
     --enable-gpl \
     --extra-cflags="$EXTRA_ARCH_CFLAGS -I$DEPS_PREFIX/include -mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET" \
-    --extra-ldflags="$EXTRA_ARCH_LDFLAGS -L$DEPS_PREFIX/lib -mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET" \
+    --extra-ldflags="$EXTRA_ARCH_LDFLAGS -L$DEPS_PREFIX/lib -Wl,-rpath,$DEPS_PREFIX/lib -mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET" \
     --host-cflags= \
     --host-ldflags= \
     --enable-libsvtav1 \
@@ -323,7 +334,7 @@ meson setup "$BLURAY_MESON_DIR" "$BLURAY_SRC_DIR" \
   -Dfreetype=enabled \
   -Dfontconfig=enabled \
   -Dlibxml2=enabled \
-  ${MESON_CROSS_ARGS[@]+"${MESON_CROSS_ARGS[@]}"}
+  "${MESON_MACHINE_ARGS[@]}"
 meson compile -C "$BLURAY_MESON_DIR"
 meson install -C "$BLURAY_MESON_DIR"
 
@@ -355,8 +366,8 @@ meson setup "$MESON_DIR" "$SRC_DIR" \
   -Dhtml-build=disabled \
   -Dpdf-build=disabled \
   -Dtests=false \
-  ${MESON_CROSS_ARGS[@]+"${MESON_CROSS_ARGS[@]}"} \
-  ${MPV_EXTRA_ARGS[@]+"${MPV_EXTRA_ARGS[@]}"}
+  "${MESON_MACHINE_ARGS[@]}" \
+  "${MPV_EXTRA_ARGS[@]}"
 
 echo "==> Building mpv & libmpv..."
 meson compile -C "$MESON_DIR"
@@ -401,35 +412,42 @@ fi
 
 echo "==> libmpv dynamic dependencies:"
 otool -L "$DYLIB"
-for target in "$DYLIB" "$OUT_DIR/bin/mpv" "$OUT_DIR/lib/libbluray."*.dylib "$OUT_DIR/lib/libavfilter."*.dylib; do
+for target in "$DYLIB" "$OUT_DIR/bin/mpv" "$OUT_DIR/lib/libbluray."*.dylib "$OUT_DIR/lib/libav"*.dylib "$OUT_DIR/lib/libsw"*.dylib; do
   [ -f "$target" ] && [ ! -L "$target" ] || continue
   GOT_ARCHS="$(lipo -archs "$target")"
   if [ "$GOT_ARCHS" != "$TARGET_ARCH" ]; then
     echo "error: expected $target architecture '$TARGET_ARCH', got '$GOT_ARCHS'" >&2
     exit 1
   fi
+  if otool -L "$target" | grep -E "(/opt/homebrew/|/usr/local/|$TOOLS_PREFIX/)" >/dev/null; then
+    echo "error: $target unexpectedly linked Homebrew/local/host-tool libraries:" >&2
+    otool -L "$target" | grep -E "(/opt/homebrew/|/usr/local/|$TOOLS_PREFIX/)" >&2
+    exit 1
+  fi
+  if otool -l "$target" | grep -F "$TOOLS_PREFIX/" >/dev/null; then
+    echo "error: $target unexpectedly has LC_RPATH pointing into $TOOLS_PREFIX:" >&2
+    otool -l "$target" | grep -F "$TOOLS_PREFIX/" >&2
+    exit 1
+  fi
 done
 for target in "$DYLIB" "$OUT_DIR/bin/mpv"; do
   [ -f "$target" ] || continue
+  if nm -mu "$target" 2>/dev/null | grep -E "_swift_coro|__from_chars_floating_point" | grep -v "weak external" >/dev/null; then
+    echo "error: $target has a hard (non-weak) forbidden undefined symbol:" >&2
+    nm -mu "$target" 2>/dev/null | grep -E "_swift_coro|__from_chars_floating_point" | grep -v "weak external" >&2
+    exit 1
+  fi
   if ! otool -L "$target" | grep -F "$OUT_DIR/lib/libbluray" >/dev/null; then
     if ! otool -L "$target" | grep -F "@rpath/libbluray" >/dev/null; then
       echo "error: $target is not linked against libbluray built in $OUT_DIR" >&2
       exit 1
     fi
   fi
-  if otool -L "$target" | grep -E "(/opt/homebrew|/usr/local)/(opt|Cellar)/libbluray" >/dev/null; then
-    echo "error: $target unexpectedly linked Homebrew libbluray instead of $LIBBLURAY_TAG" >&2
-    exit 1
-  fi
   if ! otool -L "$target" | grep -F "$OUT_DIR/lib/libavfilter" >/dev/null; then
     if ! otool -L "$target" | grep -F "@rpath/libavfilter" >/dev/null; then
       echo "error: $target is not linked against FFmpeg built in $OUT_DIR" >&2
       exit 1
     fi
-  fi
-  if otool -L "$target" | grep -E "(/opt/homebrew|/usr/local)/(opt|Cellar)/ffmpeg" >/dev/null; then
-    echo "error: $target unexpectedly linked Homebrew FFmpeg instead of $OUT_DIR" >&2
-    exit 1
   fi
 done
 echo "==> Done: $OUT_DIR"

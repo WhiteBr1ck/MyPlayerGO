@@ -12,15 +12,28 @@ RAW_ARCH="${TARGET_ARCH:-$(uname -m)}"
 INSTALL_APP=0
 SKIP_FRONTEND=0
 MAKE_DMG=1
+VERIFY_ONLY_APP=""
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --install) INSTALL_APP=1; shift ;;
     --skip-frontend) SKIP_FRONTEND=1; shift ;;
     --no-dmg) MAKE_DMG=0; shift ;;
+    --verify-only)
+      if [ $# -lt 2 ]; then
+        echo "usage: $0 [--install] [--skip-frontend] [--no-dmg] [--arch <arm64|x64|amd64|x86_64>] [--verify-only <app-path>]" >&2
+        exit 1
+      fi
+      VERIFY_ONLY_APP="$2"
+      shift 2
+      ;;
+    --verify-only=*)
+      VERIFY_ONLY_APP="${1#--verify-only=}"
+      shift
+      ;;
     --arch)
       if [ $# -lt 2 ]; then
-        echo "usage: $0 [--install] [--skip-frontend] [--no-dmg] [--arch <arm64|x64|amd64|x86_64>]" >&2
+        echo "usage: $0 [--install] [--skip-frontend] [--no-dmg] [--arch <arm64|x64|amd64|x86_64>] [--verify-only <app-path>]" >&2
         exit 1
       fi
       RAW_ARCH="$2"
@@ -31,7 +44,7 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     *)
-      echo "usage: $0 [--install] [--skip-frontend] [--no-dmg] [--arch <arm64|x64|amd64|x86_64>]" >&2
+      echo "usage: $0 [--install] [--skip-frontend] [--no-dmg] [--arch <arm64|x64|amd64|x86_64>] [--verify-only <app-path>]" >&2
       exit 1
       ;;
   esac
@@ -42,14 +55,14 @@ case "$RAW_ARCH" in
     GO_ARCH="arm64"
     DMG_ARCH="arm64"
     LIPO_ARCH="arm64"
-    DEFAULT_BREW_PREFIX="/opt/homebrew"
+    DEFAULT_DEPS_PREFIX="$REPO_ROOT/dist/deps-arm64"
     DEFAULT_LIBMPV_PREFIX="$REPO_ROOT/dist/libmpv-macos"
     ;;
   x86_64|amd64|x64)
     GO_ARCH="amd64"
     DMG_ARCH="x64"
     LIPO_ARCH="x86_64"
-    DEFAULT_BREW_PREFIX="/usr/local"
+    DEFAULT_DEPS_PREFIX="${X64_DEPS_PREFIX:-$REPO_ROOT/dist/deps-x64}"
     DEFAULT_LIBMPV_PREFIX="$REPO_ROOT/dist/libmpv-macos-x64"
     ;;
   *)
@@ -58,31 +71,174 @@ case "$RAW_ARCH" in
     ;;
 esac
 
-if [ -z "${BREW_PREFIX:-}" ]; then
-  if [ "$LIPO_ARCH" = "$(uname -m)" ] && command -v brew >/dev/null 2>&1; then
-    BREW_PREFIX="$(brew --prefix)"
-  elif [ -x "$DEFAULT_BREW_PREFIX/bin/brew" ]; then
-    BREW_PREFIX="$("$DEFAULT_BREW_PREFIX/bin/brew" --prefix)"
-  else
-    BREW_PREFIX="$DEFAULT_BREW_PREFIX"
-  fi
+verify_app_macho() {
+  local app_dir="$1"
+  local want_arch="$2"
+  echo "==> Verifying Mach-O architectures, minos <= LSMinimumSystemVersion, and forbidden symbols ($want_arch)..."
+  python3 - "$app_dir" "$want_arch" <<'PYEOF'
+import os
+import plistlib
+import re
+import struct
+import subprocess
+import sys
+
+app_dir, want_arch = sys.argv[1:3]
+plist_path = os.path.join(app_dir, "Contents", "Info.plist")
+if not os.path.isfile(plist_path):
+    print(f"ERROR: Info.plist not found at {plist_path}", file=sys.stderr)
+    sys.exit(1)
+
+with open(plist_path, "rb") as f:
+    plist = plistlib.load(f)
+
+min_ver_str = str(plist.get("LSMinimumSystemVersion", "")).strip()
+if not re.match(r"^[0-9]+(\.[0-9]+)*$", min_ver_str):
+    print(f"ERROR: invalid or missing LSMinimumSystemVersion in {plist_path}: {min_ver_str!r}", file=sys.stderr)
+    sys.exit(1)
+
+def parse_ver(v: str) -> tuple[int, ...]:
+    return tuple(int(x) for x in v.split("."))
+
+def ver_gt(a: tuple[int, ...], b: tuple[int, ...]) -> bool:
+    n = max(len(a), len(b))
+    return a + (0,) * (n - len(a)) > b + (0,) * (n - len(b))
+
+min_ver = parse_ver(min_ver_str)
+
+MACHO_MAGICS = {
+    b"\xfe\xed\xfa\xce", b"\xce\xfa\xed\xfe",
+    b"\xfe\xed\xfa\xcf", b"\xcf\xfa\xed\xfe",
+    b"\xca\xfe\xba\xbe", b"\xbe\xba\xfe\xca",
+    b"\xca\xfe\xba\xbf", b"\xbf\xba\xfe\xca",
+}
+
+def is_macho(path: str) -> bool:
+    try:
+        with open(path, "rb") as f:
+            hdr = f.read(8)
+        if len(hdr) < 4:
+            return False
+        magic = hdr[:4]
+        if magic == b"\xca\xfe\xba\xbe":
+            # Distinguish Java class files (CAFEBABE + major version >= 45) from fat Mach-O.
+            if len(hdr) < 8:
+                return False
+            nfat = struct.unpack(">I", hdr[4:8])[0]
+            return 1 <= nfat <= 16
+        return magic in MACHO_MAGICS
+    except OSError:
+        return False
+
+def parse_vtool_minos(path: str) -> list[str]:
+    vout = subprocess.check_output(["vtool", "-show-build", path], text=True)
+    versions = []
+    cur_cmd = None
+    in_tools = False
+    for line in vout.splitlines():
+        s = line.strip()
+        if s.startswith("cmd "):
+            cur_cmd = s.split()[1]
+            in_tools = False
+        elif s.startswith("ntools ") or s.startswith("tool "):
+            in_tools = True
+        elif cur_cmd == "LC_BUILD_VERSION" and s.startswith("minos "):
+            versions.append(s.split()[1])
+        elif cur_cmd == "LC_VERSION_MIN_MACOSX" and not in_tools and s.startswith("version "):
+            versions.append(s.split()[1])
+    return versions
+
+FORBIDDEN_SYM_RE = re.compile(r"(_swift_coro\S*|__from_chars_floating_point\S*)")
+WEAK_UNDEF_RE = re.compile(r"\(undefined\)\s+weak\b")
+
+macho_files = []
+for root, _, files in os.walk(app_dir):
+    for fn in sorted(files):
+        fp = os.path.join(root, fn)
+        if os.path.islink(fp):
+            continue
+        if is_macho(fp):
+            macho_files.append(fp)
+
+macho_files.sort()
+if not macho_files:
+    print(f"ERROR: no Mach-O binaries found inside {app_dir}", file=sys.stderr)
+    sys.exit(1)
+
+errors = []
+minos_buckets: dict[str, list[str]] = {}
+highest_minos_str = ""
+highest_minos_tuple: tuple[int, ...] = ()
+
+for fp in macho_files:
+    rel = os.path.relpath(fp, app_dir)
+
+    archs = subprocess.check_output(["lipo", "-archs", fp], text=True).strip()
+    if archs != want_arch:
+        errors.append(f"{rel}: expected architecture '{want_arch}', got '{archs}'")
+
+    vers = parse_vtool_minos(fp)
+    if not vers:
+        errors.append(f"{rel}: missing LC_BUILD_VERSION/LC_VERSION_MIN_MACOSX minos")
+        minos_buckets.setdefault("unknown", []).append(rel)
+    else:
+        file_max_str = max(vers, key=parse_ver)
+        file_max_tuple = parse_ver(file_max_str)
+        minos_buckets.setdefault(file_max_str, []).append(rel)
+        if not highest_minos_tuple or ver_gt(file_max_tuple, highest_minos_tuple):
+            highest_minos_tuple = file_max_tuple
+            highest_minos_str = file_max_str
+        for v in vers:
+            if ver_gt(parse_ver(v), min_ver):
+                errors.append(
+                    f"{rel}: minos {v} exceeds LSMinimumSystemVersion {min_ver_str}"
+                )
+
+    nm_out = subprocess.check_output(["nm", "-mu", fp], text=True, stderr=subprocess.DEVNULL)
+    for line in nm_out.splitlines():
+        if WEAK_UNDEF_RE.search(line):
+            continue
+        m = FORBIDDEN_SYM_RE.search(line)
+        if m:
+            errors.append(
+                f"{rel}: hard (non-weak) forbidden undefined symbol: {line.strip()}"
+            )
+
+print(f"Checked {len(macho_files)} Mach-O files (arch={want_arch}, LSMinimumSystemVersion={min_ver_str}, highest minos={highest_minos_str or 'unknown'}):")
+for ver in sorted(minos_buckets, key=lambda v: parse_ver(v) if re.match(r"^[0-9.]+$", v) else (999,)):
+    fs = minos_buckets[ver]
+    sample = ", ".join(os.path.basename(f) for f in fs[:6])
+    more = f" (+{len(fs) - 6} more)" if len(fs) > 6 else ""
+    print(f"  minos {ver:5s}: {len(fs):2d} files ({sample}{more})")
+
+if errors:
+    print(f"ERROR: Mach-O compatibility check failed with {len(errors)} issue(s):", file=sys.stderr)
+    for err in errors:
+        print(f"  - {err}", file=sys.stderr)
+    sys.exit(1)
+
+print("Mach-O compatibility check: PASS")
+PYEOF
+}
+
+if [ -n "$VERIFY_ONLY_APP" ]; then
+  verify_app_macho "$VERIFY_ONLY_APP" "$LIPO_ARCH"
+  exit 0
 fi
 
 # Dependency sysroot for MoltenVK, mediainfo, and transitive dylibs:
-# - arm64 uses Homebrew (unchanged).
-# - x86_64 prefers DEPS_PREFIX or dist/deps-x64 (conda-forge osx-64 sysroot),
-#   falling back to Homebrew if present.
-if [ -n "${DEPS_PREFIX:-}" ]; then
-  :
-elif [ "$LIPO_ARCH" = "x86_64" ] && [ -d "$REPO_ROOT/dist/deps-x64/lib" ]; then
-  DEPS_PREFIX="$REPO_ROOT/dist/deps-x64"
-else
-  DEPS_PREFIX="$BREW_PREFIX"
+# Both arm64 and x86_64 use their pinned conda-forge sysroot prepared by
+# setup-deps.sh (dist/deps-arm64 or dist/deps-x64), never silently falling back
+# to Homebrew bottles built for the host macOS version.
+DEPS_PREFIX="${DEPS_PREFIX:-$DEFAULT_DEPS_PREFIX}"
+if [ ! -d "$DEPS_PREFIX/lib" ]; then
+  echo "error: ${LIPO_ARCH} dependency sysroot not found at $DEPS_PREFIX; run ./build/mpv/macos/setup-deps.sh --arch $DMG_ARCH first" >&2
+  exit 1
 fi
 
-# Keep host tools (go, node, npm) on PATH even when cross-building for x86_64.
+# Keep host tools (go, node, npm) on PATH without using Homebrew for runtime dylibs.
 HOST_BREW_PREFIX="$(command -v brew >/dev/null 2>&1 && brew --prefix || echo /opt/homebrew)"
-export PATH="$HOME/.local/bin:$BREW_PREFIX/bin:$BREW_PREFIX/sbin:$HOST_BREW_PREFIX/bin:$PATH"
+export PATH="$HOME/.local/bin:$HOST_BREW_PREFIX/bin:$HOST_BREW_PREFIX/sbin:$PATH"
 
 LIBMPV_PREFIX="${LIBMPV_PREFIX:-$DEFAULT_LIBMPV_PREFIX}"
 APP_OUT="${APP_OUT:-$REPO_ROOT/dist/MyPlayerGO.app}"
@@ -98,22 +254,14 @@ fi
 LIBMPV_DYLIB="$LIBMPV_PREFIX/lib/libmpv.2.dylib"
 MPV_CLI="$LIBMPV_PREFIX/bin/mpv"
 if [ -z "${MOLTENVK_DYLIB:-}" ]; then
-  if [ -f "$DEPS_PREFIX/opt/molten-vk/lib/libMoltenVK.dylib" ]; then
-    MOLTENVK_DYLIB="$DEPS_PREFIX/opt/molten-vk/lib/libMoltenVK.dylib"
-  elif [ -f "$DEPS_PREFIX/lib/libMoltenVK.dylib" ]; then
+  if [ -f "$DEPS_PREFIX/lib/libMoltenVK.dylib" ]; then
     MOLTENVK_DYLIB="$DEPS_PREFIX/lib/libMoltenVK.dylib"
   else
     MOLTENVK_DYLIB="$DEPS_PREFIX/opt/molten-vk/lib/libMoltenVK.dylib"
   fi
 fi
 if [ -z "${MEDIAINFO_CLI:-}" ]; then
-  if [ -x "$DEPS_PREFIX/bin/mediainfo" ]; then
-    MEDIAINFO_CLI="$DEPS_PREFIX/bin/mediainfo"
-  elif [ "$LIPO_ARCH" = "$(uname -m)" ]; then
-    MEDIAINFO_CLI="$(command -v mediainfo || true)"
-  else
-    MEDIAINFO_CLI=""
-  fi
+  MEDIAINFO_CLI="$DEPS_PREFIX/bin/mediainfo"
 fi
 MEDIAINFO_LICENSE="${MEDIAINFO_LICENSE:-$REPO_ROOT/runtime/mediainfo/LICENSE}"
 
@@ -122,7 +270,11 @@ if [ ! -f "$LIBMPV_DYLIB" ]; then
   exit 1
 fi
 if [ ! -f "$MOLTENVK_DYLIB" ]; then
-  echo "error: $MOLTENVK_DYLIB not found; install molten-vk via Homebrew or run ./build/mpv/macos/setup-x64-deps.sh" >&2
+  echo "error: $MOLTENVK_DYLIB not found; run ./build/mpv/macos/setup-deps.sh --arch $DMG_ARCH first" >&2
+  exit 1
+fi
+if [ ! -x "$MEDIAINFO_CLI" ]; then
+  echo "error: $MEDIAINFO_CLI not found; run ./build/mpv/macos/setup-deps.sh --arch $DMG_ARCH first" >&2
   exit 1
 fi
 
@@ -735,19 +887,7 @@ for base, real_src in bundled_sources.items():
 print(f"Relocated {len(bundled_sources)} dylibs into {frameworks_dir}")
 PYEOF
 
-echo "==> Verifying bundled Mach-O architectures ($LIPO_ARCH)..."
-for bin in \
-  "$APP_OUT/Contents/MacOS/MyPlayerGO" \
-  "$APP_OUT/Contents/MacOS/mpv" \
-  "$APP_OUT/Contents/Resources/runtime/mediainfo/mediainfo" \
-  "$APP_OUT/Contents/Frameworks/"*.dylib; do
-  [ -f "$bin" ] || continue
-  GOT_ARCHS="$(lipo -archs "$bin")"
-  if [ "$GOT_ARCHS" != "$LIPO_ARCH" ]; then
-    echo "error: expected $bin architecture '$LIPO_ARCH', got '$GOT_ARCHS'" >&2
-    exit 1
-  fi
-done
+verify_app_macho "$APP_OUT" "$LIPO_ARCH"
 
 echo "==> Ad-hoc code signing bundle (inside-out)..."
 for dylib in "$APP_OUT/Contents/Frameworks/"*.dylib; do
