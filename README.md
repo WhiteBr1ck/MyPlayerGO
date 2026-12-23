@@ -5,7 +5,7 @@
   </picture>
   <h1>MyPlayerGO</h1>
   <p><strong>开箱即用的桌面播放器与海报墙媒体库，基于 MyGO 和 mpv 搭建。</strong></p>
-  <p>本地 / SMB / WebDAV / NFS / SFTP / FTP / Jellyfin / Emby / Plex<br />双层杜比 · 蓝光菜单 · HDR 映射 · 实时亮度分析 · 多源刮削 · 离线下载 · IPTV 直播 · 云同步 · AI 接口</p>
+  <p>本地 / SMB / WebDAV / NFS / SFTP / FTP / Jellyfin / Emby / Plex<br />双层杜比、蓝光菜单、HDR 映射、实时亮度分析、多源刮削、离线下载、IPTV 直播、云同步、AI 接口</p>
 
   <p>
     <a href="https://github.com/WhiteBr1ck/MyPlayerGO/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/MyPlayerGO?label=Release&color=2563eb" height="20" alt="Release" /></a>
@@ -15,6 +15,7 @@
     <a href="https://t.me/myplayergo"><img src="https://img.shields.io/badge/Telegram-%40myplayergo-26A5E4?logo=telegram&logoColor=white" height="20" alt="Telegram 交流群" /></a>
   </p>
 
+  <p><strong><a href="https://myplayergo.whitebr1ck.com">官网</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/docs">使用文档</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/#download">下载</a></strong></p>
   <p><strong>简体中文</strong> | <a href="README.en.md">English</a></p>
   <p>
     <a href="#主要功能">主要功能</a> |
@@ -23,7 +24,7 @@
     <a href="#扩展插件持续更新中">扩展插件</a> |
     <a href="#ai-接入默认关闭">AI 接入</a> |
     <a href="#安装与更新">安装与更新</a> |
-    <a href="#配置说明">配置说明</a> |
+    <a href="#使用文档">使用文档</a> |
     <a href="#更新日志">更新日志</a>
   </p>
 </div>
@@ -175,6 +176,7 @@
 | HDR 分析 | 专业 | ~0.2 MB | 播放时实时查看亮度统计（极值点直接标注尼特）、CIE 1976 色域分布、亮度示波器、亮度伪色图与色域伪色图 |
 | 网盘 | 交互 | ~60 MB | 登录夸克、115、百度、阿里、天翼、123、UC 等网盘直接播放（内含官方 OpenList，仅在本机运行） |
 | 字幕自动对轴 | 交互 | ~11 MB | 根据对白自动校正文本字幕的时间，支持本地与网络影片（使用 LAPSE） |
+| 字幕翻译 | 交互 | ~1 KB | 把文本字幕翻译成其他语言，可双语显示；支持微软翻译或自己的 AI 接口 |
 | NVIDIA AI 插帧 | 画质 | ~8 MB | 用 RTX 40 / 50 系显卡补帧，仅 Windows；另需同意 NVIDIA 的协议后从 NVIDIA 下载约 179 MB 组件 |
 
 > 扩展均在 **设置 › 扩展插件** 中按需一键下载；已安装的扩展有新版本时支持后台自动更新（正在播放时会等播完再替换），也可在设置中关闭。
@@ -210,13 +212,15 @@
 
 ### Windows 安装
 
-从 [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) 下载 `MyPlayerGO-<版本>-windows-x64-setup.exe` 运行，三步即可完成安装（选项、安装、完成），默认安装到当前用户目录，无需管理员权限。安装时可选关联视频与音频文件，首次启动会有引导帮你配好外观、账户与媒体服务器。
+从[官网](https://myplayergo.whitebr1ck.com/#download)或 [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) 下载 `MyPlayerGO-<版本>-windows-x64-setup.exe` 运行，三步即可完成安装（选项、安装、完成），默认安装到当前用户目录，无需管理员权限。安装时可选关联视频与音频文件，首次启动会有引导帮你配好外观、账户与媒体服务器。
 
 不想安装可以下载便携版 `MyPlayerGO-<版本>-windows-x64-portable.zip`：解压到任意可写入的文件夹（不要放在 Program Files 里），打开 `MyPlayerGO.exe` 即可使用，设置与记录都保存在同一文件夹的 `data` 里。便携版只提示新版本，不会自动更新；更新时退出软件，把新的压缩包解压覆盖到原来的位置，`data` 不受影响。便携版不能与安装版同时运行。
 
 ### macOS 安装
 
-从 [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) 下载 `MyPlayerGO-<版本>-macos-arm64.dmg`（Apple 芯片）或 `MyPlayerGO-<版本>-macos-x64.dmg`（Intel），拖入「应用程序」文件夹即可。
+从[官网](https://myplayergo.whitebr1ck.com/#download)或 [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) 下载 `MyPlayerGO-<版本>-macos-arm64.dmg`（Apple 芯片）或 `MyPlayerGO-<版本>-macos-x64.dmg`（Intel），拖入「应用程序」文件夹即可，需要 macOS 14 或更高版本。
+
+> 安装包没有代码签名，首次打开可能被系统拦截，处理方法见[首次打开被系统拦截](https://myplayergo.whitebr1ck.com/docs/first-launch)。
 
 ### 在线更新
 
@@ -225,74 +229,18 @@
 
 ---
 
-## 配置说明
+## 使用文档
 
-所有设置项分布在 10 个分组中实时生效，支持跨组搜索与按组恢复默认。
+完整教程见 **[使用文档](https://myplayergo.whitebr1ck.com/docs)**。
 
-<details>
-<summary><strong>展开查看全部设置项与数据目录</strong></summary>
-
-### 外观
-
-| 配置项 | 默认值 | 说明 |
-| --- | --- | --- |
-| 主题 | 浅色 | 支持浅色、深色、跟随系统 |
-| 强调色 | 石墨灰 | 支持多套预设或自定义颜色 |
-| 首页风格 | 片库 | 可选「欢迎页 / 片库 / 媒体中心」 |
-| 界面语言 | 简体中文 | 支持简体中文、English |
-| 窗口材质 / 动画效果 | 实色 / 完整 | 独立于系统设置，可单独关闭模糊以节省性能 |
-
-### 常规与下载
-
-| 配置项 | 默认值 | 说明 |
-| --- | --- | --- |
-| 关闭窗口时最小化到托盘 | 开启 | 关闭主窗口后保留在系统托盘 |
-| 多开独立播放窗口 | 关闭 | 开启后从片库播新文件会新开一个独立窗口 |
-| 截图方式 | 剪贴板 | 可选剪贴板、另存为或保存到指定文件夹（可同时复制） |
-| 离线下载位置 | `视频\MyPlayerGO` / `~/Movies/MyPlayerGO` | 可自定义路径（支持 `~`）；下载文件归本机所有，不参与账号同步 |
-| 同时下载数 / 限速 | `2` / 不限 | 并发 1 - 3；限速可选不限、2 / 5 / 10 / 20 MB/s |
-| 播放时暂停下载 / 看完自动删除 | 开启 / 关闭 | 在线播放时避让带宽；看完后可自动清理本地文件 |
-
-### 播放、字幕与 HDR
-
-| 配置项 | 默认值 | 说明 |
-| --- | --- | --- |
-| 硬件解码 | `d3d11va` / `videotoolbox` | Windows / macOS 默认启用硬件解码，流畅播放 4K 与双层杜比视界 |
-| 记忆播放进度 / 播完动作 | 开启 / 暂停 | 播完可选停在末帧、关闭窗口或循环播放 |
-| 自动播放下一个 / 歌曲播完后 | 关闭 / 下一首 | 视频播完后继续播放列表里的下一个；歌曲可选播放下一首或停止 |
-| 全屏时隐藏播放器界面 | `3 秒` | 可选永不隐藏、1 / 2 / 3 / 5 秒后隐藏，或仅在鼠标移到画面顶部、底部边缘时显示 |
-| 快进 / 快退步长 | `10 秒` / `10 秒` | 可自定义步长及是否按关键帧跳转 |
-| 首选音轨 / 字幕语言 | 原声 / 简中→繁中→英 | 按顺序自动匹配音轨与字幕，自动加载外挂字幕 |
-| 字幕样式与 HDR 防刺眼 | 底部 / 开启 | 支持双字幕、ASS 样式覆写、图形字幕保护与 HDR 亮度压暗 |
-| 在线字幕来源 | 全部 | 射手网(伪) 与 OpenSubtitles 需填写自己的密钥，没有密钥的来源会跳过 |
-| 字幕字体目录 | 空 | 添加本地字体文件夹，直接供字幕加载使用 |
-| HDR 色调映射 | 标准 | 支持 4 种观感、峰值调节、色域模式与实时分屏对比 |
-| 蓝光交互菜单 / 选片交接直放 | 关闭 / 开启 | 需安装「蓝光菜单」扩展；选片后默认切回直放保留增强层 |
-| 跳过片头 / 片尾 | 提示 | 识别服务器标记与章节名，可选自动跳过或自动切下集 |
-| 进度条帧预览 / 网速显示 | 自动 / 关闭 | 预览默认仅对本地文件开启，不消耗额外网络流量 |
-
-### 媒体库、搜索、账号与 AI
-
-| 配置项 | 默认值 | 说明 |
-| --- | --- | --- |
-| 缓存大小 / 预取线程 | `512 MB` / `8` | 调节网络串流缓冲大小与并发数 |
-| 元数据刮削 | 开启（自动） | 默认按 TMDB → Bangumi → TVmaze → iTunes 匹配，支持自填 TMDB Key 与写入 NFO |
-| 全局搜索与排除规则 | 开启 | 支持排除特定目录关键词、关闭在线搜索或搜索历史 |
-| 账户与云同步 | 关闭（本地档案） | 开启后支持多账户切换、任意 SMB / WebDAV / SFTP / NFS / FTP 文件夹云同步与可选加密同步登录信息 |
-| AI 接入 | 关闭 | 本机接口，默认端口 47800，支持改端口、只读模式与重置令牌 |
-
-### 数据目录
-
-| 路径 / 变量 | 说明 |
+| 想做什么 | 文档 |
 | --- | --- |
-| `%LOCALAPPDATA%\Programs\MyPlayerGO\` | Windows 安装版默认程序目录 |
-| `%APPDATA%\MyPlayerGO\` | Windows 默认数据目录（设置、记录、服务器、刮削缓存、票夹、扩展插件）；可在 **设置 › 关于** 中一键迁移到其他磁盘 |
-| `~/Library/Application Support/MyPlayerGO/` | macOS 默认数据目录 |
-| `<便携版目录>\data\` | Windows 便携版默认数据目录；旁边的 `cache\` 是界面缓存，可以删除 |
-| `视频\MyPlayerGO\` / `~/Movies/MyPlayerGO/` | Windows / macOS 默认离线下载目录 |
-| `MPG_DATA_DIR` | 环境变量，用于指定自定义数据目录 |
-
-</details>
+| 开始使用 | [安装](https://myplayergo.whitebr1ck.com/docs/install)、[首次设置](https://myplayergo.whitebr1ck.com/docs/setup)、[界面](https://myplayergo.whitebr1ck.com/docs/interface) |
+| 添加影片 | [本地文件](https://myplayergo.whitebr1ck.com/docs/local)、[NAS 与网络共享](https://myplayergo.whitebr1ck.com/docs/network)、[Jellyfin / Emby / Plex](https://myplayergo.whitebr1ck.com/docs/media-servers)、[网盘](https://myplayergo.whitebr1ck.com/docs/drives)、[电视直播](https://myplayergo.whitebr1ck.com/docs/iptv) |
+| 整理片库 | [海报墙与刮削](https://myplayergo.whitebr1ck.com/docs/library)、[搜索](https://myplayergo.whitebr1ck.com/docs/search)、[播放记录](https://myplayergo.whitebr1ck.com/docs/history)、[观影票根](https://myplayergo.whitebr1ck.com/docs/tickets) |
+| 播放 | [快捷键](https://myplayergo.whitebr1ck.com/docs/shortcuts)、[HDR 与杜比视界](https://myplayergo.whitebr1ck.com/docs/hdr)、[字幕](https://myplayergo.whitebr1ck.com/docs/subtitles)、[音频](https://myplayergo.whitebr1ck.com/docs/audio)、[弹幕](https://myplayergo.whitebr1ck.com/docs/danmaku)、[蓝光菜单](https://myplayergo.whitebr1ck.com/docs/bluray)、[播放列表](https://myplayergo.whitebr1ck.com/docs/playlist) |
+| 扩展与同步 | [扩展插件](https://myplayergo.whitebr1ck.com/docs/extensions)、[离线下载](https://myplayergo.whitebr1ck.com/docs/downloads)、[云同步](https://myplayergo.whitebr1ck.com/docs/sync)、[AI 接入](https://myplayergo.whitebr1ck.com/docs/ai) |
+| 查询 | [设置与默认值](https://myplayergo.whitebr1ck.com/docs/settings)、[数据目录](https://myplayergo.whitebr1ck.com/docs/data)、[常见问题](https://myplayergo.whitebr1ck.com/docs/faq) |
 
 ---
 
@@ -320,6 +268,7 @@
 
 ## 协议与链接
 
+- **官网与文档**：[myplayergo.whitebr1ck.com](https://myplayergo.whitebr1ck.com)
 - **开源协议**：[GPL-3.0-or-later](LICENSE)
 - **第三方组件**：见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 - **常见问题与讨论**：[GitHub Discussions](https://github.com/WhiteBr1ck/MyPlayerGO/discussions)（[常见问题 FAQ](https://github.com/WhiteBr1ck/MyPlayerGO/discussions/27)）
