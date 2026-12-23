@@ -13,3 +13,5 @@ const (
 func windowButtonsTheme(w *mygo.Window, t mygo.ThemeSource) { w.SetWindowButtonsTheme(t) }
 
 func beforeOverlayShows(*mygo.Window) {}
+
+func libraryWindowMade(*mygo.Window) {}

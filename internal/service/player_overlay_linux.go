@@ -23,6 +23,20 @@ func beforeOverlayShows(w *mygo.Window) {
 	mygo.RunOnMain(func() { winx.ShowWithoutFocus(w.NativeHandle()) })
 }
 
+// libraryWindowMade gives the library's page the mouse's back button, as the
+// event it knows it by (lib/back.ts).
+func libraryWindowMade(w *mygo.Window) {
+	mygo.RunOnMain(func() {
+		winx.OnBackButton(w.NativeHandle(), func() {
+			go func() {
+				if !w.IsDestroyed() && w.Page() != nil {
+					_, _ = w.Page().Eval("window.dispatchEvent(new MouseEvent('mouseup', { button: 3, cancelable: true })), 1")
+				}
+			}()
+		})
+	})
+}
+
 var titleButtonsOnce sync.Once
 
 // windowButtonsTheme: mygo leaves the title buttons in the desktop's theme on

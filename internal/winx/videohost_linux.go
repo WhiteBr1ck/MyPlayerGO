@@ -25,20 +25,24 @@ import (
 // gdkCalls are the few GTK functions needed; the libraries are already in
 // the process.
 var gdkCalls struct {
-	once      sync.Once
-	err       error
-	window    func(widget uintptr) uintptr
-	realize   func(widget uintptr)
-	xid       func(gdkWindow uintptr) uintptr
-	scale     func(widget uintptr) int32
-	moveDrag  func(window uintptr, button, x, y int32, time uint32)
-	style     func(widget uintptr) uintptr
-	focusMap  func(window uintptr, on bool)
-	addClass  func(style uintptr, class string)
-	dropClass func(style uintptr, class string)
-	isX11Type func() uintptr
-	display   func() uintptr
-	isA       func(instance, typ uintptr) bool
+	once        sync.Once
+	err         error
+	window      func(widget uintptr) uintptr
+	realize     func(widget uintptr)
+	xid         func(gdkWindow uintptr) uintptr
+	scale       func(widget uintptr) int32
+	moveDrag    func(window uintptr, button, x, y int32, time uint32)
+	style       func(widget uintptr) uintptr
+	connect     func(object uintptr, signal string, fn, data, destroy uintptr, flags int32) uint64
+	pressNew    func(widget uintptr) uintptr
+	pressButton func(gesture uintptr, button uint32)
+	phase       func(controller uintptr, phase int32)
+	focusMap    func(window uintptr, on bool)
+	addClass    func(style uintptr, class string)
+	dropClass   func(style uintptr, class string)
+	isX11Type   func() uintptr
+	display     func() uintptr
+	isA         func(instance, typ uintptr) bool
 }
 
 func loadGDK() error {
@@ -70,6 +74,10 @@ func loadGDK() error {
 			{gdk, &g.xid, "gdk_x11_window_get_xid"},
 			{gdk, &g.isX11Type, "gdk_x11_display_get_type"},
 			{gdk, &g.display, "gdk_display_get_default"},
+			{gdk, &g.connect, "g_signal_connect_data"},
+			{gtk, &g.pressNew, "gtk_gesture_multi_press_new"},
+			{gtk, &g.pressButton, "gtk_gesture_single_set_button"},
+			{gtk, &g.phase, "gtk_event_controller_set_propagation_phase"},
 			{gdk, &g.isA, "g_type_check_instance_is_a"},
 		} {
 			p, err := purego.Dlsym(f.lib, f.name)
@@ -142,6 +150,22 @@ func ShowWithoutFocus(gtkWindow uintptr) {
 		gdkCalls.focusMap(gtkWindow, true)
 		gdkCalls.focusMap(gtkWindow, false)
 	}
+}
+
+// OnBackButton calls back when the mouse's back button is let go over a
+// GtkWindow: WebKitGTK keeps that button from its pages. UI thread only.
+func OnBackButton(gtkWindow uintptr, back func()) {
+	if gtkWindow == 0 || loadGDK() != nil {
+		return
+	}
+	g := &gdkCalls
+	press := g.pressNew(gtkWindow)
+	g.pressButton(press, 8)
+	g.phase(press, 1) // GTK_PHASE_CAPTURE: before the web view
+	g.connect(press, "end", purego.NewCallback(func(gesture, sequence, data uintptr) uintptr {
+		back()
+		return 0
+	}), 0, 0, 0)
 }
 
 // StartWindowDrag hands a pressed left button to the window manager's move,

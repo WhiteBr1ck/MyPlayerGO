@@ -134,6 +134,7 @@ func (a *AppAPI) SetMainWindow(w *mygo.Window) {
 	a.mu.Lock()
 	a.mainWin = w
 	a.mu.Unlock()
+	libraryWindowMade(w)
 }
 
 func (a *AppAPI) GetState() BackendStatePayload {
