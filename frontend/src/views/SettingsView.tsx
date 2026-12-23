@@ -171,6 +171,7 @@ function buildShortcuts(tr: ReturnType<typeof useT>): { group: string; rows: [st
         [['Backspace'], tr('settings.shortcuts.speedReset')],
         [['PgUp', 'PgDn'], tr('settings.shortcuts.prevNextChapter')],
         [['P', 'N'], tr('settings.shortcuts.prevNextChapter')],
+        [['Shift P', 'Shift N'], tr('settings.shortcuts.prevNextFile')],
       ],
     },
     {
@@ -196,6 +197,7 @@ function buildShortcuts(tr: ReturnType<typeof useT>): { group: string; rows: [st
         [['H'], tr('settings.shortcuts.pictureHdr')],
         [['Shift H'], tr('settings.shortcuts.hdrAnalysis')],
         [['R'], tr('settings.shortcuts.aspect')],
+        [['Q'], tr('player.playlist.title')],
         [['C'], tr('settings.shortcuts.chapters')],
         [['I'], tr('settings.shortcuts.mediaInfo')],
         [['Shift I'], tr('settings.shortcuts.videoStats')],
@@ -996,7 +998,7 @@ const DownloadButton: React.FC<{ prog?: ExtensionProgress; onClick: () => void; 
 };
 
 /** The icon of an extension: its own, else its category's. */
-const EXT_ICON: Record<string, IconName> = { [BDJ_ID]: 'disc', [ENHANCE_ID]: 'wand', 'ext-hdr-falsecolor': 'gauge', [SUBTRANS_ID]: 'languages', [NV_INTERP_ID]: 'film', 'ext-cloud-drives': 'cloud' };
+const EXT_ICON: Record<string, IconName> = { [BDJ_ID]: 'disc', [ENHANCE_ID]: 'wand', 'ext-hdr-falsecolor': 'gauge', [SUBTRANS_ID]: 'languages', [NV_INTERP_ID]: 'film', 'ext-cloud-drives': 'cloud', 'ext-subtitle-sync': 'clock' };
 const extIcon = (e: ExtensionItem): IconName => EXT_ICON[e.id] ?? CATEGORY_ICON[e.category] ?? 'sparkles';
 
 /** The round icon of an extension (rows and dialogs). */
@@ -2078,6 +2080,26 @@ export const SettingsView: React.FC = () => {
                       { value: 'pause', label: tr('settings.playback.endPause') },
                       { value: 'loop', label: tr('settings.playback.endLoop') },
                       { value: 'close', label: tr('settings.playback.endClose') },
+                    ]}
+                  />
+                }
+              />
+              <SettingRow
+                icon="playlist"
+                label={tr('settings.playback.autoNextLabel')}
+                description={tr('settings.playback.autoNextDesc')}
+                control={<Switch checked={Boolean(settings.autoNext)} onChange={(autoNext) => updateSettings({ autoNext })} ariaLabel={tr('settings.playback.autoNextLabel')} />}
+              />
+              <SettingRow
+                icon="music"
+                label={tr('settings.playback.musicEndLabel')}
+                control={
+                  <Segmented<'next' | 'stop'>
+                    value={settings.musicEnd === 'stop' ? 'stop' : 'next'}
+                    onChange={(musicEnd) => updateSettings({ musicEnd })}
+                    options={[
+                      { value: 'next', label: tr('settings.playback.musicEndNext') },
+                      { value: 'stop', label: tr('settings.playback.musicEndStop') },
                     ]}
                   />
                 }

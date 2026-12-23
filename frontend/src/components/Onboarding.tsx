@@ -1,6 +1,7 @@
 import React, { useEffect, useReducer, useRef, useState } from 'react';
 import { useApp } from '../context/AppStore';
 import { LOCALE_OPTIONS, profileNameLabel, useT, type Locale } from '../i18n';
+import { useBack } from '../lib/back';
 import { isMyGoDesktop } from '../lib/bridge';
 import { usePresence } from './ui/Overlay';
 import { Button } from './ui/Primitives';
@@ -67,6 +68,7 @@ const Onboarding: React.FC<{ open: boolean; onFinish: () => void }> = ({ open, o
   const t = useT();
   const { settings, updateSettings, servers, activeProfile } = useApp();
   const { mounted, state } = usePresence(open, 440);
+  useBack(() => {}, open); // nothing behind the guide moves
   const [index, setIndex] = useState(() => Math.min(STEPS.length - 1, Math.max(0, Number(preview.get('onbstep')) || 0)));
   const [dir, setDir] = useState<1 | -1>(1);
   const [sheet, setSheet] = useState<'' | 'signin' | 'create' | 'server'>('');

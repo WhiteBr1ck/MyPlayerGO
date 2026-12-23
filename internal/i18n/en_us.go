@@ -61,6 +61,9 @@ var enUS = map[string]string{
 	"svc.err.dataDirNotEmpty":   "This folder isn't empty. Choose an empty folder",
 	"svc.err.dataDirNoWrite":    "Can't write to this folder",
 	"svc.err.dataDirNoSpace":    "Not enough space on this drive",
+	"svc.noWebView2":            "The Microsoft Edge WebView2 Runtime is missing on this PC, so MyPlayerGO can't show its window.\n\nInstall it and open MyPlayerGO again:\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
+	"svc.portable.unpack":       "Extract the whole archive to a folder first, then open MyPlayerGO.exe in it.",
+	"svc.portable.noWrite":      "The portable version of MyPlayerGO keeps its settings and history in its own folder, and this folder can't be written to.\n\nMove the whole folder somewhere else (another drive or the desktop, not Program Files) and open it again.",
 	"svc.err.dataDirBusy":       "Data is being moved",
 
 	// mpv errors
@@ -72,6 +75,7 @@ var enUS = map[string]string{
 	"mpv.err.replaced":        "mpv instance was replaced",
 	"mpv.err.openFailed":      "Unable to open this media",
 	"mpv.err.unrecognized":    "Unable to recognize or read this file",
+	"mpv.err.refused":         "The server refused to play this (HTTP %d)",
 	"mpv.err.noStreams":       "No playable audio or video streams in this file",
 	"mpv.err.noPreview":       "No preview frame available",
 	"mpv.err.notRunning":      "Player is not running",
@@ -184,6 +188,18 @@ var enUS = map[string]string{
 
 	// Extensions errors
 	"subtr.title":                 "Translation (%s)",
+	"subsync.title":               "Synced subtitles",
+	"subsync.ext":                 "Install and enable the subtitle sync extension.",
+	"subsync.film":                "Blu-ray discs and live streams can't be synced yet.",
+	"subsync.inside":              "This built-in subtitle can't be read. Load a subtitle file and sync that instead.",
+	"subsync.read":                "The film could not be read to the end. Check the connection and try again.",
+	"subsync.subtitle":            "Select a readable text subtitle.",
+	"subsync.audio":               "Select an audio track in the file.",
+	"subsync.srt":                 "Reading time compensation is available for SRT subtitles.",
+	"subsync.restoreFirst":        "Restore the original subtitle before syncing again.",
+	"subsync.unsure":              "No reliable alignment was found.",
+	"subsync.short":               "At least ten usable subtitle cues are required.",
+	"subsync.timeout":             "Subtitle sync timed out.",
 	"subtr.err.ext":               "Install and turn on the Subtitle Translation extension first",
 	"subtr.err.setup":             "The custom API has no model yet",
 	"subtr.err.noSub":             "Select a subtitle first",

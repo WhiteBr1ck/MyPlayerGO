@@ -288,6 +288,9 @@ func (t *thumbnailer) ensureLocked() error {
 	if ua := streamua.For(t.path); ua != "" {
 		args = append(args, "--user-agent="+ua)
 	}
+	if id := streamua.Identity(t.path); id != "" {
+		args = append(args, "--http-header-fields-append="+id)
+	}
 	args = append(args, "--", t.path)
 	cmd := exec.Command(t.exe, args...)
 	sysproc.Background(cmd, true, sysproc.BelowNormalPriority) // below normal priority

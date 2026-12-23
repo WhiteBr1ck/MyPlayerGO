@@ -17,7 +17,7 @@ import { isCloudAccount, syncLocationLabel } from '../lib/syncLocation';
 import { desktopBridge, errorMessage, isMyGoDesktop, onDesktopEvent, type BackendStatePayload, type RemoteAccount, type SettingsResetScope } from '../lib/bridge';
 import { applyAccent } from '../lib/accent';
 import { applyBlurOff } from '../lib/blurPref';
-import { queueFor, queueState, queueStep } from '../lib/queue';
+import { listFor } from '../lib/queue';
 import { metaOf } from '../lib/meta';
 import { mockListDirectory, mockTestServer, displayAddress, playablePath } from '../lib/servers';
 import type {
@@ -410,11 +410,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       void loadLibrary();
     });
 
-    // Previous / next file (the taskbar thumbnail's buttons, the end of a song).
-    const offSkip = onDesktopEvent<number>('myplayergo:player-skip', (dir) => {
-      const next = queueStep(dir > 0 ? 1 : -1);
-      if (next) playItemRef.current(next, { fromQueue: true, fromStart: /\.(mp3|flac|m4a|aac|wav|aiff?|ape|ogg|opus|wma|dsf|dff|wv)$/i.test(next.path || '') });
-    });
     const offDrop = onDesktopEvent<{ path?: string; title?: string }>('myplayergo:file-dropped', (p) => {
       if (p?.path) void playRawPathRef.current(p.path, p.title);
     });
@@ -470,7 +465,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => {
       cancelled = true;
       offDrop();
-      offSkip();
       offHist();
       offWatched();
       offStatus();
@@ -497,8 +491,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     root.setAttribute('data-motion', settings.motion === 'reduced' ? 'reduced' : 'full');
     root.setAttribute('data-material', isDesktop ? settings.windowMaterial || 'solid' : 'solid');
     applyBlurOff(Boolean(settings.blurOff));
+  }, [resolvedTheme, settings.accent, settings.motion, settings.windowMaterial, settings.blurOff, isDesktop]);
+
+  useEffect(() => {
     if (isDesktop) void desktopBridge.setTheme(settings.theme).catch(() => {});
-  }, [resolvedTheme, settings.theme, settings.accent, settings.motion, settings.windowMaterial, settings.blurOff, isDesktop]);
+  }, [resolvedTheme, settings.theme, isDesktop]);
 
   useLayoutEffect(() => {
     setLocale(settings.language);
@@ -1395,9 +1392,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   startSimulatorRef.current = startSimulator;
   const extraMedia = useRef<Map<string, MediaItem>>(new Map());
 
-  const playItem = (item: MediaItem, opts?: { standalone?: boolean; forceSimulator?: boolean; fromStart?: boolean; serverResume?: boolean; blurayMenu?: boolean; forceDirect?: boolean; fromQueue?: boolean }) => {
+  const playItem = (item: MediaItem, opts?: { standalone?: boolean; forceSimulator?: boolean; fromStart?: boolean; serverResume?: boolean; blurayMenu?: boolean; forceDirect?: boolean }) => {
     extraMedia.current.set(item.id, item);
-    if (!opts?.fromQueue) queueFor(item);
     if (isDesktop && !opts?.forceSimulator && item.isRealFile) {
       const prior = history.find((h) => h.path === item.path || h.mediaId === item.id);
       let startSec = 0;
@@ -1409,7 +1405,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         else if (!prior && item.progress > 0 && item.durationSec > 0) startSec = Math.floor(item.progress * item.durationSec);
       }
       void desktopBridge
-        .playMedia({
+        .playMediaFrom({
           path: playablePath(item),
           title: item.episodeLabel ? `${item.originalTitle || item.title} ${item.episodeLabel}` : item.title,
           serverId: item.serverId,
@@ -1423,12 +1419,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           logoUrl: item.logoUrl || metaOf(item)?.logoUrl || undefined,
           blurayMenu: opts?.blurayMenu,
           forceDirect: opts?.forceDirect,
-          newWindow: Boolean(settings.multiInstance) && !opts?.fromQueue,
-        })
-        .then(() => {
-          const q = queueState();
-          return desktopBridge.playerSetQueue(q.hasPrev, q.hasNext);
-        })
+          newWindow: Boolean(settings.multiInstance),
+        }, listFor(item))
         .catch((err) => showToast(errorMessage(err)));
       return;
     }

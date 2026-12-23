@@ -1,0 +1,38 @@
+/* 播放列表 in the player (PlaylistCard.tsx). */
+.pl-row { height: 100%; min-height: 0; padding: 0 10px; }
+.pl-row[data-audio] { gap: 8px; }
+.pl-next { height: 46px; position: relative; transition: transform 160ms var(--ease-out); }
+.pl-next:has(.pl-row[data-audio]) { height: 36px; }
+.pl-next[data-drag] { z-index: 2; transition: none; }
+.pl-next[data-drag] .pl-row { background: rgba(255, 255, 255, 0.12); }
+.pl-group { padding: 6px 10px 4px; font-size: 11.5px; font-weight: 600; color: rgba(255, 255, 255, 0.5); }
+.pl-thumb {
+  position: relative;
+  display: flex;
+  width: 62px;
+  height: 35px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.4);
+}
+.pl-thumb img { width: 100%; height: 100%; object-fit: cover; }
+.pl-now { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, 0.42); color: #fff; }
+.pl-left { position: absolute; right: 4px; bottom: 3px; left: 4px; height: 2.5px; overflow: hidden; border-radius: 9px; background: rgba(255, 255, 255, 0.35); }
+.pl-left > span { display: block; height: 100%; background: #fff; }
+.pl-no { display: inline-flex; width: 22px; flex: none; justify-content: center; font-size: 12px; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.5); }
+.pl-end { display: inline-flex; flex: none; font-size: 11.5px; font-variant-numeric: tabular-nums; color: rgba(255, 255, 255, 0.55); }
+.pl-tool { display: inline-flex; width: 24px; height: 24px; align-items: center; justify-content: center; border-radius: 9999px; color: rgba(255, 255, 255, 0.55); }
+.pl-tool:hover { background: rgba(255, 255, 255, 0.12); color: #fff; }
+.pl-grip { cursor: grab; touch-action: none; }
+.pl-grip:active { cursor: grabbing; }
+/* Three bars at rest: a moving mark would keep the compositor busy while a
+   film plays. */
+.pl-bars { display: inline-flex; height: 12px; align-items: flex-end; gap: 2px; }
+.pl-bars i { width: 2.5px; height: 35%; border-radius: 2px; background: #fff; transition: height 200ms var(--ease-out); }
+.pl-bars[data-on] i:nth-child(1) { height: 60%; }
+.pl-bars[data-on] i:nth-child(2) { height: 100%; }
+.pl-bars[data-on] i:nth-child(3) { height: 45%; }

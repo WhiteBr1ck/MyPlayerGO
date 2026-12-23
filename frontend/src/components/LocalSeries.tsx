@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppStore';
 import { useT } from '../i18n';
+import { useBack } from '../lib/back';
 import { formatDuration } from '../data/mockData';
 import { Glyph, Icon } from './icons/Icon';
 import { IconButton } from './ui/Primitives';
@@ -355,18 +356,7 @@ export const LocalSeriesPage: React.FC<{ group: LocalSeriesGroup; onBack: () => 
   const { servers } = useApp();
   const downloadable = canDownload(group.episodes[0].item, servers);
 
-  useEffect(() => {
-    if (episodeOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (e.key === 'Backspace' && !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable))) {
-        e.preventDefault();
-        onBack();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onBack, episodeOpen]);
+  useBack(onBack);
 
   const title = show.title;
   const original = showsScrapedTitle() && m.originalTitle && m.originalTitle !== title ? m.originalTitle : '';

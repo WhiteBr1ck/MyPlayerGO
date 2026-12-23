@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/http"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -222,6 +223,8 @@ type PlayRequest struct {
 	ChannelID string `json:"channelId,omitempty"`
 	UserAgent string `json:"userAgent,omitempty"`
 	Referrer  string `json:"referrer,omitempty"`
+	// Identity is the header line a media server knows the app by.
+	Identity string `json:"-"`
 	// SubFiles are subtitles to load with this file (gateway addresses of
 	// the ones next to a remote video, which mpv can't look for itself).
 	SubFiles []string `json:"-"`
@@ -246,6 +249,9 @@ func headerOpts(req PlayRequest) []string {
 	}
 	if req.Referrer != "" {
 		out = append(out, fmt.Sprintf("referrer=%%%d%%%s", len(req.Referrer), req.Referrer))
+	}
+	if req.Identity != "" {
+		out = append(out, fmt.Sprintf("http-header-fields-append=%%%d%%%s", len(req.Identity), req.Identity))
 	}
 	return out
 }
@@ -633,6 +639,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 	if req.UserAgent == "" && !req.Live {
 		req.UserAgent = streamua.For(req.Path)
 	}
+	req.Identity = streamua.Identity(req.Path)
 	if !c.Available() {
 		return LiveSnapshot{}, errors.New(i18n.T("mpv.err.portableMissing"))
 	}
@@ -798,9 +805,12 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 			args = append(args, target, "--}")
 		} else if target == "bd://" {
 			args = append(args, target)
-		} else if len(req.SubFiles) > 0 || req.UserAgent != "" || req.Referrer != "" {
+		} else if len(req.SubFiles) > 0 || req.UserAgent != "" || req.Referrer != "" || req.Identity != "" {
 			// A per-file group: subtitles and headers belong to this file only.
 			args = append(args, "--{")
+			if req.Identity != "" {
+				args = append(args, "--http-header-fields-append="+req.Identity)
+			}
 			if req.UserAgent != "" {
 				args = append(args, "--user-agent="+req.UserAgent)
 			}
@@ -1318,10 +1328,40 @@ func (c *Controller) onEvent(m ipcLine) {
 			}
 			c.snap.Error = friendlyFileError(msg)
 			c.snap.Loading = false
+			go c.explainRefusal(c.currentReq.Path)
 		}
 		c.dirty = true
 		c.mu.Unlock()
 	}
+}
+
+// explainRefusal asks a server why a stream of its did not open: a status
+// it answers with says more than "can't be read".
+func (c *Controller) explainRefusal(path string) {
+	l := strings.ToLower(path)
+	if !strings.HasPrefix(l, "http") || strings.HasPrefix(l, "http://127.0.0.1") && streamua.Identity(path) == "" { // our own gateway
+		return
+	}
+	req, err := http.NewRequest(http.MethodGet, path, nil)
+	if err != nil {
+		return
+	}
+	req.Header.Set("Range", "bytes=0-0")
+	resp, err := (&http.Client{Timeout: 10 * time.Second, Transport: streamua.Transport{}}).Do(req)
+	if err != nil {
+		return
+	}
+	resp.Body.Close()
+	if resp.StatusCode < 400 {
+		return
+	}
+	c.mu.Lock()
+	if c.snap.Error != "" && c.currentReq.Path == path {
+		c.snap.Error = i18n.T("mpv.err.refused", resp.StatusCode)
+		c.dirty = true
+	}
+	c.mu.Unlock()
+	c.flushNow()
 }
 
 func friendlyFileError(e string) string {

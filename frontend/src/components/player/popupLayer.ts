@@ -54,7 +54,7 @@ export function useStatsOpen(): boolean {
   return on;
 }
 
-export type CardKind = 'speed' | 'subtitle' | 'audio' | 'picture' | 'aspect' | 'chapters' | 'info' | 'enhance' | 'channels' | 'danmaku';
+export type CardKind = 'speed' | 'subtitle' | 'audio' | 'picture' | 'aspect' | 'chapters' | 'info' | 'enhance' | 'channels' | 'danmaku' | 'playlist';
 
 /** The spinner over the picture while it loads or waits for data. */
 export interface BusyState {

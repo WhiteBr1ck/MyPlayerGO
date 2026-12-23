@@ -598,6 +598,9 @@ input::-ms-clear { display: none; }
    backdrop root, and the glass buttons inside it stop blurring the text. */
 .anim-page { animation: page-in var(--dur-4) var(--ease-out) backwards; }
 .anim-item { animation: item-in var(--dur-4) var(--ease-out) both; animation-delay: calc(min(var(--i, 0), 14) * 28ms); }
+/* Once in, an item stays in (lib/motion.ts): a page shown again after another
+   lay over it would play all of them from the start. */
+.anim-item[data-in], [data-motion="reduced"] .anim-item { animation: none; }
 .anim-pop { animation: pop-in var(--dur-3) var(--ease-spring) both; }
 .anim-fade { animation: fade-in var(--dur-3) var(--ease-out) backwards; }
 /* A folder's loading skeleton fades in slowly: a short one is barely seen. */
@@ -619,6 +622,12 @@ input::-ms-clear { display: none; }
 }
 
 /* ---------- Media cards ---------- */
+/* A library loads hundreds of cards: those off screen are neither laid out
+   nor drawn, which also makes coming back to the list some three times
+   faster. The margin keeps the shadow of a lifted card whole. */
+@supports (content-visibility: auto) and (overflow-clip-margin: 48px) {
+  .card-grid > .media-card { content-visibility: auto; contain-intrinsic-size: auto 300px; overflow-clip-margin: 48px; }
+}
 .media-frame {
   border-radius: var(--radius-card);
   background: var(--bg-sunken);

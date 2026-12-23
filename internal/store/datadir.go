@@ -8,6 +8,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 )
@@ -77,6 +78,14 @@ func ResolveLayout(root string) Layout {
 	}
 	return l
 }
+
+// Portable: a Windows copy that no installer set up, with its data beside it.
+func (l Layout) Portable() bool {
+	return runtime.GOOS == "windows" && !l.Installed && os.Getenv("MPG_DATA_DIR") == ""
+}
+
+// CacheDir is where a portable copy keeps what is no user data.
+func (l Layout) CacheDir() string { return filepath.Join(l.Root, "cache") }
 
 func readPointer(home string) string {
 	raw, err := os.ReadFile(filepath.Join(home, PointerFile))

@@ -96,16 +96,17 @@ function writeRolling(root: HTMLElement, text: string, dir: 0 | 1 | -1) {
   }
 }
 
-/** A clock readout: the playhead (or what's left), rolling on manual seeks. */
+/** A clock readout: the playhead, what's left of the file or its length,
+ * rolling on manual seeks. */
 export const ClockText: React.FC<{
   clock: PlaybackClock;
-  remaining?: boolean;
+  show?: 'time' | 'remaining' | 'total';
   /** While set (dragging the bar), shows this time instead, without rolling. */
   override?: React.MutableRefObject<number | null>;
   className?: string;
   onClick?: () => void;
   title?: string;
-}> = ({ clock, remaining, override, className = '', onClick, title }) => {
+}> = ({ clock, show = 'time', override, className = '', onClick, title }) => {
   const ref = useRef<HTMLSpanElement | null>(null);
   const seenJump = useRef(clock.jumpSeq);
   const render = () => {
@@ -113,11 +114,11 @@ export const ClockText: React.FC<{
     if (!el) return;
     const ov = override?.current ?? null;
     const t = ov ?? clock.now();
-    const text = remaining ? `-${fmtTime(Math.max(0, clock.duration - t))}` : fmtTime(t);
+    const text = show === 'remaining' ? `-${fmtTime(Math.max(0, clock.duration - t))}` : fmtTime(show === 'total' ? clock.duration : t);
     let dir: 0 | 1 | -1 = 0;
     if (ov === null && clock.jumpSeq !== seenJump.current) {
       seenJump.current = clock.jumpSeq;
-      dir = (remaining ? -clock.jumpDir : clock.jumpDir) as 1 | -1;
+      dir = (show === 'remaining' ? -clock.jumpDir : clock.jumpDir) as 1 | -1;
     } else if (ov !== null) {
       seenJump.current = clock.jumpSeq;
     }
@@ -220,6 +221,7 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
   const ctlRef = useRef(ctl);
   ctlRef.current = ctl;
   const dragTime = useRef<number | null>(null);
+  const dragOrigin = useRef<{ x: number; moved: boolean } | null>(null);
   const [hovering, setHovering] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [showRemaining, setShowRemaining] = useState(true);
@@ -303,7 +305,12 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
   const onMove = (e: React.PointerEvent) => {
     if (!duration) return;
     const t = preview(e.clientX);
-    if (dragging) {
+    const origin = dragOrigin.current;
+    if (origin) {
+      if (!origin.moved) {
+        if (Math.abs(e.clientX - origin.x) < 4) return;
+        origin.moved = true;
+      }
       dragTime.current = t;
       paint();
       ctl.seek(t, true);
@@ -313,14 +320,14 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
   const onDown = (e: React.PointerEvent) => {
     if (!duration || e.button !== 0) return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    const { t } = timeAt(e.clientX);
-    dragTime.current = t;
+    dragOrigin.current = { x: e.clientX, moved: false };
     setDragging(true);
-    paint();
+    preview(e.clientX);
   };
 
   const onUp = (e: React.PointerEvent) => {
-    if (!dragging) return;
+    if (!dragOrigin.current) return;
+    dragOrigin.current = null;
     const { t } = timeAt(e.clientX);
     dragTime.current = null;
     setDragging(false);
@@ -330,6 +337,14 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
       setHovering(false);
       onPreview(null);
     }
+  };
+
+  const onCancel = () => {
+    if (!dragOrigin.current) return;
+    dragOrigin.current = null;
+    dragTime.current = null;
+    setDragging(false);
+    paint();
   };
 
   useLayoutEffect(() => {
@@ -363,6 +378,7 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
         }}
         onPointerDown={onDown}
         onPointerUp={onUp}
+        onPointerCancel={onCancel}
       >
         <div ref={railRef} className="scrub-rail">
           <div ref={bufRef} className="scrub-buf" />
@@ -374,7 +390,7 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
       </div>
       <ClockText
         clock={clock}
-        remaining={showRemaining}
+        show={showRemaining ? 'remaining' : 'total'}
         override={dragTime}
         onClick={() => setShowRemaining((v) => !v)}
         title={showRemaining ? tr('player.scrubber.showTotal') : tr('player.scrubber.showRemaining')}

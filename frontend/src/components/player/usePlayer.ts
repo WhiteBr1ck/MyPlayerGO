@@ -40,6 +40,8 @@ export class PlaybackClock {
   /** Counts manual jumps (seeks the user made); dir is their direction. */
   jumpSeq = 0;
   jumpDir: 1 | -1 = 1;
+  /** A seek the user made whose landing only mpv knows (a keyframe). */
+  private awaited: { dir: 1 | -1; since: number; until: number; seeking: boolean } | null = null;
   private subs = new Set<() => void>();
 
   now(t = performance.now()): number {
@@ -64,7 +66,9 @@ export class PlaybackClock {
       }
     }
     const cur = this.now(t);
-    if (this.running && running && cur > pos && cur - pos < 0.3) pos = cur;
+    const landed = report && t >= this.holdUntil && this.lands(s, cur, t);
+    if (this.awaited?.seeking) pos = cur; // on its way: the landing shows, not what lies between
+    else if (!landed && this.running && running && cur > pos && cur - pos < 0.3) pos = cur;
     this.base = pos;
     this.at = t;
     this.running = running;
@@ -72,6 +76,34 @@ export class PlaybackClock {
     this.duration = s.duration;
     this.cacheEnd = s.cacheEnd;
     this.emit();
+  }
+
+  /** Whether a report shows where an awaited seek landed: it then counts as
+   * a jump. Another press may be on its way still, so it stays awaited for
+   * a second after the last one. */
+  private lands(s: Pick<MpvLiveSnapshot, 'timePos' | 'seeking'>, cur: number, t: number): boolean {
+    const a = this.awaited;
+    if (!a) return false;
+    if (t > a.until) {
+      this.awaited = null;
+      return false;
+    }
+    if (s.seeking) {
+      a.seeking = true;
+      return false;
+    }
+    if (!a.seeking && (s.timePos - cur) * a.dir < 0.35) return false;
+    a.seeking = false;
+    a.until = Math.min(a.until, a.since + 1000);
+    this.jumpDir = a.dir;
+    this.jumpSeq += 1;
+    return true;
+  }
+
+  /** The user asked for a seek to a place only mpv finds (a keyframe). */
+  expect(dir: 1 | -1) {
+    const t = performance.now();
+    this.awaited = { dir, since: t, until: t + 15000, seeking: this.awaited?.seeking ?? false };
   }
 
   /** Whether a report after a seek the user made ends the hold. While mpv
@@ -95,6 +127,7 @@ export class PlaybackClock {
    * until mpv is there (at most 15 s, for a source that never answers). */
   jump(to: number) {
     const t = performance.now();
+    this.awaited = null;
     this.jumpDir = to >= this.now(t) ? 1 : -1;
     this.jumpSeq += 1;
     this.base = to;
@@ -351,6 +384,7 @@ export function useMpvPlayer(): PlayerController {
         }
       },
       seekKeyframe: (dir) => {
+        clock.expect(dir);
         void desktopBridge.mpvSeekKeyframe(dir).catch(() => {});
       },
       seekBy: (d) => {

@@ -61,6 +61,9 @@ var zhCN = map[string]string{
 	"svc.err.dataDirNotEmpty":   "这个文件夹里已有其他内容，请选择一个空文件夹",
 	"svc.err.dataDirNoWrite":    "无法写入这个文件夹",
 	"svc.err.dataDirNoSpace":    "这个磁盘的空间不够",
+	"svc.noWebView2":            "这台电脑缺少 Microsoft Edge WebView2 运行时，MyPlayerGO 的界面无法显示。\n\n请安装后重新打开：\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
+	"svc.portable.unpack":       "请先把压缩包完整解压到一个文件夹，再打开里面的 MyPlayerGO.exe。",
+	"svc.portable.noWrite":      "MyPlayerGO 便携版的设置和记录保存在程序所在的文件夹里，但这个文件夹无法写入。\n\n请把整个文件夹移到其他位置（例如 D 盘或桌面，不要放在 Program Files 里），再重新打开。",
 	"svc.err.dataDirBusy":       "正在迁移数据",
 
 	// mpv errors
@@ -72,6 +75,7 @@ var zhCN = map[string]string{
 	"mpv.err.replaced":        "mpv 已被替换",
 	"mpv.err.openFailed":      "无法打开该媒体",
 	"mpv.err.unrecognized":    "无法识别或读取该文件",
+	"mpv.err.refused":         "服务器拒绝了播放请求（HTTP %d）",
 	"mpv.err.noStreams":       "文件中没有可播放的音视频流",
 	"mpv.err.noPreview":       "没有可预览的画面",
 	"mpv.err.notRunning":      "播放器未运行",
@@ -184,6 +188,18 @@ var zhCN = map[string]string{
 
 	// Extensions errors
 	"subtr.title":                 "翻译（%s）",
+	"subsync.title":               "字幕自动对轴",
+	"subsync.ext":                 "请先安装并启用字幕自动对轴扩展。",
+	"subsync.film":                "蓝光原盘和直播暂不支持对轴。",
+	"subsync.inside":              "读不到片内的这条字幕，可以加载外挂字幕再对轴。",
+	"subsync.read":                "影片没有读完，请检查网络后重试。",
+	"subsync.subtitle":            "请选择可读取的文本字幕。",
+	"subsync.audio":               "请选择文件中的音轨。",
+	"subsync.srt":                 "显示时长补偿适用于 SRT 字幕。",
+	"subsync.restoreFirst":        "请先恢复原字幕，再重新对轴。",
+	"subsync.unsure":              "未找到可信的对轴结果。",
+	"subsync.short":               "字幕至少需要十条有效对白。",
+	"subsync.timeout":             "字幕对轴超时。",
 	"subtr.err.ext":               "先安装并打开「字幕翻译」扩展",
 	"subtr.err.setup":             "自定义 API 还没填模型",
 	"subtr.err.noSub":             "先选一条字幕",

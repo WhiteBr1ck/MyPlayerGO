@@ -44,6 +44,7 @@ func startGateway(st *store.Manager, addr string) (*Gateway, error) {
 		ln:      ln,
 	}
 	streamua.SetLookup(g.serverUA)
+	streamua.SetIdentity(g.serverIdentity)
 	mux := http.NewServeMux()
 	g.mux = mux
 	mux.HandleFunc("/stream/smb/", g.handleSMB)
@@ -66,6 +67,17 @@ func (g *Gateway) serverUA(target string) string {
 	for _, s := range g.store.Snapshot().Servers {
 		if s.UserAgent != "" && OnHTTPServer(s, target) {
 			return streamua.Clean(s.UserAgent)
+		}
+	}
+	return ""
+}
+
+// serverIdentity is the header by which the Jellyfin or Emby server target
+// belongs to knows this app, "" for any other address.
+func (g *Gateway) serverIdentity(target string) string {
+	for _, s := range g.store.Snapshot().Servers {
+		if (s.Protocol == "Jellyfin" || s.Protocol == "Emby") && OnHTTPServer(s, target) {
+			return "X-Emby-Authorization: " + mbAuthHeader
 		}
 	}
 	return ""

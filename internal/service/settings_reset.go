@@ -40,9 +40,7 @@ func (a *AppAPI) SettingsReset(scope string) (BackendStatePayload, error) {
 	a.emitPlayerPrefs()
 	a.updatePrefsChanged(prev.Settings, next.Settings)
 	if a.mpv.IsRunning() {
-		if next.Settings.EndAction != prev.Settings.EndAction {
-			_ = a.mpv.SetEndAction(next.Settings.EndAction)
-		}
+		a.playlistSettings()
 		if next.DefaultSubtitleStyle != prev.DefaultSubtitleStyle {
 			_ = a.mpv.ApplySubtitleStyle(next.DefaultSubtitleStyle)
 		}

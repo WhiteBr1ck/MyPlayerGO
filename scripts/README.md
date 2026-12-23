@@ -16,7 +16,7 @@
 
 所有脚本都可以从任意目录运行，它们会切换到仓库根目录。Go 工具链优先使用仓库里的 `.tools\go\bin`，否则用 PATH 里的 `go`（`CGO_ENABLED=0`）。
 
-## 便携版
+## 开发构建
 
 ```powershell
 ./scripts/build-portable.ps1
@@ -36,10 +36,11 @@ go build -ldflags -H=windowsgui -o dist\MyPlayerGO-Portable\MyPlayerGO.exe ./cmd
 
 # 发布新版本
 
-MyPlayerGO 通过 GitHub Releases 分发和自动更新。v0.0.17 是第一个公开版本（之前的 Release 已删除）。每个版本上传两个文件，都是安装包，同时也是自动更新下载的文件：
+MyPlayerGO 通过 GitHub Releases 分发和自动更新。v0.0.17 是第一个公开版本（之前的 Release 已删除）。每个版本上传四个文件：
 
-- `MyPlayerGO-<版本>-windows-x64-setup.exe`：Windows
-- `MyPlayerGO-<版本>-macos-arm64.dmg`：macOS（不再上传 .zip）
+- `MyPlayerGO-<版本>-windows-x64-setup.exe`：Windows 安装包，也是自动更新下载的文件
+- `MyPlayerGO-<版本>-windows-x64-portable.zip`：Windows 便携版。没有 `MyPlayerGO.installed` 标记，数据放在程序旁边的 `data\`，WebView2 等缓存放在 `cache\`（`cmd/myplayergo/portable_windows.go`）；只提示新版本，不自动更新
+- `MyPlayerGO-<版本>-macos-arm64.dmg`、`MyPlayerGO-<版本>-macos-x64.dmg`：macOS，也是自动更新下载的文件
 
 校验值不用另外上传：GitHub 会为每个附件生成 SHA-256（API 里的 `digest`），客户端读的就是它。附件没有 `digest` 时，客户端才会去找 `<安装包名>.sha256` 或 `SHA256SUMS.txt`。
 
@@ -61,7 +62,7 @@ Set-Content -NoNewline VERSION 0.2.0
 ./scripts/build-installer.ps1
 ```
 
-生成 `dist\MyPlayerGO-0.2.0-windows-x64-setup.exe`，并打印它的 SHA-256（发布后可以和 GitHub 上显示的对照）。
+生成 `dist\MyPlayerGO-0.2.0-windows-x64-setup.exe` 和 `dist\MyPlayerGO-0.2.0-windows-x64-portable.zip`，并打印它们的 SHA-256（发布后可以和 GitHub 上显示的对照）。
 
 `secrets\tmdb.key` 存在时会内置 TMDB Key（不会打印，也不会进入 git）。
 
@@ -71,7 +72,7 @@ Set-Content -NoNewline VERSION 0.2.0
 
 ```powershell
 $v = (Get-Content -Raw VERSION).Trim()
-gh release create "v$v" --repo WhiteBr1ck/MyPlayerGO --target main --title "v$v" --notes-file notes.md "dist/MyPlayerGO-$v-windows-x64-setup.exe"
+gh release create "v$v" --repo WhiteBr1ck/MyPlayerGO --target main --title "v$v" --notes-file notes.md "dist/MyPlayerGO-$v-windows-x64-setup.exe" "dist/MyPlayerGO-$v-windows-x64-portable.zip"
 ```
 
 - 标签必须是 `v` 加上 `VERSION` 里的版本号，附件名里的版本号必须与标签一致，否则客户端不会把它当作这个版本的安装包。
@@ -125,6 +126,7 @@ gh release create "v$v" --repo WhiteBr1ck/MyPlayerGO --target main --title "v$v"
 | 画面增强 | `ext-enhance` | `enhance-<版本>.zip` | Anime4K 着色器和 LICENSE.txt；装上后 Anime4K、SDR 转 HDR、HDR 转 SDR 调整、RTX 才可用 | `anime4k` | 画质 |
 | 字幕翻译 | `ext-subtitle-translate` | `subtitle-translate-<版本>.zip` | `translate.json`：微软翻译的地址和给 AI 模型的提示词（微软改地址时只更新扩展就行） | `subtitle-translate` | 交互 |
 | 网盘 | `ext-cloud-drives` | `cloud-drives-<版本>.zip`（每个平台一个） | 官方的 OpenList 程序，未改动，附许可证和源码地址（AGPL-3.0） | `cloud-drives` | 交互 |
+| 字幕自动对轴 | `ext-subtitle-sync` | `subtitle-sync-<版本>.zip`（每个平台一个） | 官方的 LAPSE 程序，未改动，附许可证和源码地址（GPL-3.0）；Windows 版另带微软 C++ 运行库 | `subtitle-sync` | 交互 |
 | NVIDIA AI 插帧 | `ext-nvidia-interp` | `nvidia-interp-<版本>.zip` | VapourSynth、它需要的 Python，和我们的滤镜 `vsvfx.dll`、`vfg-worker.exe`（`build/tools/vsvfx`，MIT）。NVIDIA 的组件不在里面 | `nvidia-interp` | 画质 |
 | HDR 分析 | `ext-hdr-falsecolor` | `hdr-analysis-<版本>.zip` | 由 `internal/shaders` 生成的 `hdr-analysis.glsl`、ABI 标记 `hdr-analysis.json` 和 LICENSE.txt | `hdr-analysis` | 专业 |
 
@@ -178,6 +180,19 @@ NVIDIA 的组件不能随扩展分发：用户在扩展的设置里同意 NVIDIA
 3. 以新的扩展版本号发布，不需要发布新版应用。
 
 网盘自己的登录页改了，要改 `internal/drives` 里的 `Kinds`，或 `internal/service/drives.go` 里找二维码的脚本，这要发布新版应用。
+
+### 字幕自动对轴
+
+```powershell
+./scripts/build-subtitle-sync.ps1
+foreach ($p in 'windows-amd64', 'darwin-arm64', 'darwin-amd64') { ./scripts/build-extensions.ps1 -Only ext-subtitle-sync -Platform $p }
+```
+
+LAPSE 听选中的音轨里哪里有人说话，再把选中的文本字幕对上去，和语言无关。结果是一个副本，放在数据目录的 `subtitle-sync\`，同一部影片、同一条字幕再对一次时直接使用；三个月没用过的会清掉。LAPSE 只能读本地文件：网络上的影片先由 mpv 把声音写成临时 WAV（`internal/mpv/extract.go`），要把整部影片读一遍，用完就删。
+
+`scripts/test-subtitle-sync.ps1 -WithLapse -WithPlayer` 用 Windows 的语音合成一段影片，在真实的 LAPSE 和 mpv 上检查外挂字幕、内嵌字幕、第二音轨、网络影片和恢复原字幕；加 `-MandarinAudio` 换成普通话音轨配英文字幕。
+
+升级 LAPSE：改 `build-subtitle-sync.ps1` 里的版本号和三个 SHA-256，跑上面的测试，再以新的扩展版本号发布，不需要发布新版应用。发布时把 LAPSE 这个版本的源码压缩包也放进同一个 Release。
 
 ### 发布扩展
 

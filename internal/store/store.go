@@ -372,6 +372,14 @@ type SoftwareSettings struct {
 	// EndAction is what the player does when a file ends: "pause" (stay on
 	// the last frame), "close" (close the player window) or "loop".
 	EndAction string `json:"endAction"`
+	// AutoNext plays the next film or episode of the playlist when one
+	// ends. MusicEnd is what follows a song: "next" the next one, "stop"
+	// nothing. MusicShuffle and MusicRepeat ("", "all", "one") are the
+	// player's own switches for music.
+	AutoNext     bool   `json:"autoNext"`
+	MusicEnd     string `json:"musicEnd"`
+	MusicShuffle bool   `json:"musicShuffle,omitempty"`
+	MusicRepeat  string `json:"musicRepeat,omitempty"`
 	// ShowScrapedTitle shows a matched film's title instead of the file's.
 	ShowScrapedTitle bool `json:"showScrapedTitle"`
 	// ScrapeAuto matches files as they are shown; off, files are matched
@@ -619,6 +627,7 @@ func DefaultState() State {
 			EnhanceExtension(),
 			NvidiaInterpExtension(),
 			CloudDrivesExtension(),
+			SubSyncExtension(),
 			SubTransExtension(),
 		},
 		Profiles: []LocalProfile{
@@ -672,6 +681,7 @@ func DefaultState() State {
 			// Set by migrations for older files; a fresh state (and 恢复默认)
 			// needs them too.
 			EndAction:            "pause",
+			MusicEnd:             "next",
 			ShowScrapedTitle:     true,
 			ScrapeAuto:           true,
 			UpdateCheckDays:      DefaultUpdateCheckDays,
@@ -722,7 +732,13 @@ func DefaultState() State {
 //	16: 字幕翻译 joins the extensions; 画面增强 has 插帧, switched on.
 //	17: NVIDIA AI 插帧 joins the extensions.
 //	18: 网盘 joins them; HDR 分析 has a switch, on for everybody.
-const currentSchema = 18
+//	19: 字幕自动对轴 joins them.
+const currentSchema = 19
+
+// SubSyncExtension is 字幕自动对轴's entry.
+func SubSyncExtension() ExtensionItem {
+	return ExtensionItem{ID: "ext-subtitle-sync", Name: "字幕自动对轴", Category: "interact", Version: "1.0", Size: "11 MB", Author: "LAPSE", Enabled: true, Kind: "download"}
+}
 
 // NvidiaInterpExtension is NVIDIA AI 插帧's entry.
 func NvidiaInterpExtension() ExtensionItem {
@@ -923,6 +939,9 @@ func migrateState(st *State) {
 	if st.Settings.EndAction == "" {
 		st.Settings.EndAction = "pause"
 	}
+	if st.Settings.MusicEnd == "" {
+		st.Settings.MusicEnd = "next"
+	}
 	if !slices.Contains(FullscreenHideChoices, st.Settings.FullscreenHideChrome) {
 		st.Settings.FullscreenHideChrome = DefaultFullscreenHideChrome
 	}
@@ -960,6 +979,9 @@ func migrateState(st *State) {
 	st.Settings.SeekForwardSec = min(60, st.Settings.SeekForwardSec)
 	st.Settings.SeekBackSec = min(60, st.Settings.SeekBackSec)
 	st.Settings.KeyframeSeek = false
+	if st.SchemaVersion < 19 && !slices.ContainsFunc(st.Extensions, func(e ExtensionItem) bool { return e.ID == "ext-subtitle-sync" }) {
+		st.Extensions = append(st.Extensions, SubSyncExtension())
+	}
 	st.SchemaVersion = currentSchema
 }
 

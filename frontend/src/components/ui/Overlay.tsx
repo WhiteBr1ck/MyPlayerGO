@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useT } from '../../i18n';
+import { useBack } from '../../lib/back';
 import { IconButton } from './Primitives';
 
 /** Keeps something mounted while it animates out. */
@@ -62,6 +63,8 @@ export const Sheet: React.FC<SheetProps> = (props) => {
   if (open) shown.current = props;
   const { title, subtitle, children, footer, leading, width = 520, subtitleBelow = false } = open ? props : shown.current;
 
+  // Back closes the dialog, never the page under it.
+  useBack(() => dismissible && onClose(), open);
   useEffect(() => {
     if (!open || !dismissible) return;
     const onKey = (e: KeyboardEvent) => {

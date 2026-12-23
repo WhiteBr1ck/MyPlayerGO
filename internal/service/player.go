@@ -510,6 +510,7 @@ func (a *AppAPI) onPlayerClosed(w *mygo.Window) {
 		// Stop doesn't report an exit: tell the downloads playback is over.
 		a.downloadsObserve(mpv.LiveSnapshot{})
 		a.closeThumbBar()
+		a.playlistClosed()
 		a.emitNowPlaying(mpv.LiveSnapshot{})
 		if host != nil {
 			mygo.RunOnMain(host.Destroy)
@@ -779,6 +780,7 @@ func (a *AppAPI) onMpvState(s mpv.LiveSnapshot, fast bool) {
 	a.skipObserve(s) // 跳过片头/片尾 (skip.go)
 	a.downloadsObserve(s)
 	a.subTransObserve(s)
+	a.subSyncObserve(s)
 	a.dmObserve(s) // 弹幕 (danmaku.go)
 
 	// Prepare the scrub preview once the file plays.
@@ -911,6 +913,17 @@ func containerOf(p string) string {
 
 // PlayMedia opens req in the player window.
 func (a *AppAPI) PlayMedia(req mpv.PlayRequest) (mpv.LiveSnapshot, error) {
+	return a.playMedia(req, nil, false)
+}
+
+// PlayMediaFrom is PlayMedia for a file of the list the page shows, which
+// becomes the playlist.
+func (a *AppAPI) PlayMediaFrom(req mpv.PlayRequest, list []PlaylistItem) (mpv.LiveSnapshot, error) {
+	return a.playMedia(req, list, false)
+}
+
+// playMedia: listed says the playlist itself plays req, and stays.
+func (a *AppAPI) playMedia(req mpv.PlayRequest, list []PlaylistItem, listed bool) (mpv.LiveSnapshot, error) {
 	if !a.mpv.Available() {
 		return mpv.LiveSnapshot{}, errors.New(i18n.T("mpv.err.notFound"))
 	}
@@ -951,6 +964,9 @@ func (a *AppAPI) PlayMedia(req mpv.PlayRequest) (mpv.LiveSnapshot, error) {
 	}
 	if err == nil {
 		go a.fillServerLogo(req)
+		if !listed {
+			a.playlistFor(req, list)
+		}
 	}
 	return snap, err
 }

@@ -127,8 +127,8 @@ func (a *AppAPI) applySettingsPatch(origin string, p settingsPatch) error {
 	s := a.store.Snapshot().Settings
 	i18n.SetLang(s.Language)
 	a.emitPlayerPrefs()
-	if s.EndAction != prev.EndAction && a.mpv.IsRunning() {
-		_ = a.mpv.SetEndAction(s.EndAction)
+	if (s.EndAction != prev.EndAction || s.AutoNext != prev.AutoNext || s.MusicShuffle != prev.MusicShuffle || s.MusicRepeat != prev.MusicRepeat) && a.mpv.IsRunning() {
+		a.playlistSettings()
 	}
 	a.updatePrefsChanged(prev, s)
 	SettingsChangedEvent.Broadcast(a.settingsState())

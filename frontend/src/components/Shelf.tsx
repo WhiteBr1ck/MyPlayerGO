@@ -37,16 +37,29 @@ export const Shelf: React.FC<{ children: React.ReactNode; gap?: number; bleed?: 
   const t = useT();
   const ref = useRef<HTMLDivElement | null>(null);
   const [edges, setEdges] = useState({ start: true, end: false });
+  // Where the row is: a page opened over it hides it, which takes a row back
+  // to its start; it returns here when it is shown again.
+  const at = useRef(0);
   const update = () => {
     const el = ref.current;
-    if (!el) return;
+    if (!el || !el.clientWidth) return;
+    at.current = el.scrollLeft;
     setEdges({ start: el.scrollLeft < 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 });
   };
   useEffect(update, [children]);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const ro = new ResizeObserver(update);
+    let hidden = false;
+    const ro = new ResizeObserver(() => {
+      if (!el.clientWidth) {
+        hidden = true;
+        return;
+      }
+      if (hidden) el.scrollTo({ left: at.current, behavior: 'instant' });
+      hidden = false;
+      update();
+    });
     ro.observe(el);
     return () => ro.disconnect();
   }, []);

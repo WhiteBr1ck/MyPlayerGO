@@ -49,9 +49,11 @@ type AppAPI struct {
 	fonts   *fonts.Indexer
 	gateway *vfs.Gateway
 	mpv     *mpv.Controller
+	subSync subSyncSession
 
 	mu            sync.Mutex
 	mainWin       *mygo.Window
+	captionDark   atomic.Bool
 	mainFactory   func() *mygo.Window
 	standaloneApp bool
 	// instance: this process is an extra player (multiple players allowed).
@@ -111,8 +113,8 @@ func NewAppAPI(st *store.Manager, fi *fonts.Indexer, gw *vfs.Gateway, mc *mpv.Co
 			go func() { _, _ = api.MpvSwitchDiscMode(true, "") }()
 			return
 		}
-		// A song that ends goes on to the next one of its folder.
-		if s := withAudio(mc.Snapshot()); s.Audio && queueHasNext() && api.skipFile(1) {
+		// The next one of the playlist, where the settings say so.
+		if s := withAudio(mc.Snapshot()); !s.DiscMenuMode && api.playlistEnded(s.Audio) {
 			return
 		}
 		if st.Snapshot().Settings.EndAction == "close" && !mc.Snapshot().DiscMenuMode {
@@ -172,8 +174,8 @@ func (a *AppAPI) SaveSettings(s store.SoftwareSettings) error {
 	err := a.store.Update(func(st *store.State) { st.Settings = s })
 	i18n.SetLang(s.Language)
 	a.emitPlayerPrefs()
-	if s.EndAction != prev.EndAction && a.mpv.IsRunning() {
-		_ = a.mpv.SetEndAction(s.EndAction)
+	if (s.EndAction != prev.EndAction || s.AutoNext != prev.AutoNext || s.MusicShuffle != prev.MusicShuffle || s.MusicRepeat != prev.MusicRepeat) && a.mpv.IsRunning() {
+		a.playlistSettings()
 	}
 	a.updatePrefsChanged(prev, a.store.Snapshot().Settings)
 	a.settingsChanged("")
@@ -203,6 +205,10 @@ func (a *AppAPI) SetTheme(theme string) {
 	mw := a.mainWin
 	a.mu.Unlock()
 	if mw != nil {
+		// A film's dark page keeps its light buttons.
+		if a.captionDark.Load() {
+			src = mygo.ThemeDark
+		}
 		mw.SetWindowButtonsTheme(src)
 	}
 	// The music screen follows the theme (also the OS theme, under 系统:

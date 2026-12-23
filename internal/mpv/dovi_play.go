@@ -174,7 +174,7 @@ func sniffDoviSource(path string) (DoviInfo, error) {
 		} else {
 			req.Header.Set("User-Agent", "libmpv")
 		}
-		resp, err := (&http.Client{Timeout: 20 * time.Second}).Do(req)
+		resp, err := (&http.Client{Timeout: 20 * time.Second, Transport: streamua.Transport{}}).Do(req)
 		if err != nil {
 			return DoviInfo{}, err
 		}

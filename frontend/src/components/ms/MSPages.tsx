@@ -1195,6 +1195,8 @@ const SORTS: { key: MSSort; labelKey: MessageKey; dir: 'asc' | 'desc' }[] = [
 ];
 
 const PAGE = 120;
+/** How many are asked for at once when a list is brought up to date (a server's answer holds 500 at most). */
+const REFRESH = 480;
 
 function useGrid(serverId: string, base: MSQuery, deps: React.DependencyList) {
   const [items, setItems] = useState<MSItem[]>([]);
@@ -1224,7 +1226,26 @@ function useGrid(serverId: string, base: MSQuery, deps: React.DependencyList) {
     setItems([]);
     load(0);
   }, [load]);
-  return { items, total, loading, error, more: () => !loading && items.length < total && load(items.length), reload: () => load(0) };
+  // After playback: the marks of everything loaded so far, in place. A
+  // random list keeps its order, as asking again would shuffle it.
+  const refresh = () => {
+    const my = ++seq.current;
+    const n = Math.max(items.length, PAGE);
+    setLoading(true);
+    const parts = Array.from({ length: Math.ceil(n / REFRESH) }, (_, i) => desktopBridge.msItems(serverId, { ...base, start: i * REFRESH, limit: Math.min(REFRESH, n - i * REFRESH) }));
+    Promise.all(parts)
+      .then((ps) => {
+        if (my !== seq.current) return;
+        const fresh = ps.flatMap((p) => p.items);
+        const byId = new Map(fresh.map((it) => [it.id, it]));
+        setItems((cur) => (base.sortBy === 'random' ? cur.map((it) => byId.get(it.id) ?? it) : [...byId.values()]));
+        setTotal(ps[0].total);
+        setError(null);
+      })
+      .catch(() => {}) // what is shown stays
+      .finally(() => my === seq.current && setLoading(false));
+  };
+  return { items, total, loading, error, more: () => !loading && items.length < total && load(items.length), reload: () => load(0), refresh };
 }
 
 const Sentinel: React.FC<{ onHit: () => void }> = ({ onHit }) => {
@@ -1242,7 +1263,7 @@ const Sentinel: React.FC<{ onHit: () => void }> = ({ onHit }) => {
 };
 
 const Grid: React.FC<{ items: MSItem[]; wide?: boolean; loading: boolean }> = ({ items, wide, loading }) => (
-  <div className="grid gap-x-4 gap-y-6" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${wide ? 260 : 150}px, 1fr))` }}>
+  <div className="card-grid grid gap-x-4 gap-y-6" style={{ gridTemplateColumns: `repeat(auto-fill, minmax(${wide ? 260 : 150}px, 1fr))` }}>
     {items.map((it, i) => (wide ? <MSThumbCard key={it.id} item={it} index={i % PAGE} /> : <MSPosterCard key={it.id} item={it} index={i % PAGE} />))}
     {loading && items.length === 0 && Array.from({ length: 12 }).map((_, i) => <div key={i} className={`skeleton ${wide ? 'aspect-video' : 'aspect-[2/3]'} rounded-[var(--radius-card)]`} />)}
   </div>
@@ -1297,7 +1318,7 @@ export const MSLibraryPage: React.FC<{ serverId: string; view: MSItem }> = ({ se
       first.current = false;
       return;
     }
-    grid.reload();
+    grid.refresh();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [after]);
   const sortLabel = tr(SORTS.find((s) => s.key === sort)?.labelKey ?? 'ms.sorts.name');

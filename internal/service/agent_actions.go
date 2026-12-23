@@ -1111,6 +1111,8 @@ var agentSettings = []agentSetting{
 	{Key: "ticketPromptOff", Type: "bool"},
 	{Key: "multiInstance", Type: "bool"},
 	{Key: "endAction", Type: "string", Enum: []string{"pause", "close", "loop"}},
+	{Key: "autoNext", Type: "boolean"},
+	{Key: "musicEnd", Type: "string", Enum: []string{"next", "stop"}},
 	{Key: "scrubPreview", Type: "string", Enum: []string{"auto", "on", "off"}},
 	{Key: "showNetSpeed", Type: "bool"},
 	{Key: "fullscreenHideChrome", Type: "string", Enum: store.FullscreenHideChoices},

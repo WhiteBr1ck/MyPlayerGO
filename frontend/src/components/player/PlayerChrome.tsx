@@ -762,6 +762,7 @@ export const PlayerChrome: React.FC<{
       else if (k === 'ArrowRight') actions.step(1, e.shiftKey ? 3 : 1);
       else if (k === 'ArrowLeft') actions.step(-1, e.shiftKey ? 3 : 1);
       else if (k === 'l' || k === 'L') actions.step(1);
+      else if ((k === 'q' || k === 'Q') && !mod && !c.snap.live) toggleCardByKey('playlist');
       else if (k === 'j' || k === 'J') actions.step(-1);
       else if (k === 'ArrowUp') actions.volumeBy(5);
       else if (k === 'ArrowDown') actions.volumeBy(-5);
@@ -786,6 +787,8 @@ export const PlayerChrome: React.FC<{
       } else if (k === ']') actions.speed(Math.min(3, Math.round((c.snap.speed + 0.25) * 100) / 100));
       else if (k === '[') actions.speed(Math.max(0.25, Math.round((c.snap.speed - 0.25) * 100) / 100));
       else if (k === 'Backspace' && c.snap.speed !== 1) actions.speed(1);
+      else if (e.shiftKey && !mod && !c.snap.live && (k === 'n' || k === 'N')) void desktopBridge.playlistStep(1).catch(() => {});
+      else if (e.shiftKey && !mod && !c.snap.live && (k === 'p' || k === 'P')) void desktopBridge.playlistStep(-1).catch(() => {});
       else if (k === 'PageDown' || k === 'n' || k === 'N') actions.chapter(1);
       else if (k === 'PageUp' || k === 'p' || k === 'P') actions.chapter(-1);
       else if (k === 's' || k === 'S') {
@@ -1151,7 +1154,10 @@ export const PlayerChrome: React.FC<{
             {s.live ? (
               <MenuButton kind="channels" icon="list" label={tr('iptv.player.channels')} kbd="C" open={card?.kind === 'channels'} onToggle={toggleCard} />
             ) : (
-              <MenuButton kind="chapters" icon="playlist" label={s.hasBlurayMenu || (s.discTitles?.length ?? 0) > 1 ? tr('player.titlesAndChapters') : tr('player.cards.chapters')} kbd="C" open={card?.kind === 'chapters'} onToggle={toggleCard} />
+              <>
+                <MenuButton kind="playlist" icon="playlist" label={tr('player.playlist.title')} kbd="Q" open={card?.kind === 'playlist'} onToggle={toggleCard} />
+              <MenuButton kind="chapters" icon="bookmark" label={s.hasBlurayMenu || (s.discTitles?.length ?? 0) > 1 ? tr('player.titlesAndChapters') : tr('player.cards.chapters')} kbd="C" open={card?.kind === 'chapters'} onToggle={toggleCard} />
+              </>
             )}
             <MenuButton kind="info" icon="info" label={tr('player.cards.info')} kbd="I" open={card?.kind === 'info'} onToggle={toggleCard} />
           </div>
