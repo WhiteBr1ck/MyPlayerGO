@@ -90,6 +90,9 @@ func main() {
 	if !instanceMode {
 		layout, moveErr = store.ApplyPending(layout)
 	}
+	if !haveWebView() || !preparePortable(layout) {
+		return
+	}
 	service.SetLayout(layout, moveErr)
 	st := store.OpenManager(portableRoot, layout.DataDir, instanceMode)
 	if st.MigrateErr != nil {

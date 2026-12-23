@@ -57,6 +57,9 @@ var enUS = map[string]string{
 	"svc.err.dataDirNotEmpty":   "This folder isn't empty. Choose an empty folder",
 	"svc.err.dataDirNoWrite":    "Can't write to this folder",
 	"svc.err.dataDirNoSpace":    "Not enough space on this drive",
+	"svc.noWebView2":            "The Microsoft Edge WebView2 Runtime is missing on this PC, so MyPlayerGO can't show its window.\n\nInstall it and open MyPlayerGO again:\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
+	"svc.portable.unpack":       "Extract the whole archive to a folder first, then open MyPlayerGO.exe in it.",
+	"svc.portable.noWrite":      "The portable version of MyPlayerGO keeps its settings and history in its own folder, and this folder can't be written to.\n\nMove the whole folder somewhere else (another drive or the desktop, not Program Files) and open it again.",
 	"svc.err.dataDirBusy":       "Data is being moved",
 
 	// mpv errors

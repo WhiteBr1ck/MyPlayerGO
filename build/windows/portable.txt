@@ -1,0 +1,20 @@
+﻿MyPlayerGO 便携版
+
+1. 解压整个文件夹到任意位置（不要放在 Program Files 里），打开 MyPlayerGO.exe。
+2. 设置、播放记录、服务器和扩展保存在 data 文件夹里；cache 文件夹是缓存，可以删除。
+3. 更新：退出 MyPlayerGO，把新版压缩包解压到原来的位置并覆盖，data 不会受影响。
+4. 不能和已安装的 MyPlayerGO 同时运行。
+5. data 里有服务器的登录信息，分享这个文件夹给别人之前请先删除 data。
+6. 需要 Microsoft Edge WebView2 运行时，Windows 11 自带；Windows 10 打不开时请安装：
+   https://developer.microsoft.com/microsoft-edge/webview2/
+
+
+MyPlayerGO portable
+
+1. Extract the whole folder anywhere (not in Program Files) and open MyPlayerGO.exe.
+2. Settings, history, servers and extensions are kept in the data folder. The cache folder can be deleted.
+3. To update, quit MyPlayerGO and extract the new archive over the old folder. The data folder is left alone.
+4. It can't run at the same time as an installed MyPlayerGO.
+5. The data folder holds your servers' sign-ins: delete it before giving the folder to someone else.
+6. The Microsoft Edge WebView2 Runtime is needed. Windows 11 has it. If the app doesn't open on Windows 10, install it from
+   https://developer.microsoft.com/microsoft-edge/webview2/

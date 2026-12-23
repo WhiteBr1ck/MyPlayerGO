@@ -194,8 +194,12 @@ func (a *AppAPI) markPlayed(items []PlaylistItem) {
 func (a *AppAPI) playlistChanged() {
 	st := a.playlistState()
 	thumbs.mu.Lock()
+	more := thumbs.hasNext != st.HasNext
 	thumbs.hasPrev, thumbs.hasNext = st.HasPrev, st.HasNext
 	thumbs.mu.Unlock()
+	if more {
+		a.skipRefresh() // the credits' 下一集 depends on it
+	}
 	a.refreshThumbBar()
 	a.applyLoop()
 	for _, w := range a.playerWindows() {

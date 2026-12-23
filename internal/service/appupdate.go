@@ -136,10 +136,14 @@ func (a *AppAPI) updater() *updater {
 		if runtime.GOOS == "darwin" {
 			hc.Transport = extHTTPClient().Transport
 		}
+		dir := filepath.Join(base, mygo.App.Name(), "updates")
+		if appLayout.Portable() {
+			dir = filepath.Join(appLayout.CacheDir(), "updates")
+		}
 		u := &updater{
 			api:        a,
 			hc:         hc,
-			dir:        filepath.Join(base, mygo.App.Name(), "updates"),
+			dir:        dir,
 			canInstall: canInstall,
 		}
 		u.st = UpdateState{Phase: "idle", Current: buildinfo.Version, AutoDownload: u.autoDownload(), CheckedAt: u.lastChecked().UnixMilli()}

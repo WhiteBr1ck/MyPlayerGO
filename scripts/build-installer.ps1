@@ -9,7 +9,8 @@ param(
     [switch]$SkipFrontend,
     [switch]$SkipTests
 )
-# Builds dist\MyPlayerGO-<version>-windows-x64-setup.exe: the installer is also the
+# Builds dist\MyPlayerGO-<version>-windows-x64-portable.zip and
+# dist\MyPlayerGO-<version>-windows-x64-setup.exe: the installer is also the
 # update payload (the app downloads it from the GitHub release, checks it
 # against the SHA-256 GitHub records for the asset, and runs it silently).
 # See scripts\README.md.
@@ -62,19 +63,19 @@ $env:CGO_ENABLED = '0'
 
 Write-Host "MyPlayerGO $Version"
 if (-not $SkipFrontend) {
-    Write-Host '[1/5] Frontend'
+    Write-Host '[1/6] Frontend'
     Push-Location "$Root\frontend"
     npm run build
     if ($LASTEXITCODE -ne 0) { Pop-Location; throw 'frontend build failed' }
     Pop-Location
 }
 if (-not $SkipTests) {
-    Write-Host '[2/5] Go tests'
+    Write-Host '[2/6] Go tests'
     go test ./internal/...
     if ($LASTEXITCODE -ne 0) { throw 'go test failed' }
 }
 
-Write-Host '[3/5] MyPlayerGO.exe'
+Write-Host '[3/6] MyPlayerGO.exe'
 $Stage = Join-Path $Root 'dist\installer\MyPlayerGO'
 if (Test-Path $Stage) { Remove-Item -Recurse -Force $Stage }
 New-Item -ItemType Directory -Force -Path $Stage | Out-Null
@@ -98,7 +99,7 @@ go build -trimpath -ldflags $LdFlags -o "$Stage\MyPlayerGO.exe" ./cmd/myplayergo
 if ($LASTEXITCODE -ne 0) { throw 'go build failed' }
 Remove-Variable TmdbKey, LdFlags
 
-Write-Host '[4/5] Runtime'
+Write-Host '[4/6] Runtime'
 # mpv: the player and its fontconfig only (not its own updater, docs or
 # association scripts).
 New-Item -ItemType Directory -Force -Path "$Stage\runtime\mpv\mpv" | Out-Null
@@ -114,9 +115,20 @@ if (Test-Path "$Mi\MediaInfo.exe") {
 # on request from the "extensions" release (build-extensions.ps1).
 # Shaders and scripts are written by the app at launch.
 Copy-Item "$Root\LICENSE", "$Root\THIRD_PARTY_NOTICES.md" $Stage
+
+# The portable package: the same files without the installer's marker, so
+# the data stays in data\ beside the exe (internal/store/datadir.go).
+Write-Host '[5/6] Portable package'
+$Portable = Join-Path $Root "dist\MyPlayerGO-$Version-windows-x64-portable.zip"
+Remove-Item -LiteralPath $Portable -ErrorAction SilentlyContinue
+Copy-Item "$Root\build\windows\portable.txt" "$Stage\README.txt"
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+[IO.Compression.ZipFile]::CreateFromDirectory($Stage, $Portable, [IO.Compression.CompressionLevel]::SmallestSize, $true)
+Remove-Item "$Stage\README.txt"
+
 Set-Content -Encoding ascii -Path "$Stage\MyPlayerGO.installed" -Value 'Installed by MyPlayerGO Setup. User data: %APPDATA%\MyPlayerGO'
 
-Write-Host '[5/5] Installer'
+Write-Host '[6/6] Installer'
 $Out = Join-Path $Root 'dist'
 & $Compiler /Q "/DAppVersion=$Version" "/DNumericVersion=$Numeric" "/DPackageDir=$Stage" "/DOutputDir=$Out" (Join-Path $Root 'build\windows\installer.iss')
 if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed' }
@@ -126,3 +138,5 @@ Remove-Item -LiteralPath "$Setup.sha256" -ErrorAction SilentlyContinue
 $Size = [math]::Round((Get-Item $Setup).Length / 1MB, 1)
 Write-Host "Installer: $Setup ($Size MB)"
 Write-Host "SHA-256:   $Hash"
+Write-Host "Portable:  $Portable ($([math]::Round((Get-Item $Portable).Length / 1MB, 1)) MB)"
+Write-Host "SHA-256:   $((Get-FileHash -LiteralPath $Portable -Algorithm SHA256).Hash.ToLowerInvariant())"
