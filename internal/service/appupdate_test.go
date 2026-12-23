@@ -20,6 +20,9 @@ import (
 // 检查更新 only reports a newer version; an automatic check downloads it
 // (自动下载更新 on).
 func TestManualCheckOnlyReports(t *testing.T) {
+	if runtime.GOOS == "linux" {
+		t.Skip("Linux only announces updates: appupdate_linux_test.go")
+	}
 	payload := []byte("installer bytes")
 	sum := sha256.Sum256(payload)
 	var assetHits atomic.Int32
