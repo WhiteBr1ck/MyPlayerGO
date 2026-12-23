@@ -11,7 +11,8 @@
     <a href="https://github.com/WhiteBr1ck/MyPlayerGO/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/MyPlayerGO?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/MyPlayerGO?label=License&color=16a34a" height="20" alt="GPL-3.0 License" /></a>
     <img src="https://img.shields.io/badge/Core-mpv%20%2B%20libplacebo-0f172a" height="20" alt="mpv + libplacebo" />
-    <img src="https://img.shields.io/badge/Platform-Windows%2010%2F11%20%7C%20macOS-475569" height="20" alt="Windows 10/11 & macOS" />
+    <a href="https://github.com/WhiteBr1ck/MyPlayerGO/issues/28"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%26%20iOS%20(WIP)-475569" height="20" alt="Windows | macOS | Linux & iOS (WIP)" /></a>
+    <a href="https://t.me/myplayergo"><img src="https://img.shields.io/badge/Telegram-%40myplayergo-26A5E4?logo=telegram&logoColor=white" height="20" alt="Telegram Group" /></a>
   </p>
 
   <p><a href="README.md">简体中文</a> | <strong>English</strong></p>
@@ -327,5 +328,7 @@ All settings are organized into 10 live-updating categories with cross-category 
 
 - **License**: [GPL-3.0-or-later](LICENSE)
 - **Third-Party Notices**: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
+- **FAQ & Discussions**: [GitHub Discussions](https://github.com/WhiteBr1ck/MyPlayerGO/discussions) ([FAQ](https://github.com/WhiteBr1ck/MyPlayerGO/discussions/27))
 - **Feedback & Issues**: [GitHub Issues](https://github.com/WhiteBr1ck/MyPlayerGO/issues) (please include OS version, app version, and reproduction steps)
+- **Telegram Group**: [t.me/myplayergo](https://t.me/myplayergo)
 - **Community**: [LINUX DO](https://linux.do/)
