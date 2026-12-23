@@ -68,6 +68,7 @@ var enUS = map[string]string{
 	"mpv.err.replaced":        "mpv instance was replaced",
 	"mpv.err.openFailed":      "Unable to open this media",
 	"mpv.err.unrecognized":    "Unable to recognize or read this file",
+	"mpv.err.refused":         "The server refused to play this (HTTP %d)",
 	"mpv.err.noStreams":       "No playable audio or video streams in this file",
 	"mpv.err.noPreview":       "No preview frame available",
 	"mpv.err.notRunning":      "Player is not running",

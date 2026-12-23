@@ -1,3 +1,4 @@
+import { playerRunning, toPlaylistItem } from '../../lib/playlist';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useApp } from '../../context/AppStore';
 import { desktopBridge, errorMessage } from '../../lib/bridge';
@@ -241,6 +242,7 @@ export function useMSActions() {
   const tr = useT();
   const { playItem, showToast, openMediaInfo, openSpeedTest } = app;
   const downloads = useDownloadActions();
+  playerRunning(); // starts watching, so that the first menu knows
 
   const play = useCallback(
     async (item: MSItem, opts?: { fromStart?: boolean; source?: MSSource; blurayMenu?: boolean }) => {
@@ -303,6 +305,7 @@ export function useMSActions() {
       const entries: MenuEntry[] = [];
       if (playable) entries.push({ label: resumable ? tr('menus.continuePlay') : item.type === 'Series' ? tr('ms.playNextEp') : tr('common.play'), icon: 'play', onSelect: () => void play(item) });
       if (resumable) entries.push({ label: tr('detail.fromStart'), icon: 'rewind', onSelect: () => void play(item, { fromStart: true }) });
+      if (m && playerRunning()) entries.push({ label: tr('menus.playNext'), icon: 'playlist', onSelect: () => void desktopBridge.playlistAddNext([toPlaylistItem(m)]).then(() => showToast(tr('menus.addedNext'))).catch((e) => showToast(errorMessage(e))) });
       if (open) entries.push({ label: tr('ms.viewDetail'), icon: 'info', onSelect: open });
       entries.push({ type: 'sep' });
       entries.push({ label: item.played ? tr('ms.markUnplayed') : tr('ms.markPlayed'), icon: item.played ? 'eye-off' : 'circle-check', onSelect: () => setPlayed(item, !item.played) });

@@ -20,7 +20,7 @@ var resetScopes = map[string][]string{
 		"audioLangs", "subLangs", "autoLoadExternalSub", "preferredAudioLang", "preferredSubLang",
 		"seekForwardSec", "seekBackSec", "seekShortSec", "seekLongSec", "keyframeSeek",
 		"skipAutoIntro", "skipAutoOutro", "skipNext",
-		"hwdecMode", "rememberProgress", "hideHdrSplash", "ticketPromptOff", "multiInstance", "endAction", "scrubPreview", "showNetSpeed", "fullscreenHideChrome",
+		"hwdecMode", "rememberProgress", "hideHdrSplash", "ticketPromptOff", "multiInstance", "endAction", "autoNext", "musicEnd", "musicShuffle", "musicRepeat", "scrubPreview", "showNetSpeed", "fullscreenHideChrome",
 		"subFindOff", "danmakuOff", "danmaku",
 		"screenshotButton", "screenshotMode", "screenshotFolder", "screenshotCopy",
 	},

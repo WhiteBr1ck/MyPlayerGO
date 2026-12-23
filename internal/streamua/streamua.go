@@ -14,6 +14,7 @@ import (
 var (
 	mu     sync.RWMutex
 	lookup func(url string) string
+	ident  func(url string) string
 	noted  = map[string]string{}
 	order  []string
 )
@@ -26,6 +27,31 @@ func SetLookup(f func(url string) string) {
 	mu.Lock()
 	lookup = f
 	mu.Unlock()
+}
+
+// SetIdentity sets what finds the header line ("Name: value") by which a
+// media server knows the player that asks for one of its addresses.
+func SetIdentity(f func(url string) string) {
+	mu.Lock()
+	ident = f
+	mu.Unlock()
+}
+
+// Identity is that line for url, "" for none. Proxies in front of a server
+// may turn a stream away without it. It holds no token: players send it on
+// to wherever the server redirects.
+func Identity(url string) string {
+	l := strings.ToLower(url)
+	if !strings.HasPrefix(l, "http://") && !strings.HasPrefix(l, "https://") {
+		return ""
+	}
+	mu.RLock()
+	f := ident
+	mu.RUnlock()
+	if f == nil {
+		return ""
+	}
+	return f(url)
 }
 
 // Note remembers that url has to be asked as ua (a .strm's link).
@@ -71,7 +97,8 @@ func Clean(ua string) string {
 }
 
 // Transport asks as UA (or, when it is empty, as For says) unless the
-// request names a User-Agent itself. Redirects go through it too.
+// request names a User-Agent itself, and says who asks (Identity).
+// Redirects go through it too.
 type Transport struct {
 	Base http.RoundTripper
 	UA   string
@@ -96,6 +123,10 @@ func (t Transport) RoundTrip(r *http.Request) (*http.Response, error) {
 			r = r.Clone(r.Context())
 			r.Header.Set("User-Agent", ua)
 		}
+	}
+	if name, v, ok := strings.Cut(Identity(r.URL.String()), ": "); ok && r.Header.Get(name) == "" {
+		r = r.Clone(r.Context())
+		r.Header.Set(name, v)
 	}
 	return base.RoundTrip(r)
 }

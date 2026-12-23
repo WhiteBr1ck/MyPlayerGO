@@ -372,6 +372,14 @@ type SoftwareSettings struct {
 	// EndAction is what the player does when a file ends: "pause" (stay on
 	// the last frame), "close" (close the player window) or "loop".
 	EndAction string `json:"endAction"`
+	// AutoNext plays the next film or episode of the playlist when one
+	// ends. MusicEnd is what follows a song: "next" the next one, "stop"
+	// nothing. MusicShuffle and MusicRepeat ("", "all", "one") are the
+	// player's own switches for music.
+	AutoNext     bool   `json:"autoNext"`
+	MusicEnd     string `json:"musicEnd"`
+	MusicShuffle bool   `json:"musicShuffle,omitempty"`
+	MusicRepeat  string `json:"musicRepeat,omitempty"`
 	// ShowScrapedTitle shows a matched film's title instead of the file's.
 	ShowScrapedTitle bool `json:"showScrapedTitle"`
 	// ScrapeAuto matches files as they are shown; off, files are matched
@@ -672,6 +680,7 @@ func DefaultState() State {
 			// Set by migrations for older files; a fresh state (and 恢复默认)
 			// needs them too.
 			EndAction:            "pause",
+			MusicEnd:             "next",
 			ShowScrapedTitle:     true,
 			ScrapeAuto:           true,
 			UpdateCheckDays:      DefaultUpdateCheckDays,
@@ -922,6 +931,9 @@ func migrateState(st *State) {
 	}
 	if st.Settings.EndAction == "" {
 		st.Settings.EndAction = "pause"
+	}
+	if st.Settings.MusicEnd == "" {
+		st.Settings.MusicEnd = "next"
 	}
 	if !slices.Contains(FullscreenHideChoices, st.Settings.FullscreenHideChrome) {
 		st.Settings.FullscreenHideChrome = DefaultFullscreenHideChrome

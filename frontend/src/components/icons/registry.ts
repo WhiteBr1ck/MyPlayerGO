@@ -108,6 +108,14 @@ import LList from 'kubai-icons-react/line/icons/list';
 import SGrid from 'kubai-icons-react/icons/grid';
 import DGrid from 'kubai-icons-react/duotone/icons/grid';
 import LGrid from 'kubai-icons-react/line/icons/grid';
+import SShuffle from 'kubai-icons-react/icons/shuffle';
+import DShuffle from 'kubai-icons-react/duotone/icons/shuffle';
+import LShuffle from 'kubai-icons-react/line/icons/shuffle';
+import SRepeat from 'kubai-icons-react/icons/repeat';
+import DRepeat from 'kubai-icons-react/duotone/icons/repeat';
+import LRepeat from 'kubai-icons-react/line/icons/repeat';
+import DRepeat1 from 'kubai-icons-react/duotone/icons/repeat-1';
+import LRepeat1 from 'kubai-icons-react/line/icons/repeat-1';
 import SGalleryView from 'kubai-icons-react/icons/gallery-view';
 import DGalleryView from 'kubai-icons-react/duotone/icons/gallery-view';
 import LGalleryView from 'kubai-icons-react/line/icons/gallery-view';
@@ -416,6 +424,9 @@ export const KUBAI = {
   'playlist': { s: SPlaylist, d: DPlaylist, l: LPlaylist },
   'list': { s: SList, d: DList, l: LList },
   'grid': { s: SGrid, d: DGrid, l: LGrid },
+  'shuffle': { s: SShuffle, d: DShuffle, l: LShuffle },
+  'repeat': { s: SRepeat, d: DRepeat, l: LRepeat },
+  'repeat-1': { s: DRepeat1, d: DRepeat1, l: LRepeat1 },
   'gallery-view': { s: SGalleryView, d: DGalleryView, l: LGalleryView },
   'maximize': { s: SMaximize, d: DMaximize, l: LMaximize },
   'minimize': { s: SMinimize, d: DMinimize, l: LMinimize },

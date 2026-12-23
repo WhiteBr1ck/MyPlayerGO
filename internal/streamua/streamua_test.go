@@ -55,3 +55,30 @@ func TestFor(t *testing.T) {
 		t.Errorf("Clean = %q", Clean(" A/1\r\nX: y "))
 	}
 }
+
+// The identity goes to the server it belongs to, not where that redirects.
+func TestTransportIdentity(t *testing.T) {
+	got := map[string]string{}
+	drive := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { got["drive"] = r.Header.Get("X-Emby-Authorization") }))
+	defer drive.Close()
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got["server"] = r.Header.Get("X-Emby-Authorization")
+		http.Redirect(w, r, drive.URL, http.StatusFound)
+	}))
+	defer server.Close()
+	SetIdentity(func(u string) string {
+		if len(u) >= len(server.URL) && u[:len(server.URL)] == server.URL {
+			return `X-Emby-Authorization: MediaBrowser Client="A", Device="B"`
+		}
+		return ""
+	})
+	defer SetIdentity(nil)
+	resp, err := (&http.Client{Transport: Transport{}}).Get(server.URL + "/v")
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+	if got["server"] != `MediaBrowser Client="A", Device="B"` || got["drive"] != "" {
+		t.Fatalf("%q", got)
+	}
+}

@@ -1,3 +1,4 @@
+import type { PlaylistItem, PlaylistState } from './playlist';
 import type { DanmakuComment, DanmakuState, DanmakuStyle } from '../components/player/danmaku';
 import { t } from '../i18n';
 import type {
@@ -166,6 +167,23 @@ export function modKbd(key: string): string {
 /** True when the platform's primary shortcut modifier is held (Cmd on macOS, Ctrl elsewhere). */
 export function hasModKey(e: { ctrlKey: boolean; metaKey: boolean }): boolean {
   return isMacOS() ? e.metaKey : e.ctrlKey;
+}
+
+export interface PlayMediaRequest {
+  path: string;
+  title: string;
+  serverId: string;
+  mediaId: string;
+  startSec: number;
+  hasBlurayMenu: boolean;
+  standalone: boolean;
+  reportItemId?: string;
+  logoUrl?: string;
+  blurayMenu?: boolean;
+  forceDirect?: boolean;
+  discPlaylist?: string;
+  /** Multiple players allowed: open another player if one plays. */
+  newWindow?: boolean;
 }
 
 async function rpc<T>(method: string, ...args: unknown[]): Promise<T> {
@@ -433,24 +451,16 @@ export const desktopBridge = {
   importConfig: () => rpc<BackendStatePayload>('ImportConfig'),
 
   // Player
-  playMedia: (req: {
-    path: string;
-    title: string;
-    serverId: string;
-    mediaId: string;
-    startSec: number;
-    hasBlurayMenu: boolean;
-    standalone: boolean;
-    reportItemId?: string;
-    logoUrl?: string;
-    blurayMenu?: boolean;
-    forceDirect?: boolean;
-    discPlaylist?: string;
-    /** Multiple players allowed: open another player if one plays. */
-    newWindow?: boolean;
-  }) => rpc<MpvLiveSnapshot>('PlayMedia', req),
+  playMedia: (req: PlayMediaRequest) => rpc<MpvLiveSnapshot>('PlayMedia', req),
+  /** Plays a file of the list the page shows, which becomes the playlist. */
+  playMediaFrom: (req: PlayMediaRequest, list: PlaylistItem[]) => rpc<MpvLiveSnapshot>('PlayMediaFrom', req, list),
   /** Whether the file played has a previous / next one in its folder (the taskbar thumbnail's buttons). */
-  playerSetQueue: (hasPrev: boolean, hasNext: boolean) => rpc<void>('PlayerSetQueue', hasPrev, hasNext),
+  playlistGet: () => rpc<PlaylistState>('PlaylistGet'),
+  playlistPlay: (index: number, next: boolean) => rpc<void>('PlaylistPlay', index, next),
+  playlistStep: (dir: number) => rpc<boolean>('PlaylistStep', dir),
+  playlistAddNext: (items: PlaylistItem[]) => rpc<void>('PlaylistAddNext', items),
+  playlistSetNext: (places: number[]) => rpc<void>('PlaylistSetNext', places),
+  playlistSetMode: (key: 'auto' | 'shuffle' | 'repeat', on: boolean, repeat: string) => rpc<void>('PlaylistSetMode', key, on, repeat),
   searchIndexCount: () => rpc<number>('SearchIndexCount'),
   searchClearIndex: () => rpc<void>('SearchClearIndex'),
   searchRecrawl: () => rpc<void>('SearchRecrawl'),

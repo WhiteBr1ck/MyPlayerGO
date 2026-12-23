@@ -11,8 +11,7 @@ import (
 )
 
 // The player's taskbar thumbnail buttons: previous, play/pause, next. The
-// previous / next file comes from the folder the file was played from (the
-// main window keeps that queue: it gets PlayerSkipEvent); without one they
+// previous / next file comes from the playlist (playlist.go); without one they
 // step through chapters, and are greyed when there are none.
 
 var (
@@ -25,10 +24,6 @@ var (
 	//go:embed assets/thumb-next.png
 	thumbNextPNG []byte
 )
-
-// PlayerSkipEvent asks the main window for the previous (-1) or next (1)
-// file of its queue.
-var PlayerSkipEvent = mygo.NewEvent[int]("myplayergo:player-skip")
 
 const (
 	thumbPrev = 1
@@ -76,14 +71,6 @@ func (a *AppAPI) closeThumbBar() {
 	if bar != nil {
 		mygo.RunOnMain(bar.Close)
 	}
-}
-
-// PlayerSetQueue tells whether the file playing has a previous / next file.
-func (a *AppAPI) PlayerSetQueue(hasPrev, hasNext bool) {
-	thumbs.mu.Lock()
-	thumbs.hasPrev, thumbs.hasNext = hasPrev, hasNext
-	thumbs.mu.Unlock()
-	a.refreshThumbBar()
 }
 
 // thumbFromState follows play/pause and the chapter count.
@@ -154,14 +141,7 @@ func (a *AppAPI) skipFile(dir int) bool {
 	queued := (dir > 0 && thumbs.hasNext) || (dir < 0 && thumbs.hasPrev)
 	thumbs.mu.Unlock()
 	if queued {
-		a.mu.Lock()
-		mw := a.mainWin
-		a.mu.Unlock()
-		if mw != nil && !mw.IsDestroyed() {
-			_ = PlayerSkipEvent.Emit(mw, dir)
-			return true
-		}
-		return false
+		return a.playStep(dir)
 	}
 	s := a.mpv.Snapshot()
 	if len(s.Chapters) > 1 {

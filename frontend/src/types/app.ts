@@ -855,6 +855,10 @@ export interface SoftwareSettings {
   screenshotCopy: boolean;
   /** What the player does when a file ends. */
   endAction: EndAction;
+  /** The next film of the playlist follows by itself. */
+  autoNext?: boolean;
+  /** What follows a song. */
+  musicEnd?: 'next' | 'stop';
   /** When the player's bars hide in full screen (absent: 3 seconds). */
   fullscreenHideChrome?: FullscreenHide;
   /** Matched films show their scraped title instead of the file name. */

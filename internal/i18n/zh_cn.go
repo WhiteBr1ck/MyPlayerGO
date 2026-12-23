@@ -68,6 +68,7 @@ var zhCN = map[string]string{
 	"mpv.err.replaced":        "mpv 已被替换",
 	"mpv.err.openFailed":      "无法打开该媒体",
 	"mpv.err.unrecognized":    "无法识别或读取该文件",
+	"mpv.err.refused":         "服务器拒绝了播放请求（HTTP %d）",
 	"mpv.err.noStreams":       "文件中没有可播放的音视频流",
 	"mpv.err.noPreview":       "没有可预览的画面",
 	"mpv.err.notRunning":      "播放器未运行",

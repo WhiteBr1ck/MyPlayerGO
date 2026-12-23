@@ -7,6 +7,7 @@ import type { MediaItem, MountServer, SidebarPin } from '../types/app';
 import { metaOf, openMatchPicker, rescrapeItems, resetMatch, scrapable } from '../lib/meta';
 import { canDownload, requestForFolder, requestFromItem } from '../lib/downloads';
 import { useDownloadActions } from './DownloadControls';
+import { playerRunning, toPlaylistItem } from '../lib/playlist';
 import { markable, useWatchedMarks } from './watched';
 
 /** The ways a menu plays an item. */
@@ -37,6 +38,7 @@ export function useItemMenus() {
   const app = useApp();
   const { playItem, toggleFavorite, favoriteIds, openMediaInfo, openSpeedTest, showToast, togglePin, isPinned, toggleHomeFolder, isHomeFolder, servers } = app;
   const downloads = useDownloadActions();
+  playerRunning(); // starts watching, so that the first menu knows
   const { isWatched, setWatched } = useWatchedMarks();
 
   const copy = (text: string, what = t('menus.whatPath')) => void copyText(text).then(() => showToast(t('menus.copiedWhat', { what })));
@@ -102,6 +104,7 @@ export function useItemMenus() {
             ...(app.settings.blurayMenuEnabled ? [{ label: t('menus.playDirectFeature'), icon: 'film' as const, onSelect: () => play({ forceDirect: true }) }] : []),
           ]
         : []),
+      ...(playerRunning() ? [{ label: t('menus.playNext'), icon: 'playlist' as const, onSelect: () => void desktopBridge.playlistAddNext([toPlaylistItem(item)]).then(() => showToast(t('menus.addedNext'))).catch((e) => showToast(errorMessage(e))) }] : []),
       { type: 'sep' },
       ...(opts.favorite === false ? [] : [{ label: fav ? t('detail.unfavorite') : t('detail.favorite'), icon: 'heart' as const, onSelect: () => toggleFavorite(item.id) }]),
       ...(markable(item) ? [{ label: watched ? t('ms.markUnplayed') : t('ms.markPlayed'), icon: watched ? ('eye-off' as const) : ('circle-check' as const), onSelect: () => setWatched([item], !watched) }] : []),

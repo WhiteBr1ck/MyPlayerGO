@@ -185,6 +185,9 @@ func (ft *frameThumbs) grab(exe, src, dst string) error {
 	if ua := streamua.For(src); ua != "" {
 		args = append(args, "--user-agent="+ua)
 	}
+	if id := streamua.Identity(src); id != "" {
+		args = append(args, "--http-header-fields-append="+id)
+	}
 	cmd := exec.CommandContext(ctx, exe, append(args, "--", src)...)
 	sysproc.Background(cmd, true, sysproc.BelowNormalPriority)
 	if err := cmd.Run(); err != nil && ctx.Err() != nil {
