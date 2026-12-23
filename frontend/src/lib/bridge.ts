@@ -158,6 +158,15 @@ export function isMacOS(): boolean {
   return typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent);
 }
 
+export function isLinux(): boolean {
+  return getDesktopPlatform() === 'linux';
+}
+
+/** macOS or Linux: what only Windows has (RTX features, d3d11, file association) is not shown. */
+export function notWindows(): boolean {
+  return isMacOS() || isLinux();
+}
+
 /** Formats a primary shortcut label ("⌘K" on macOS, "Ctrl K" elsewhere). */
 export function modKbd(key: string): string {
   return isMacOS() ? `⌘${key}` : `Ctrl ${key}`;

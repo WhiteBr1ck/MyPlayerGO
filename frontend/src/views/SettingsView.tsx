@@ -1,6 +1,6 @@
 import React, { useMemo, useRef, useState } from 'react';
 import { useApp } from '../context/AppStore';
-import { desktopBridge, errorMessage, isMacOS, modKbd, type MetaProvider, type SettingsResetScope } from '../lib/bridge';
+import { desktopBridge, errorMessage, isLinux, isMacOS, modKbd, notWindows, type MetaProvider, type SettingsResetScope } from '../lib/bridge';
 import { resetMetaMisses, useScrapeStatus } from '../lib/meta';
 import { forgetCovers } from '../lib/folderCover';
 import { onSettingsSection, takeSettingsSection } from '../lib/settingsNav';
@@ -183,7 +183,7 @@ function buildShortcuts(tr: ReturnType<typeof useT>): { group: string; rows: [st
         [[tr('settings.shortcuts.keyRightClick')], tr('settings.shortcuts.playPause')],
         [[tr('settings.shortcuts.keyScroll')], tr('settings.shortcuts.volume')],
         [['Esc'], tr('settings.shortcuts.escClose')],
-        [[modKbd('S'), ...(isMacOS() ? [] : ['PrtSc'])], tr('settings.shortcuts.screenshot')],
+        [[modKbd('S'), ...(notWindows() ? [] : ['PrtSc'])], tr('settings.shortcuts.screenshot')],
         [[modKbd('W')], tr('settings.shortcuts.closePlayer')],
         [['S'], tr('skip.shortcut')],
       ],
@@ -1268,9 +1268,9 @@ const EnhanceSheet: React.FC<{ open: boolean; onClose: () => void; ext?: Extensi
     <ExtSheet open={open} onClose={onClose} ext={ext} subtitle={ext?.enabled === false ? tr('settings.lab.enhance.disabledSub') : tr('settings.lab.enhance.enabledSub')}>
       <SettingRow icon="sparkles" label={tr('settings.lab.ext.anime4kName')} description={tr('settings.lab.enhance.a4kInstalledDesc')} control={toggle('anime4k', tr('settings.lab.ext.anime4kName'))} />
       <SettingRow icon="film" label={tr('player.enhance.groupInterp')} description={tr('settings.lab.enhance.interpDesc')} control={toggle('interp', tr('player.enhance.groupInterp'))} />
-      <SettingRow icon="sun" label={tr('settings.lab.ext.sdr2hdrName')} description={tr('settings.lab.enhance.sdr2hdrDesc')} control={toggle('sdrToHdr', tr('settings.lab.ext.sdr2hdrName'))} />
-      <SettingRow icon="sliders" label={tr('settings.lab.ext.hdr2sdrName')} description={tr('settings.lab.enhance.hdr2sdrDesc')} last={isMacOS() && !ext?.installed} control={toggle('hdrToSdr', tr('settings.lab.ext.hdr2sdrName'))} />
-      {!isMacOS() && (
+      {!isLinux() && <SettingRow icon="sun" label={tr('settings.lab.ext.sdr2hdrName')} description={tr('settings.lab.enhance.sdr2hdrDesc')} control={toggle('sdrToHdr', tr('settings.lab.ext.sdr2hdrName'))} />}
+      <SettingRow icon="sliders" label={tr('settings.lab.ext.hdr2sdrName')} description={tr('settings.lab.enhance.hdr2sdrDesc')} last={notWindows() && !ext?.installed} control={toggle('hdrToSdr', tr('settings.lab.ext.hdr2sdrName'))} />
+      {!notWindows() && (
         <SettingRow
           icon="gauge"
           label={tr('settings.lab.ext.rtxName')}
@@ -1663,7 +1663,8 @@ const FallbackFontSelect: React.FC<{ value: string; onChange: (v: string) => voi
   const tr = useT();
   const locale = useLocale();
   const { isDesktop, fontFolders } = useApp();
-  const mac = isMacOS();
+  // The fonts this system has (Windows offers a fixed few).
+  const mac = notWindows();
   const [macFonts, setMacFonts] = useState<{ family: string; label: string }[]>([]);
   React.useEffect(() => {
     if (!mac) return;
@@ -1686,7 +1687,7 @@ const FallbackFontSelect: React.FC<{ value: string; onChange: (v: string) => voi
       return list;
     }
     const base =
-      macFonts.length > 0
+      macFonts.length > 0 || isLinux()
         ? macFonts.map((f) => ({ value: f.family, label: f.label, font: f.family }))
         : [
             { value: 'PingFang SC', label: locale === 'en-US' ? 'PingFang SC' : '苹方-简', font: 'PingFang SC' },
@@ -1828,7 +1829,7 @@ export const SettingsView: React.FC = () => {
     }
   };
 
-  const filteredExtensions = useMemo(() => extensions.filter((e) => (extCategory === 'all' || e.category === extCategory) && !(isMacOS() && e.id === NV_INTERP_ID)), [extensions, extCategory]);
+  const filteredExtensions = useMemo(() => extensions.filter((e) => (extCategory === 'all' || e.category === extCategory) && !(notWindows() && e.id === NV_INTERP_ID)), [extensions, extCategory]);
   const onReset = () => setResetSeq((n) => n + 1);
 
   // One section's page: the one shown, and the hidden copies the search reads.
@@ -1840,7 +1841,7 @@ export const SettingsView: React.FC = () => {
               <SettingRow
                 icon="sun"
                 label={tr('settings.appearance.modeLabel')}
-                description={tr(isMacOS() ? 'settings.appearance.modeDescMac' : 'settings.appearance.modeDesc')}
+                description={tr(isMacOS() ? 'settings.appearance.modeDescMac' : isLinux() ? 'settings.appearance.modeDescLinux' : 'settings.appearance.modeDesc')}
                 control={
                   <Segmented<ThemePreference>
                     value={settings.theme}
@@ -1864,28 +1865,30 @@ export const SettingsView: React.FC = () => {
               </div>
             </SettingGroup>
             <SettingGroup title={tr('settings.appearance.groupConsistency')}>
-              <SettingRow
-                icon="window-frame"
-                label={tr('settings.appearance.materialLabel')}
-                description={
-                  settings.windowMaterial === 'system'
-                    ? tr(isMacOS() ? 'settings.appearance.materialSystemDescMac' : 'settings.appearance.materialSystemDesc')
-                    : tr(isMacOS() ? 'settings.appearance.materialSolidDescMac' : 'settings.appearance.materialSolidDesc')
-                }
-                control={
-                  <Segmented<'solid' | 'system'>
-                    value={settings.windowMaterial}
-                    onChange={(windowMaterial) => {
-                      updateSettings({ windowMaterial });
-                      if (isDesktop) showToast(tr('toast.restartToApply'));
-                    }}
-                    options={[
-                      { value: 'solid', label: tr('settings.appearance.materialSolid') },
-                      { value: 'system', label: tr('settings.appearance.materialSystem') },
-                    ]}
-                  />
-                }
-              />
+              {!isLinux() && (
+                <SettingRow
+                  icon="window-frame"
+                  label={tr('settings.appearance.materialLabel')}
+                  description={
+                    settings.windowMaterial === 'system'
+                      ? tr(isMacOS() ? 'settings.appearance.materialSystemDescMac' : 'settings.appearance.materialSystemDesc')
+                      : tr(isMacOS() ? 'settings.appearance.materialSolidDescMac' : 'settings.appearance.materialSolidDesc')
+                  }
+                  control={
+                    <Segmented<'solid' | 'system'>
+                      value={settings.windowMaterial}
+                      onChange={(windowMaterial) => {
+                        updateSettings({ windowMaterial });
+                        if (isDesktop) showToast(tr('toast.restartToApply'));
+                      }}
+                      options={[
+                        { value: 'solid', label: tr('settings.appearance.materialSolid') },
+                        { value: 'system', label: tr('settings.appearance.materialSystem') },
+                      ]}
+                    />
+                  }
+                />
+              )}
               <SettingRow
                 icon="activity"
                 label={tr('settings.appearance.motionLabel')}
@@ -1947,7 +1950,7 @@ export const SettingsView: React.FC = () => {
                 description={tr(isMacOS() ? 'settings.general.closeToTrayDescMac' : 'settings.general.closeToTrayDesc')}
                 control={<Switch checked={settings.closeToTray} onChange={(closeToTray) => updateSettings({ closeToTray })} ariaLabel={tr(isMacOS() ? 'settings.general.closeToTrayLabelMac' : 'settings.general.closeToTrayLabel')} />}
               />
-              {!isMacOS() && (
+              {!notWindows() && (
                 <SettingRow icon="link" label={tr('settings.general.fileAssocLabel')} description={tr('settings.general.fileAssocDesc')} control={<Switch checked={settings.fileAssociation} onChange={(fileAssociation) => updateSettings({ fileAssociation })} ariaLabel={tr('settings.general.fileAssocLabel')} />} />
               )}
               <SettingRow
@@ -1999,7 +2002,17 @@ export const SettingsView: React.FC = () => {
                 icon="gauge"
                 label={tr('settings.playback.hwdecLabel')}
                 control={
-                  isMacOS() ? (
+                  isLinux() ? (
+                    <Select<typeof settings.hwdecMode>
+                      ariaLabel={tr('settings.playback.hwdecLabel')}
+                      value={settings.hwdecMode === 'software' ? 'software' : 'auto'}
+                      onChange={(hwdecMode) => updateSettings({ hwdecMode })}
+                      options={[
+                        { value: 'auto', label: tr('settings.playback.hwdecAuto'), hint: tr('settings.playback.hwdecRec') },
+                        { value: 'software', label: tr('settings.playback.hwdecOff'), hint: tr('settings.playback.hwdecCompat') },
+                      ]}
+                    />
+                  ) : isMacOS() ? (
                     <Select<typeof settings.hwdecMode>
                       ariaLabel={tr('settings.playback.hwdecLabel')}
                       value={
@@ -2154,7 +2167,7 @@ export const SettingsView: React.FC = () => {
                 }}
                 className="hairline-b flex items-center gap-2 p-3"
               >
-                <TextField containerClassName="flex-1" mono value={newFontPath} onChange={(e) => setNewFontPath(e.target.value)} placeholder={tr(isMacOS() ? 'settings.fonts.folderPlaceholderMac' : 'settings.fonts.folderPlaceholder')} />
+                <TextField containerClassName="flex-1" mono value={newFontPath} onChange={(e) => setNewFontPath(e.target.value)} placeholder={tr(isMacOS() ? 'settings.fonts.folderPlaceholderMac' : isLinux() ? 'settings.fonts.folderPlaceholderLinux' : 'settings.fonts.folderPlaceholder')} />
                 {isDesktop && (
                   <Button icon="folder-open" onClick={() => void pickAndAddFontFolder()}>
                     {tr('settings.fonts.choose')}

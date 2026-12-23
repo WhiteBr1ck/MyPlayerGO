@@ -1,6 +1,6 @@
 import { useApp } from '../context/AppStore';
 import { useT } from '../i18n';
-import { desktopBridge, errorMessage, getDesktopPlatform, isMacOS } from '../lib/bridge';
+import { desktopBridge, errorMessage, getDesktopPlatform, isLinux, isMacOS } from '../lib/bridge';
 import { REMOTE_FS, playablePath, readablePath } from '../lib/servers';
 import { copyText, type MenuEntry } from './ui/ContextMenu';
 import type { MediaItem, MountServer, SidebarPin } from '../types/app';
@@ -114,7 +114,7 @@ export function useItemMenus() {
       ...(local
         ? [
             {
-              label: isMacOS() ? t('menus.revealInFinder') : t('menus.revealInExplorer'),
+              label: t(isMacOS() ? 'menus.revealInFinder' : isLinux() ? 'menus.revealInFileManager' : 'menus.revealInExplorer'),
               icon: 'folder-open' as const,
               onSelect: () => void desktopBridge.revealInExplorer(item.path).catch((e) => showToast(errorMessage(e))),
             },
