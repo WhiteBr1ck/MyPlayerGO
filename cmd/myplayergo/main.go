@@ -178,7 +178,7 @@ func main() {
 			MinWidth:        960,
 			MinHeight:       620,
 			TitleBarStyle:   mygo.TitleBarHidden,
-			TitleBarHeight:  46,
+			TitleBarHeight:  service.LibraryTitleBar,
 			BackgroundColor: service.WindowBackground(theme),
 			StateKey:        service.WindowKey("main"),
 			// Shown once the page has painted (OnReadyToShow below).

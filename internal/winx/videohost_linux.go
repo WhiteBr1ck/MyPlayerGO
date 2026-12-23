@@ -152,7 +152,20 @@ func xwindow(gtkWindow uintptr) (xproto.Window, error) {
 
 // TitleButtonsCSS draws the title buttons of windows marked by TitleButtons for
 // a dark or a light title bar, whatever the desktop's theme.
+//
+// Their places are the page's: circles of 34 px in steps of 41, as its round
+// buttons, the outermost as far from the top as from the side: 36 px in the
+// library, on the line of its top bar, and 25 in the player. GTK's bar would
+// also keep room for a title it doesn't have. (MainApp's Header, PlayerChrome.)
 const TitleButtonsCSS = `
+window.mpg-round headerbar.mygo-window-controls { padding: 0; }
+window.mpg-round headerbar.mygo-window-controls .title { padding: 0; margin: 0; font-size: 0; }
+window.mpg-round headerbar.mygo-window-controls button { min-width: 34px; min-height: 34px; padding: 0; margin: 0 4px 0 3px; border-width: 0; border-radius: 17px; }
+window.mpg-main headerbar.mygo-window-controls { padding-top: 7px; }
+window.mpg-main headerbar.mygo-window-controls.left { padding-left: 16px; }
+window.mpg-main headerbar.mygo-window-controls.right { padding-right: 15px; }
+window.mpg-player headerbar.mygo-window-controls.left { padding-left: 5px; }
+window.mpg-player headerbar.mygo-window-controls.right { padding-right: 4px; }
 window.mpg-light headerbar.mygo-window-controls button { color: #1c1c1e; background: none; border-color: transparent; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; }
 window.mpg-light headerbar.mygo-window-controls button:hover { background: rgba(0,0,0,.08); }
 window.mpg-light headerbar.mygo-window-controls button:active { background: rgba(0,0,0,.14); }
@@ -160,7 +173,11 @@ window.mpg-light headerbar.mygo-window-controls button:backdrop { color: rgba(0,
 window.mpg-dark headerbar.mygo-window-controls button { color: #fff; background: none; border-color: transparent; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; }
 window.mpg-dark headerbar.mygo-window-controls button:hover { background: rgba(255,255,255,.14); }
 window.mpg-dark headerbar.mygo-window-controls button:active { background: rgba(255,255,255,.22); }
-window.mpg-dark headerbar.mygo-window-controls button:backdrop { color: rgba(255,255,255,.6); }`
+window.mpg-dark headerbar.mygo-window-controls button:backdrop { color: rgba(255,255,255,.6); }
+window.mpg-film headerbar.mygo-window-controls.right button { color: #fff; background: none; border-color: transparent; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; }
+window.mpg-film headerbar.mygo-window-controls.right button:hover { background: rgba(255,255,255,.14); }
+window.mpg-film headerbar.mygo-window-controls.right button:active { background: rgba(255,255,255,.22); }
+window.mpg-film headerbar.mygo-window-controls.right button:backdrop { color: rgba(255,255,255,.6); }`
 
 // TitleButtons marks a GtkWindow for TitleButtonsCSS: tone is "dark", "light",
 // or "" for the desktop's own look. UI thread only.
@@ -176,6 +193,20 @@ func TitleButtons(gtkWindow uintptr, tone string) {
 			gdkCalls.dropClass(s, "mpg-"+t)
 		}
 	}
+}
+
+// FilmButtons draws the title buttons over the library's canvas for a film's
+// dark page. Those on the left lie on the sidebar, which stays as it is. UI
+// thread only.
+func FilmButtons(gtkWindow uintptr, on bool) {
+	if gtkWindow == 0 || loadGDK() != nil {
+		return
+	}
+	set := gdkCalls.dropClass
+	if on {
+		set = gdkCalls.addClass
+	}
+	set(gdkCalls.style(gtkWindow), "mpg-film")
 }
 
 // ShowWithoutFocus keeps window managers from giving a GtkWindow the keyboard

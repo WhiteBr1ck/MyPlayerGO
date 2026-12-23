@@ -7,7 +7,7 @@ import { PlayerCard, fmtSpeed } from './PlayerCards';
 import { BusySpinner, ScrubBubble } from './PopupLayerView';
 import { setStatsOpen, splashFormat, statsOpen, usePopupSender, useStatsOpen, type BusyState, type CardKind, type PopupMessage, type ScrubPreview } from './popupLayer';
 import { currentTime, useTicker, type PlayerController } from './usePlayer';
-import { desktopBridge, hasModKey, isMacOS, modKbd } from '../../lib/bridge';
+import { desktopBridge, hasModKey, isLinux, isMacOS, modKbd } from '../../lib/bridge';
 import { featuresFromSnapshot } from '../../lib/features';
 import { useLogo } from '../../lib/logo';
 import { FeatureBadges } from '../FeatureBadges';
@@ -994,8 +994,8 @@ export const PlayerChrome: React.FC<{
       className="app-drag player-bar player-bar-top relative z-20 flex shrink-0 items-center gap-3 pl-4"
       style={{
         height: TOP_H,
-        paddingLeft: surface === 'unified' ? 'calc(var(--mygo-titlebar-inset-left, 0px) + 16px)' : undefined,
-        paddingRight: surface === 'window' ? 'calc(var(--mygo-titlebar-inset-right, 138px) + 12px)' : surface === 'unified' ? 'calc(var(--mygo-titlebar-inset-right, 0px) + 12px)' : 12,
+        paddingLeft: desktopWin ? 'calc(var(--mygo-titlebar-inset-left, 0px) + 16px)' : undefined,
+        paddingRight: isLinux() && desktopWin ? 'calc(max(4px, var(--mygo-titlebar-inset-right, 0px)) + 12px)' : surface === 'window' ? 'calc(var(--mygo-titlebar-inset-right, 138px) + 12px)' : surface === 'unified' ? 'calc(var(--mygo-titlebar-inset-right, 0px) + 12px)' : 12,
       }}
       data-tip-mode={tipMode}
       {...hover}

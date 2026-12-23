@@ -207,10 +207,7 @@ func (a *AppAPI) SetTheme(theme string) {
 	a.mu.Unlock()
 	if mw != nil {
 		// A film's dark page keeps its light buttons.
-		if a.captionDark.Load() {
-			src = mygo.ThemeDark
-		}
-		windowButtonsTheme(mw, src)
+		captionTheme(mw, src, a.captionDark.Load())
 	}
 	// The music screen follows the theme (also the OS theme, under 系统:
 	// the library page calls this again when it changes).

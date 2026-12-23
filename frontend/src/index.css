@@ -102,6 +102,9 @@
    lies 8px inside, so the corners beside them take the rest. */
 html[data-platform="linux"] main.surface-canvas { border-top-right-radius: 5px; border-bottom-right-radius: 5px; }
 
+/* Beside the player's title buttons there: one of them (internal/winx, TitleButtonsCSS). */
+html[data-platform="linux"] .player-caption-btn { width: 34px; height: 34px; margin-right: -8px; border-radius: 17px; }
+
 /* ---------- Progressive blur ---------- */
 /* Under the floating top bar: bands of blur, strongest at the top, each
    faded in and out by a mask so the blur eases from 24px to nothing. */

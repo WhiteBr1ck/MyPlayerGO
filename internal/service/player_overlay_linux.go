@@ -44,7 +44,7 @@ func beforeOverlayShows(w *mygo.Window) {
 // libraryWindowMade rounds the library window and gives its page the mouse's back button, as the
 // event it knows it by (lib/back.ts).
 func libraryWindowMade(w *mygo.Window) {
-	roundWindow(w, "main", 46)
+	roundWindow(w, "main", LibraryTitleBar)
 	mygo.RunOnMain(func() {
 		winx.OnBackButton(w.NativeHandle(), func() {
 			go func() {
@@ -55,6 +55,10 @@ func libraryWindowMade(w *mygo.Window) {
 		})
 	})
 }
+
+// LibraryTitleBar is the height of the library's bar of title buttons: down to
+// the end of the page's own top bar, which begins 7 px under the window's edge.
+const LibraryTitleBar = 65
 
 // roundWindow gives a window of ours round corners and a shadow, before it
 // shows.
@@ -68,7 +72,7 @@ func roundWindow(w *mygo.Window, window string, titleBarHeight int32) {
 	}
 	restored := hadState(WindowKey(window))
 	mygo.RunOnMain(func() {
-		winx.RoundWindow(w.NativeHandle(), restored, window != "player" || !playerTransparent)
+		winx.RoundWindow(w.NativeHandle(), window, restored, window != "player" || !playerTransparent)
 		winx.OwnTitleButtons(w.NativeHandle(), titleBarHeight, func(start, end int32) {
 			// As mygo tells the page of its own, which are none here.
 			room.Store(fmt.Sprintf("for (const [k, v] of [['left', %d], ['right', %d]]) document.documentElement.style.setProperty('--mygo-titlebar-inset-' + k, v + 'px', 'important'); 1", start, end))
@@ -146,4 +150,11 @@ func windowButtonsTheme(w *mygo.Window, t mygo.ThemeSource) {
 	titleButtonsOnce.Do(setWindowCSS)
 	tone := map[mygo.ThemeSource]string{mygo.ThemeDark: "dark", mygo.ThemeLight: "light"}[t]
 	mygo.RunOnMain(func() { winx.TitleButtons(w.NativeHandle(), tone) })
+}
+
+// captionTheme draws the library's title buttons for the app's theme, or for a
+// film's dark page.
+func captionTheme(w *mygo.Window, app mygo.ThemeSource, film bool) {
+	windowButtonsTheme(w, app)
+	mygo.RunOnMain(func() { winx.FilmButtons(w.NativeHandle(), film) })
 }

@@ -28,3 +28,15 @@ func fullScreenBounds(w *mygo.Window) mygo.Rectangle { return w.Bounds() }
 
 // WindowKey is the StateKey of a window.
 func WindowKey(name string) string { return name }
+
+// LibraryTitleBar is the height of the library window's title bar.
+const LibraryTitleBar = 46
+
+// captionTheme draws the library's title buttons for the app's theme, or for a
+// film's dark page.
+func captionTheme(w *mygo.Window, app mygo.ThemeSource, film bool) {
+	if film {
+		app = mygo.ThemeDark
+	}
+	windowButtonsTheme(w, app)
+}

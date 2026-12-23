@@ -119,16 +119,20 @@ func loadRound() error {
 		}
 		g.onDraw = purego.NewCallback(func(page, cr, _ uintptr) uintptr { return drawPage(page, cr) })
 		g.onState = purego.NewCallback(func(window, _, _ uintptr) uintptr { measureFrame(window); return 0 })
-		g.onSize = purego.NewCallback(func(window, _, _ uintptr) uintptr { measureFrame(window); return 0 })
+		g.onSize = purego.NewCallback(func(window, _, _ uintptr) uintptr {
+			tightenBars(window) // mygo makes new ones when the desktop's layout changes
+			measureFrame(window)
+			return 0
+		})
 		g.onDestroy = purego.NewCallback(func(window, _ uintptr) uintptr { frames.Delete(window); forgetBars(window); return 0 })
 	})
 	return g.err
 }
 
 // RoundWindow gives a GtkWindow with a page round corners, a shadow and a
-// hairline. restored: it has the size it was closed with. opaque: nothing
+// hairline. name goes into its style class (mpg-<name>). restored: it has the size it was closed with. opaque: nothing
 // under its page is to be seen. UI thread, before the window shows.
-func RoundWindow(gtkWindow uintptr, restored, opaque bool) {
+func RoundWindow(gtkWindow uintptr, name string, restored, opaque bool) {
 	if gtkWindow == 0 || loadRound() != nil {
 		return
 	}
@@ -144,6 +148,8 @@ func RoundWindow(gtkWindow uintptr, restored, opaque bool) {
 	}
 	g.paintable(gtkWindow, false) // on a transparent one GTK would draw no frame
 	gdkCalls.addClass(gdkCalls.style(gtkWindow), "mpg-round")
+	gdkCalls.addClass(gdkCalls.style(gtkWindow), "mpg-"+name)
+	tightenBars(gtkWindow)
 	frames.Store(gtkWindow, &frame{opaque: opaque})
 	if restored && !onWayland {
 		// On X11 mygo remembers the size with the shadow, and GTK takes it

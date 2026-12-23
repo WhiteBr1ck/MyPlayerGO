@@ -33,7 +33,7 @@ import { TicketHost } from './components/ticket/TicketSheet';
 import { AgentHost } from './components/AgentHost';
 import { OnboardingHost } from './components/Onboarding';
 import { t, useT } from './i18n';
-import { modKbd } from './lib/bridge';
+import { isLinux, modKbd } from './lib/bridge';
 import type { HomeStyle, MountServer } from './types/app';
 
 /** The home page's title doubles as its style switch: the app's own
@@ -151,7 +151,15 @@ const Header: React.FC = () => {
   return (
     <header
       className="app-drag absolute inset-x-0 top-0 z-30 flex h-[58px] items-center gap-4 pr-4 pl-6"
-      style={{ paddingRight: isDesktop ? 'max(16px, calc(var(--mygo-titlebar-inset-right, 138px) + 8px))' : undefined }}
+      style={
+        isLinux()
+          ? {
+              // The title buttons go on with the round ones, in the same steps
+              // (internal/winx, TitleButtonsCSS).
+              paddingRight: 'max(12px, calc(var(--mygo-titlebar-inset-right, 0px) - 3px))',
+            }
+          : { paddingRight: isDesktop ? 'max(16px, calc(var(--mygo-titlebar-inset-right, 138px) + 8px))' : undefined }
+      }
     >
       <ProgressiveBlur />
       {nav === 'home' ? (

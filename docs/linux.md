@@ -116,6 +116,10 @@ and its text as sharp as before.
   sees it by their place.
 - KWin offers to draw title bars on Wayland, and mygo leaves the buttons to it.
   Ours has its own (`ownbuttons_linux.go`).
+- The title buttons go on with the page's round buttons: the same line, 34 px
+  circles in steps of 41, the outermost as far from the top as from the side
+  (`TitleButtonsCSS`, `Header` in `MainApp.tsx`). Buttons on the left, where the
+  desktop has them, get a strip of the sidebar.
 - mygo saves an X11 window's size with the shadow: it is taken off again. The two
   ways keep places of their own.
 
