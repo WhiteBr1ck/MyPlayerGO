@@ -180,7 +180,7 @@ func main() {
 			TitleBarStyle:   mygo.TitleBarHidden,
 			TitleBarHeight:  46,
 			BackgroundColor: service.WindowBackground(theme),
-			StateKey:        "main",
+			StateKey:        service.WindowKey("main"),
 			// Shown once the page has painted (OnReadyToShow below).
 			Hidden: true,
 		}

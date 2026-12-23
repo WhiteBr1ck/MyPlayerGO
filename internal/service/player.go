@@ -116,7 +116,13 @@ func (a *AppAPI) onMpvOSD(w, h int) {
 	ps := a.playerShell()
 	ps.mu.Lock()
 	on, g, cw, ch := ps.curtainOn, ps.curtainGen, int(ps.curtainW), int(ps.curtainH)
+	host := ps.host
 	ps.mu.Unlock()
+	if on && host != nil && runtime.GOOS == "linux" {
+		// The window's shadow comes and goes a moment after its size.
+		hw, hh := host.Size()
+		cw, ch = int(hw), int(hh)
+	}
 	if on && abs(w-cw) <= 2 && abs(h-ch) <= 2 {
 		// mpv reports the size as it reconfigures; its first frame at it
 		// follows within a frame or two.
@@ -194,12 +200,14 @@ func (a *AppAPI) ensurePlayerWindow(title string) (*mygo.Window, *winx.VideoHost
 		TitleBarStyle:   mygo.TitleBarHidden,
 		TitleBarHeight:  playerTitleBarHeight,
 		BackgroundColor: "#0b0b0d",
-		StateKey:        "player",
+		StateKey:        WindowKey("player"),
 		Transparent:     playerTransparent,
+		Hidden:          playerHidden,
 	})
 	// Windows' own caption buttons (with Windows 11's snap layouts), dark to
 	// match the player's bar whatever the system theme.
 	windowButtonsTheme(w, mygo.ThemeDark)
+	roundWindow(w, "player", playerTitleBarHeight)
 
 	var host *winx.VideoHost
 	var herr error
@@ -240,6 +248,9 @@ func (a *AppAPI) ensurePlayerWindow(title string) (*mygo.Window, *winx.VideoHost
 	in := ps.insets
 	ps.mu.Unlock()
 	host.SetInsets(in)
+	if playerHidden {
+		w.Show()
+	}
 	if !playerNeedsOverlay {
 		stopFS := winx.ObserveFullScreen(w.NativeHandle(), a.onPlayerFullscreenPhase)
 		ps.mu.Lock()
@@ -450,7 +461,7 @@ func (a *AppAPI) placePopupLayer() {
 	if fs || mode == "off" || mode == "" || w == nil || overlay == nil || overlay.IsDestroyed() {
 		return
 	}
-	cb := w.ContentBounds()
+	cb := pageBounds(w)
 	r := mygo.Rectangle{
 		X:      cb.X + int(in.Left),
 		Y:      cb.Y + int(in.Top),
@@ -633,7 +644,7 @@ func (a *AppAPI) onPlayerFullscreen(on bool) {
 	}
 	if overlay != nil && !overlay.IsDestroyed() && w != nil {
 		if on {
-			overlay.SetBounds(w.Bounds())
+			overlay.SetBounds(fullScreenBounds(w))
 			overlay.Show()
 			overlay.Focus()
 		} else {

@@ -129,6 +129,7 @@ func newWaylandHost(parent uintptr) (*waylandHost, error) {
 	for signal, fn := range map[string]uintptr{"map": g.onMap, "size-allocate": g.onSize, "unmap": g.onUnmap, "destroy": g.onDestroy} {
 		gdkCalls.connect(parent, signal, fn, lastHost, 0, 1 /* after */)
 	}
+	onFrameChange(parent, v.layout)
 	v.layout()
 	return v, nil
 }
@@ -158,17 +159,23 @@ func (v *waylandHost) layout() {
 	}
 	var a [4]int32
 	g.alloc(win, &a)
+	m := FrameMargin(win)
+	a = [4]int32{a[0] + m[0], a[1] + m[1], a[2] - m[0] - m[2], a[3] - m[1] - m[3]}
+	round := int32(0)
+	if m != [4]int32{} {
+		round = CornerRadius
+	}
 	x, y, w, h := surfaceRect(a[2], a[3], 1, in)
 	v.mu.Lock()
 	v.w, v.h = w, h
 	v.mu.Unlock()
-	v.host.SetWindow(surface, a[0], a[1], a[2], a[3])
+	v.host.SetWindow(surface, wlhost.Rect{X: a[0], Y: a[1], W: a[2], H: a[3]}, round)
 	v.host.SetVideo(wlhost.Rect{X: x, Y: y, W: w, H: h})
 	v.host.Show(show)
 	g.redraw(win)
 }
 
-func (v *waylandHost) noWindow() { v.host.SetWindow(0, 0, 0, 1, 1) }
+func (v *waylandHost) noWindow() { v.host.SetWindow(0, wlhost.Rect{}, 0) }
 
 func (v *waylandHost) change(f func()) {
 	v.mu.Lock()

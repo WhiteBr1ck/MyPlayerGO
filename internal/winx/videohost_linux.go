@@ -235,6 +235,7 @@ func StartWindowDrag(hwnd uintptr) {
 type x11Host struct {
 	mu     sync.Mutex
 	conn   *xgb.Conn
+	gtk    uintptr
 	win    xproto.Window
 	parent xproto.Window
 	// scale is the window's whole-number scale factor: insets are in the
@@ -293,7 +294,13 @@ func newX11Host(parent uintptr) (*x11Host, error) {
 			}
 		}
 	}()
-	return &x11Host{conn: conn, win: id, parent: pw, scale: float64(max(gdkCalls.scale(parent), 1))}, nil
+	v := &x11Host{conn: conn, gtk: parent, win: id, parent: pw, scale: float64(max(gdkCalls.scale(parent), 1))}
+	onFrameChange(parent, func() {
+		v.mu.Lock()
+		defer v.mu.Unlock()
+		v.layout()
+	})
+	return v, nil
 }
 
 // Size is the surface's size in pixels.
@@ -376,7 +383,9 @@ func (v *x11Host) layout() {
 	if err != nil {
 		return
 	}
-	x, y, w, h := surfaceRect(int32(g.Width), int32(g.Height), v.scale, v.insets)
+	in, m := v.insets, FrameMargin(v.gtk)
+	in.Left, in.Top, in.Right, in.Bottom = in.Left+float64(m[0]), in.Top+float64(m[1]), in.Right+float64(m[2]), in.Bottom+float64(m[3])
+	x, y, w, h := surfaceRect(int32(g.Width), int32(g.Height), v.scale, in)
 	if w == v.w && h == v.h {
 		xproto.ConfigureWindow(v.conn, v.win, xproto.ConfigWindowX|xproto.ConfigWindowY|xproto.ConfigWindowStackMode,
 			[]uint32{uint32(x), uint32(y), xproto.StackModeAbove})

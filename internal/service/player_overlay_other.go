@@ -9,6 +9,7 @@ const (
 	playerNeedsOverlay = true
 	playerNeedsCurtain = true
 	playerTransparent  = false
+	playerHidden       = false
 )
 
 func windowButtonsTheme(w *mygo.Window, t mygo.ThemeSource) { w.SetWindowButtonsTheme(t) }
@@ -16,3 +17,12 @@ func windowButtonsTheme(w *mygo.Window, t mygo.ThemeSource) { w.SetWindowButtons
 func beforeOverlayShows(*mygo.Window) {}
 
 func libraryWindowMade(*mygo.Window) {}
+
+func roundWindow(*mygo.Window, string, int32) {}
+
+func pageBounds(w *mygo.Window) mygo.Rectangle { return w.ContentBounds() }
+
+func fullScreenBounds(w *mygo.Window) mygo.Rectangle { return w.Bounds() }
+
+// WindowKey is the StateKey of a window.
+func WindowKey(name string) string { return name }

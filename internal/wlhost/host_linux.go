@@ -67,15 +67,16 @@ type Host struct {
 	own      map[string]uintptr // our own objects, by interface
 
 	// The window.
-	parent     uintptr // its wl_surface
-	x, y, w, h int32   // the page in it
-	video      Rect    // the picture in the page
-	shown      bool
-	back       backdrop
-	dot        uintptr // its wl_buffer
-	limbo      uintptr // what mpv's surface is part of without a window
-	sub        uintptr // mpv's subsurface
-	top        *object // mpv's xdg_toplevel
+	parent uintptr // its wl_surface
+	page   Rect    // the page in it
+	round  int32   // the radius of its corners
+	video  Rect    // the picture in the page
+	shown  bool
+	back   backdrop
+	dot    uintptr // its wl_buffer
+	limbo  uintptr // what mpv's surface is part of without a window
+	sub    uintptr // mpv's subsurface
+	top    *object // mpv's xdg_toplevel
 }
 
 // Rect is a rectangle in the window's own units.

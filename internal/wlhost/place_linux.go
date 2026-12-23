@@ -10,8 +10,10 @@ import (
 // What is here takes effect with the window's next frame, as Wayland has it:
 // after each of these calls the window has to be drawn anew.
 
-// SetWindow says where the page is in the window's surface.
-func (h *Host) SetWindow(surface uintptr, x, y, w, hh int32) {
+// SetWindow says where the page is in the window's surface. round is the radius
+// of its corners: the backdrop keeps out of them, and the page's bars cover
+// what it leaves.
+func (h *Host) SetWindow(surface uintptr, page Rect, round int32) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed {
@@ -22,7 +24,8 @@ func (h *Host) SetWindow(surface uintptr, x, y, w, hh int32) {
 		h.dropBackdrop()
 		h.parent = surface
 	}
-	h.x, h.y, h.w, h.h = x, y, max(w, 1), max(hh, 1)
+	page.W, page.H = max(page.W, 1), max(page.H, 1)
+	h.page, h.round = page, round
 	h.place()
 }
 
@@ -66,8 +69,8 @@ func (h *Host) place() {
 		h.do(b.surface, "wl_surface", "attach", h.pixel(), int32(0), int32(0))
 		h.do(b.surface, "wl_surface", "damage_buffer", int32(0), int32(0), int32(1), int32(1))
 	}
-	h.do(b.sub, "wl_subsurface", "set_position", h.x, h.y)
-	h.do(b.port, "wp_viewport", "set_destination", h.w, h.h)
+	h.do(b.sub, "wl_subsurface", "set_position", h.page.X, h.page.Y+h.round)
+	h.do(b.port, "wp_viewport", "set_destination", h.page.W, max(h.page.H-2*h.round, 1))
 	h.do(b.surface, "wl_surface", "commit") // kept until the window's own
 	h.do(b.sub, "wl_subsurface", "place_below", h.parent)
 	if h.top == nil {
@@ -75,7 +78,7 @@ func (h *Host) place() {
 	}
 	s := h.top.surface.proxy
 	h.attach(h.parent)
-	h.do(h.sub, "wl_subsurface", "set_position", h.x+h.video.X, h.y+h.video.Y)
+	h.do(h.sub, "wl_subsurface", "set_position", h.page.X+h.video.X, h.page.Y+h.video.Y)
 	if h.shown {
 		h.do(h.sub, "wl_subsurface", "place_below", h.parent)
 		h.do(b.sub, "wl_subsurface", "place_below", s)

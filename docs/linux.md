@@ -41,6 +41,11 @@ program; a package keeps it in `$XDG_DATA_HOME/MyPlayerGO`
 
 ## How the picture gets into the window
 
+Two ways, chosen at the start (`hdrDesktop` in `cmd/myplayergo/platform_linux.go`):
+X11 everywhere, and Wayland itself where a screen is in HDR mode.
+
+### X11
+
 `internal/winx/videohost_linux.go`: a child X11 window of the player window,
 which a separate mpv process draws into (`--wid`), as on Windows. Its input shape
 is empty, so the mouse reaches the page under it. The controls over the picture
@@ -68,32 +73,84 @@ are the same transparent overlay window as on Windows.
   library.
 
 `runtime/mpv/mpv` is a small script: it tells the bundled libraries where the
-system keeps fonts, video drivers and certificates.
+system keeps fonts, video drivers, keyboard layouts and certificates.
+
+### HDR: Wayland
+
+X11 and XWayland carry no HDR. The app asks the compositor about its screens
+over color-management-v1 (KDE Plasma 6, GNOME 48 and newer). With one in HDR
+mode, and on a Wayland desktop without X11, GTK runs on Wayland and the player
+is one window: the page, see-through over the picture as on macOS
+(`unified=1`), and mpv's surface under it.
+
+- A Wayland surface can only be part of another of the same connection, and mpv
+  is another process. So `internal/wlhost` is a small Wayland server in the app:
+  mpv connects to it, and its requests go on over GTK's connection, one for one,
+  the events back. Buffers pass as file descriptors, uncopied; what mpv says of
+  its colours (PQ, BT.2020, the film's or the screen's brightness) passes as it
+  is. mpv, Mesa, GTK and WebKitGTK are not patched.
+- The server makes mpv's window itself (xdg_wm_base): a subsurface under the
+  page, of the size the page leaves. mpv gets no input.
+- It mends what differs from a window of mpv's own: it holds back the screens
+  the surface is on until its first frame, repeats the size with a new scale,
+  keeps the surface in an unseen one while the window is hidden, and completes
+  the description of SDR screens where the compositor leaves out their
+  brightness (Mutter 48).
+- A protocol error of mpv's would end the app too: the connection is shared.
+  Sizes a compositor would refuse are dropped.
+- `protocol_linux.go` is made by `internal/wlhost/gen` from the protocol files.
+- `MYPLAYERGO_HDR=0` keeps X11, `MYPLAYERGO_HDR=1` takes Wayland whatever the
+  screen says, and tells on the terminal why it can't. HDR turned on or off while
+  the app runs changes the picture at once on Wayland; from X11 it takes a restart.
+
+## Windows
+
+`internal/winx/round_linux.go`: 12 px corners, a hairline and a shadow. GTK draws
+the frame as for GNOME's apps, in a margin that window managers leave out of the
+window's place and size and that lets the mouse through, but for its inner 10 px,
+which resize. The page is cut to the corners as GTK paints it; it stays opaque
+and its text as sharp as before.
+
+- Square, without a shadow: maximised, tiled, full screen, and without a
+  compositor. KWin and Xfce don't tell X11 windows that they are tiled; the app
+  sees it by their place.
+- KWin offers to draw title bars on Wayland, and mygo leaves the buttons to it.
+  Ours has its own (`ownbuttons_linux.go`).
+- mygo saves an X11 window's size with the shadow: it is taken off again. The two
+  ways keep places of their own.
 
 ## Not there
 
-- HDR output: HDR and Dolby Vision are tone mapped. SDR to HDR, the HDR badge,
-  RTX and NVIDIA interpolation are not offered.
+- HDR output on X11: HDR and Dolby Vision are tone mapped, and SDR to HDR and the
+  HDR badge are not offered there. RTX and NVIDIA interpolation: nowhere.
 - Updates are only announced, with the release page.
 - Without a compositor (a bare i3 or Openbox) the overlay is not transparent:
   controls and cards cover the picture in black.
 - Without a tray (GNOME without its AppIndicator extension), closing the window
   quits even with 关闭窗口时最小化到托盘 on.
-- 蓝光菜单 has no Linux package: its entry says 待发布.
-- 网盘 and 字幕自动对轴 have scripts for Linux; they are offered once their
-  packages are in the catalogue. LAPSE needs glibc 2.35, OpenList 2.34.
+- 蓝光菜单, 网盘 and 字幕自动对轴 are offered once their Linux packages are in the
+  catalogue. LAPSE needs glibc 2.35, OpenList 2.34. 蓝光菜单 is the same two jars as
+  on Windows beside Temurin's JRE 17 for Linux x64, unpacked as `jre`:
+  `go run ./build/tools/extpack -out dist/extensions -only ext-bdj-menu -platform linux-amd64 -bdj <folder>`
+  (on Linux, for the files' modes).
 - File types are registered by the .deb; the AppImage registers nothing.
-- On a Wayland session without XWayland the app says so and ends.
+- On a Wayland session without XWayland and without colour management the app says
+  so and ends.
+- On Wayland no window can be put back where it was, or kept on top: compositors
+  don't let programs.
 
 ## Not tested
 
+- An HDR screen: the compositors' own HDR modes ran without one. What arrives at
+  the panel, its brightness, 10 bit over the cable and NVIDIA's driver are open.
 - Real graphics drivers: AMD, Intel, NVIDIA; hardware Vulkan; VA-API.
   WSL has OpenGL through Direct3D 12 and Vulkan on the processor only.
 - A desktop session: Mutter and KWin ran without a screen, on X11 and Wayland.
-- Fractional scaling (200 % is tested), several screens, screens of different
-  scale.
+- Fractional scaling on X11 (200 % is tested; 150 % on Wayland), several screens.
 - Audible sound, passthrough, PipeWire itself (PulseAudio's interface is used).
-- Blu-ray discs and menus, NFS, SFTP and FTP on Linux, the system proxy, signing
+- Pressed Blu-ray discs. A BD-J menu made for the test works; HDMV menus with
+  buttons need a disc.
+- NFS, SFTP and FTP on Linux, the system proxy, signing
   in to a cloud drive.
 - A data move and its restart from inside an AppImage.
 - Fedora, Arch and openSUSE.
