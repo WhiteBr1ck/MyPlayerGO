@@ -16,6 +16,13 @@ const (
 	playerNeedsCurtain = true
 )
 
+// beforeOverlayShows: a card opens in the overlay window while the keyboard stays with
+// the player page, which closes it by the same key and handles all others.
+// Window managers would give it to a window that appears.
+func beforeOverlayShows(w *mygo.Window) {
+	mygo.RunOnMain(func() { winx.ShowWithoutFocus(w.NativeHandle()) })
+}
+
 var titleButtonsOnce sync.Once
 
 // windowButtonsTheme: mygo leaves the title buttons in the desktop's theme on

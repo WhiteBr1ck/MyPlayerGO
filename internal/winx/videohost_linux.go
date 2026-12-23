@@ -33,6 +33,7 @@ var gdkCalls struct {
 	scale     func(widget uintptr) int32
 	moveDrag  func(window uintptr, button, x, y int32, time uint32)
 	style     func(widget uintptr) uintptr
+	focusMap  func(window uintptr, on bool)
 	addClass  func(style uintptr, class string)
 	dropClass func(style uintptr, class string)
 	isX11Type func() uintptr
@@ -63,6 +64,7 @@ func loadGDK() error {
 			{gtk, &g.scale, "gtk_widget_get_scale_factor"},
 			{gtk, &g.moveDrag, "gtk_window_begin_move_drag"},
 			{gtk, &g.style, "gtk_widget_get_style_context"},
+			{gtk, &g.focusMap, "gtk_window_set_focus_on_map"},
 			{gtk, &g.addClass, "gtk_style_context_add_class"},
 			{gtk, &g.dropClass, "gtk_style_context_remove_class"},
 			{gdk, &g.xid, "gdk_x11_window_get_xid"},
@@ -129,6 +131,16 @@ func TitleButtons(gtkWindow uintptr, tone string) {
 		} else {
 			gdkCalls.dropClass(s, "mpg-"+t)
 		}
+	}
+}
+
+// ShowWithoutFocus keeps window managers from giving a GtkWindow the keyboard
+// the next time it appears. GTK only says so to them as the setting changes,
+// and takes it back when the window is given the focus. UI thread only.
+func ShowWithoutFocus(gtkWindow uintptr) {
+	if gtkWindow != 0 && loadGDK() == nil {
+		gdkCalls.focusMap(gtkWindow, true)
+		gdkCalls.focusMap(gtkWindow, false)
 	}
 }
 

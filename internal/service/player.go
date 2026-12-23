@@ -435,6 +435,7 @@ func (a *AppAPI) applyPopupLayer() {
 	}
 	a.placePopupLayer()
 	if prev == "off" || prev == "" {
+		beforeOverlayShows(overlay)
 		overlay.ShowInactive()
 	}
 }
