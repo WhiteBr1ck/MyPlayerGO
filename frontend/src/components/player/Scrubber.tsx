@@ -221,6 +221,7 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
   const ctlRef = useRef(ctl);
   ctlRef.current = ctl;
   const dragTime = useRef<number | null>(null);
+  const dragOrigin = useRef<{ x: number; moved: boolean } | null>(null);
   const [hovering, setHovering] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [showRemaining, setShowRemaining] = useState(true);
@@ -304,7 +305,12 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
   const onMove = (e: React.PointerEvent) => {
     if (!duration) return;
     const t = preview(e.clientX);
-    if (dragging) {
+    const origin = dragOrigin.current;
+    if (origin) {
+      if (!origin.moved) {
+        if (Math.abs(e.clientX - origin.x) < 4) return;
+        origin.moved = true;
+      }
       dragTime.current = t;
       paint();
       ctl.seek(t, true);
@@ -314,14 +320,14 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
   const onDown = (e: React.PointerEvent) => {
     if (!duration || e.button !== 0) return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    const { t } = timeAt(e.clientX);
-    dragTime.current = t;
+    dragOrigin.current = { x: e.clientX, moved: false };
     setDragging(true);
-    paint();
+    preview(e.clientX);
   };
 
   const onUp = (e: React.PointerEvent) => {
-    if (!dragging) return;
+    if (!dragOrigin.current) return;
+    dragOrigin.current = null;
     const { t } = timeAt(e.clientX);
     dragTime.current = null;
     setDragging(false);
@@ -331,6 +337,14 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
       setHovering(false);
       onPreview(null);
     }
+  };
+
+  const onCancel = () => {
+    if (!dragOrigin.current) return;
+    dragOrigin.current = null;
+    dragTime.current = null;
+    setDragging(false);
+    paint();
   };
 
   useLayoutEffect(() => {
@@ -364,6 +378,7 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
         }}
         onPointerDown={onDown}
         onPointerUp={onUp}
+        onPointerCancel={onCancel}
       >
         <div ref={railRef} className="scrub-rail">
           <div ref={bufRef} className="scrub-buf" />
