@@ -467,7 +467,12 @@ export const PlayerChrome: React.FC<{
   const videoBoxRef = useRef<HTMLDivElement | null>(null);
   const blur = useRef({ level: 0, timer: 0, rects: [] as number[], title: [] as number[], floats: 0, key: '' });
   const blurOff = useBlurOff();
-  const islandBlurOn = (surface === 'overlay' || surface === 'unified') && ctl.kind === 'mpv' && !transitioning;
+  // On the Mac the page lies over the picture in one window, and the system
+  // blurs what is under an element (backdrop-filter) in step with its own
+  // animation. mpv's blur is redrawn only with a new frame of the film: at
+  // 24 a second it trailed behind the cards.
+  const nativeBlur = surface === 'unified' && isMacOS() && ctl.kind === 'mpv';
+  const islandBlurOn = (surface === 'overlay' || surface === 'unified') && !nativeBlur && ctl.kind === 'mpv' && !transitioning;
   useEffect(() => {
     if (!islandBlurOn) return;
     const b = blur.current;
@@ -595,6 +600,46 @@ export const PlayerChrome: React.FC<{
       void desktopBridge.mpvSetIslandBlur({ mode: 'off' }).catch(() => {});
     };
   }, [islandBlurOn]);
+  // mpv still has to know where the full-screen bars are: HDR 分析's panels
+  // keep clear of them. Level 0: it blurs nothing.
+  useEffect(() => {
+    if (!nativeBlur || transitioning) return;
+    if (!overlayLayout || s.audio) {
+      void desktopBridge.mpvSetIslandBlur({ mode: 'off' }).catch(() => {});
+      return;
+    }
+    let lastKey = '';
+    const sendPads = () => {
+      const root = rootRef.current;
+      const W = window.innerWidth;
+      const H = window.innerHeight;
+      if (!root || W < 2 || H < 2) return;
+      const rects: number[] = [];
+      root.querySelectorAll<HTMLElement>('.pod.glass').forEach((el) => pushIsland(rects, el, W, H, 1));
+      const t = root.querySelector<HTMLElement>('.fs-title')?.getBoundingClientRect();
+      const title = t && t.width > 2 ? [t.left / W, t.top / H, t.width / W, t.height / H, 0.07] : [];
+      const key = `${rects.map((v) => v.toFixed(4)).join(',')}|${title.map((v) => v.toFixed(4)).join(',')}`;
+      if (key === lastKey) return;
+      lastKey = key;
+      void desktopBridge.mpvSetIslandBlur({ mode: 'show', rects, title, level: 0, floats: 0 }).catch(() => {});
+    };
+    const raf = requestAnimationFrame(sendPads);
+    const ro = new ResizeObserver(sendPads);
+    if (rootRef.current) ro.observe(rootRef.current);
+    if (bottomRef.current) ro.observe(bottomRef.current);
+    window.addEventListener('resize', sendPads);
+    return () => {
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      window.removeEventListener('resize', sendPads);
+    };
+  }, [nativeBlur, transitioning, overlayLayout, s.audio, s.chapters.length, ctl.netSpeedPinned, logoUrl, s.title]);
+  useEffect(() => {
+    if (!nativeBlur) return;
+    return () => {
+      void desktopBridge.mpvSetIslandBlur({ mode: 'off' }).catch(() => {});
+    };
+  }, [nativeBlur]);
   /* ---------- Insets for the native picture (window) ---------- */
   const lastInsets = useRef('');
   const reportInsets = useCallback(() => {
@@ -1228,6 +1273,7 @@ export const PlayerChrome: React.FC<{
           ref={rootRef}
           className="player-root relative flex h-full w-full flex-col justify-between overflow-hidden"
           data-theme="dark"
+          data-native-blur={nativeBlur ? 'on' : undefined}
           style={{ cursor: chromeShown || s.discMenuActive || (cursorAwake && ctl.prefs.hideChrome === 'edge') ? 'default' : 'none', background: surface === 'sim' ? '#000' : 'transparent' }}
           onPointerMove={pokeFromPointer}
           onPointerDown={pokeFromPointer}
@@ -1259,7 +1305,7 @@ export const PlayerChrome: React.FC<{
       {/* Full screen, this window lies under the overlay's controls: when the
           picture is hidden (a file reloading) its own bars would show through
           as a second layer, so it shows only black then. */}
-      <div ref={rootRef} className="player-root relative flex h-full w-full flex-col overflow-hidden" data-theme="dark" data-audio={s.audio || undefined} style={{ background: surface === 'unified' ? 'transparent' : fullscreen && surface === 'window' ? '#000' : '#0b0b0d' }}>
+      <div ref={rootRef} className="player-root relative flex h-full w-full flex-col overflow-hidden" data-theme="dark" data-audio={s.audio || undefined} data-native-blur={nativeBlur ? 'on' : undefined} style={{ background: surface === 'unified' ? 'transparent' : fullscreen && surface === 'window' ? '#000' : '#0b0b0d' }}>
         {fullscreen && surface === 'window' && <div className="absolute inset-0 z-[999]" style={{ background: '#000' }} />}
         {s.audio && !(fullscreen && surface === 'window') && <MusicStage ctl={ctl} layer="backdrop" />}
         {topBar}

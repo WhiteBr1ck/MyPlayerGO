@@ -963,6 +963,38 @@ input::-ms-clear { display: none; }
 .chrome-snap { transition: none !important; }
 .chrome-hidden-top,
 .chrome-hidden-bottom { opacity: 0; filter: blur(10px); pointer-events: none; }
+
+/* The Mac's player: the system blurs the picture under what floats over it,
+   in step with each element's own animation (PlayerChrome's nativeBlur). The
+   tint is what mpv's darkening and the islands' own add up to elsewhere. */
+:root:not([data-blur="off"]):not([data-dm]) .player-root[data-native-blur="on"] { --island-glass-bg: rgba(16, 17, 21, 0.58); }
+:root:not([data-dm]) .player-root[data-native-blur="on"]:not([data-audio]) .player-card,
+:root:not([data-dm]) .player-root[data-native-blur="on"]:not([data-audio]) .stats-overlay,
+:root:not([data-dm]) .player-root[data-native-blur="on"] .tk-cue,
+:root:not([data-dm]) .player-root[data-native-blur="on"] .skip-pill,
+:root:not([data-dm]) .player-root[data-native-blur="on"]:not(:has(.tt-stage)) .pod.glass {
+  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(20px);
+}
+/* A parent that is see-through or filtered cuts its children's blur off from
+   the picture: the bars stay as they are, and each island, hint and title
+   fades by itself. */
+.player-root[data-native-blur="on"] .chrome-fade { transition: none; }
+.player-root[data-native-blur="on"] .chrome-hidden-top,
+.player-root[data-native-blur="on"] .chrome-hidden-bottom { opacity: 1; filter: none; }
+.player-root[data-native-blur="on"] .chrome-fade .pod.glass { transition: opacity 300ms var(--ease-out); }
+.player-root[data-native-blur="on"] .chrome-fade .fs-title,
+.player-root[data-native-blur="on"] .chrome-fade .tip-text { transition: opacity 300ms var(--ease-out), filter 300ms var(--ease-out); }
+.player-root[data-native-blur="on"] .chrome-snap .pod.glass,
+.player-root[data-native-blur="on"] .chrome-snap .fs-title,
+.player-root[data-native-blur="on"] .chrome-snap .tip-text { transition: none !important; }
+.player-root[data-native-blur="on"] .chrome-hidden-bottom .pod.glass,
+.player-root[data-native-blur="on"] .chrome-hidden-top .pod.glass { opacity: 0; pointer-events: none; }
+.player-root[data-native-blur="on"] .chrome-hidden-bottom .pointer-events-auto { pointer-events: none; }
+.player-root[data-native-blur="on"] .chrome-hidden-top .fs-title,
+.player-root[data-native-blur="on"] .chrome-hidden-bottom .tip-text { opacity: 0; filter: blur(10px); pointer-events: none; }
+[data-blur="off"] .player-root[data-native-blur="on"] .chrome-hidden-top .fs-title,
+[data-blur="off"] .player-root[data-native-blur="on"] .chrome-hidden-bottom .tip-text { filter: none; }
 .player-title-fade { transition: opacity 180ms var(--ease-out); }
 .player-title-hidden { opacity: 0; transition: none !important; }
 @keyframes center-pop {
@@ -1698,7 +1730,7 @@ h1 .copy-name-btn { width: 32px; height: 32px; }
 [data-dm] { --island-glass-bg: rgba(22, 23, 27, 0.92); }
 [data-blur="off"] *,
 [data-blur="off"] *::before,
-[data-blur="off"] *::after { backdrop-filter: none !important; }
+[data-blur="off"] *::after { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 [data-blur="off"] .progressive-blur > span,
 [data-blur="off"] .scrim-blur > span { display: none; }
 [data-blur="off"] .progressive-blur::after { background: color-mix(in srgb, var(--bg-canvas) 94%, transparent); }
