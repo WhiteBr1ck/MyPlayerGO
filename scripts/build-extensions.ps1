@@ -12,8 +12,12 @@ param(
     # 网盘's folder. Default: dist\cloud-drives, which build-cloud-drives.ps1
     # makes.
     [string]$CloudSource = '',
-    # LAPSE release folders grouped by OS/architecture, prepared by build-subtitle-sync.ps1.
+    # 字幕自动对轴's folder. Default: dist\subtitle-sync, which
+    # build-subtitle-sync.ps1 makes.
     [string]$LapseSource = '',
+    # Whose files to pack where an extension has a zip for each platform:
+    # windows-amd64 (the default here), darwin-arm64 or darwin-amd64.
+    [string]$Platform = '',
     # Build only these packages (ids such as ext-bdj-menu); the others keep
     # their entry in the existing manifest.
     [string[]]$Only = @(),
@@ -24,7 +28,7 @@ param(
     [string]$Out = ''
 )
 # Builds the extension catalogue into dist\extensions: one zip per package
-# (蓝光菜单, 画面增强, HDR 分析, NVIDIA AI 插帧, 网盘) and extensions.json, the
+# (蓝光菜单, 画面增强, HDR 分析, NVIDIA AI 插帧, 网盘, 字幕自动对轴) and extensions.json, the
 # assets of the "extensions" release (see scripts\README.md). Nothing is
 # uploaded.
 $ErrorActionPreference = 'Stop'
@@ -45,10 +49,11 @@ if (-not $Anime4KSource) {
 }
 
 if (-not $CloudSource) { $CloudSource = Join-Path $Root 'dist\cloud-drives' }
+if (-not $LapseSource) { $LapseSource = Join-Path $Root 'dist\subtitle-sync' }
 if (-not $NvidiaSource) { $NvidiaSource = Join-Path $Root 'dist\nvidia-interp' }
 
-$ArgsList = @('run', './build/tools/extpack', '-out', $Out, '-anime4k', $Anime4KSource, '-nvidia', $NvidiaSource, '-cloud', $CloudSource)
-if ($LapseSource) { $ArgsList += @('-lapse', $LapseSource) }
+$ArgsList = @('run', './build/tools/extpack', '-out', $Out, '-anime4k', $Anime4KSource, '-nvidia', $NvidiaSource, '-cloud', $CloudSource, '-lapse', $LapseSource)
+if ($Platform) { $ArgsList += @('-platform', $Platform) }
 if ($BdjSource) { $ArgsList += @('-bdj', $BdjSource) }
 if ($Only.Count -gt 0) { $ArgsList += @('-only', ($Only -join ',')) }
 foreach ($v in $SetVersion) { $ArgsList += @('-v', $v) }

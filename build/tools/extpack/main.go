@@ -49,7 +49,7 @@ func main() {
 	bdj := flag.String("bdj", "", "the BD-J runtime folder (libbluray-j2se-*.jar and jre\\)")
 	nvidia := flag.String("nvidia", "", "NVIDIA AI 插帧's folder (scripts/build-nvidia-interp.ps1)")
 	cloud := flag.String("cloud", "", "网盘's folder, with one for each platform in it (scripts/build-cloud-drives.ps1)")
-	lapse := flag.String("lapse", "", "LAPSE release folder, with one subfolder for each platform")
+	lapse := flag.String("lapse", "", "字幕自动对轴's folder, with one for each platform in it (scripts/build-subtitle-sync.ps1)")
 	a4k := flag.String("anime4k", "download", "a folder with Anime4K's shaders, or \"download\" (the official release, checked)")
 	only := flag.String("only", "", "comma-separated package ids to build (default: all)")
 	minApp := flag.String("min-app", "", "oldest app version the built packages need")
@@ -111,9 +111,6 @@ func run(out, bdj, nvidia, cloud, lapse, a4k, only, minApp, platform string, ver
 		}
 		if p.ID == "ext-nvidia-interp" && plat != "" && plat != extcat.DefaultWindowsPlatform {
 			continue // Windows only
-		}
-		if p.ID == subsync.ID && lapse == "" && !want[p.ID] {
-			continue
 		}
 		files, err := sources(p, bdj, nvidia, cloud, lapse, a4k, plat)
 		if err != nil {

@@ -279,7 +279,9 @@ const TrackCard: React.FC<{ ctl: PlayerController; kind: 'sub' | 'audio'; maxH: 
         <div className="shrink-0 px-1.5">
           <button type="button" className="card-row" onClick={() => setSync(true)}>
             <span className="t-base min-w-0 flex-1 truncate font-medium text-white">{tr('subSync.title')}</span>
-            <Glyph name="chevron-right" size={13} strokeWidth={2} />
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center text-white/55">
+              <Glyph name="chevron-right" size={13} strokeWidth={2} />
+            </span>
           </button>
         </div>
       )}

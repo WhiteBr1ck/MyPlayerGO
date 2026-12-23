@@ -9,9 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 $env:CGO_ENABLED = '0'
-$logDir = New-Item -ItemType Directory -Path 'logs' -Force
-$log = Join-Path $logDir.FullName 'subtitle-sync-tests.log'
-Start-Transcript -Path $log -Force
+if (Test-Path .tools\go\bin\go.exe) { $env:PATH = "$PWD\.tools\go\bin;$env:PATH" }
 try {
     if (-not $BackendOnly) {
         Push-Location frontend
@@ -32,7 +30,7 @@ try {
         Add-Type -AssemblyName System.Speech
         $speaker = [System.Speech.Synthesis.SpeechSynthesizer]::new()
         $fixture = New-Item -ItemType Directory -Path 'dist/subsync-fixture' -Force
-        $engine = (Resolve-Path -LiteralPath 'dist/lapse-upstream/v2.6.1/payload/windows-amd64').Path
+        $engine = (Resolve-Path -LiteralPath 'dist/subtitle-sync/windows-amd64').Path
         $culture = if ($MandarinAudio) { 'zh-CN' } else { 'en-US' }
         $audioLanguage = if ($MandarinAudio) { 'zho' } else { 'eng' }
         $captionText = if ($MandarinAudio) { 'Subtitle sample' } else { '字幕测试' }
@@ -118,5 +116,5 @@ try {
         if ($LASTEXITCODE -ne 0) { throw 'Go tests failed' }
     }
 } finally {
-    Stop-Transcript
+    Remove-Item Env:MPG_SUBSYNC_* -ErrorAction SilentlyContinue
 }

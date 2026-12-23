@@ -26,7 +26,7 @@ func TestLapseIntegration(t *testing.T) {
 	output := filepath.Join(t.TempDir(), "字幕.synced.srt")
 	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
 	defer cancel()
-	result, err := Align(ctx, engine, media, input, output, 0)
+	result, err := Align(ctx, engine, media, input, output, 0, nil)
 	if err != nil || !result.Written || result.OffsetMS < -2900 || result.OffsetMS > -1900 {
 		t.Fatalf("want a written copy with an offset near -2400 ms, got %+v: %v", result, err)
 	}
@@ -45,13 +45,13 @@ func TestLapseIntegration(t *testing.T) {
 	if err := os.WriteFile(short, original[:bytes.Index(original, []byte("\n\n"))+2], 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := Align(ctx, engine, media, short, output, 0); !errors.Is(err, ErrTooShort) {
+	if _, err := Align(ctx, engine, media, short, output, 0, nil); !errors.Is(err, ErrTooShort) {
 		t.Fatalf("want ErrTooShort, got %v", err)
 	}
 
 	cancelled, stop := context.WithCancel(ctx)
 	stop()
-	if _, err := Align(cancelled, engine, media, input, output, 0); !errors.Is(err, context.Canceled) {
+	if _, err := Align(cancelled, engine, media, input, output, 0, nil); !errors.Is(err, context.Canceled) {
 		t.Fatalf("want context.Canceled, got %v", err)
 	}
 }

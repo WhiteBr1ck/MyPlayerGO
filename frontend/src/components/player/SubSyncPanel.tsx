@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useT } from '../../i18n';
 import { desktopBridge, errorMessage, onDesktopEvent } from '../../lib/bridge';
+import { formatBytes } from '../../lib/servers';
 import type { SubSyncState } from '../../types/app';
 import { PanelHead, ToggleRow } from './PlayerPanels';
 import { ExtDownload, extState, SUBSYNC_ID, useExtensions } from './playerExt';
@@ -45,8 +46,9 @@ export const SubSyncPanel: React.FC<{ onBack: () => void; maxH: number }> = ({ o
       setPending(false);
     }
   };
+  const pct = state.percent ?? 0;
   const status = error || state.error || (
-    busy ? tr('subSync.running') : done ? tr('subSync.done') : state.phase === 'unchanged' ? tr('subSync.unchanged') : ''
+    busy ? tr(state.step === 'reading' ? 'subSync.reading' : 'subSync.running', { pct }) : done ? tr('subSync.done') : state.phase === 'unchanged' ? tr('subSync.unchanged') : ''
   );
   return (
     <div className="flex flex-col" style={{ maxHeight: maxH }}>
@@ -59,6 +61,7 @@ export const SubSyncPanel: React.FC<{ onBack: () => void; maxH: number }> = ({ o
             <fieldset disabled={busy || pending || done} className="min-w-0">
               <ToggleRow label={tr('subSync.extend')} hint={tr('subSync.extendHint')} checked={extend} onChange={setExtend} />
             </fieldset>
+            {!busy && !done && Boolean(state.bytes) && <div className="t-xs leading-[1.6] text-white/55">{tr('subSync.network', { size: formatBytes(state.bytes!) })}</div>}
             <button
               type="button"
               disabled={pending}
@@ -67,11 +70,16 @@ export const SubSyncPanel: React.FC<{ onBack: () => void; maxH: number }> = ({ o
             >
               {busy ? tr('common.stop') : done ? tr('subSync.restore') : tr('subSync.start')}
             </button>
+            {busy && (
+              <div className="h-1 overflow-hidden rounded-full" style={{ background: 'rgba(255,255,255,0.1)' }}>
+                <div className="h-full rounded-full bg-white/70" style={{ width: `${pct}%`, transition: 'width 300ms linear' }} />
+              </div>
+            )}
           </>
         ) : ext === 'ok' ? (
           <div className="t-xs text-white/55">{tr('subSync.turnedOff')}</div>
         ) : null}
-        {status && <div role="status" className="t-xs text-white/70">{status}</div>}
+        {status && <div role="status" className="t-xs t-num leading-[1.6]" style={{ color: error || state.error ? 'rgba(255,200,120,0.85)' : 'rgba(255,255,255,0.7)' }}>{status}</div>}
       </div>
     </div>
   );

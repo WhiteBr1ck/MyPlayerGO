@@ -2,9 +2,14 @@ package service
 
 import (
 	"context"
+	"crypto/sha1"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -13,13 +18,29 @@ import (
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/mpv"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/subsync"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/subtrans"
 )
 
+// 字幕自动对轴 (the ext-subtitle-sync extension) moves the selected subtitle to
+// fit the selected sound track. The LAPSE engine listens for speech and lines
+// the subtitle up with it; what it writes is a copy, shown instead of the
+// original. LAPSE reads local files only: of any other film the player first
+// writes the sound to a temporary file (mpv.ExtractSound), which takes as long
+// as reading the whole film does.
+
+// SubSyncState is what the player shows of it (event myplayergo:sub-sync).
 type SubSyncState struct {
+	// Phase: "" | running | done | unchanged | error.
 	Phase string `json:"phase"`
 	Error string `json:"error,omitempty"`
+	// Step of running: "reading" (the film, over the network), "listening".
+	Step string `json:"step,omitempty"`
+	// Percent of the step.
+	Percent int `json:"percent,omitempty"`
+	// Bytes to be read over the network first, 0 for a local film.
+	Bytes int64 `json:"bytes,omitempty"`
 }
 
 var SubSyncEvent = mygo.NewEvent[SubSyncState]("myplayergo:sub-sync")
@@ -40,8 +61,28 @@ type subSyncSession struct {
 
 func (a *AppAPI) SubSyncGet() SubSyncState {
 	a.subSync.Lock()
-	defer a.subSync.Unlock()
-	return a.subSync.state
+	st := a.subSync.state
+	a.subSync.Unlock()
+	if st.Phase != "running" && !subSyncLocal(a.mpv.CurrentRequest().Path) {
+		if raw, err := a.mpv.RawCommand("get_property", "file-size"); err == nil {
+			_ = json.Unmarshal(raw, &st.Bytes)
+		}
+	}
+	return st
+}
+
+// subSyncLocal: the engine can read the film at path itself.
+func subSyncLocal(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.Mode().IsRegular()
+}
+
+// subSyncable: a film in one file. A disc's title is not.
+func subSyncable(path string) bool {
+	if strings.EqualFold(filepath.Ext(path), ".iso") {
+		return false
+	}
+	return subSyncLocal(path) || strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://")
 }
 
 func (a *AppAPI) emitSubSync(state SubSyncState) {
@@ -55,9 +96,8 @@ func (a *AppAPI) SubSyncStart(extend bool) error {
 		return i18n.Error("subsync.ext")
 	}
 	snap, req := a.mpv.Snapshot(), a.mpv.CurrentRequest()
-	info, err := os.Stat(req.Path)
-	if err != nil || !info.Mode().IsRegular() || !snap.Running || snap.Loading || snap.Duration <= 0 {
-		return i18n.Error("subsync.local")
+	if !snap.Running || snap.Loading || snap.Duration <= 0 || req.Live || !subSyncable(req.Path) {
+		return i18n.Error("subsync.film")
 	}
 	src, ok := a.mpv.SubtitleSource()
 	if !ok || src.Image || (src.File == "" && src.Nth == 0) {
@@ -67,10 +107,6 @@ func (a *AppAPI) SubSyncStart(extend bool) error {
 	if !ok {
 		return i18n.Error("subsync.audio")
 	}
-	if extend && src.File != "" && !strings.EqualFold(filepath.Ext(src.File), ".srt") {
-		return i18n.Error("subsync.srt")
-	}
-
 	a.subSync.Lock()
 	if a.subSync.state.Phase == "running" {
 		a.subSync.Unlock()
@@ -80,35 +116,54 @@ func (a *AppAPI) SubSyncStart(extend bool) error {
 		a.subSync.Unlock()
 		return i18n.Error("subsync.restoreFirst")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	// A large film over a slow line takes its time; the user can stop it.
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Hour)
 	job := &subSyncJob{cancel: cancel, path: snap.Path, source: src, subID: snap.SubID, audioID: snap.AudioID, delay: snap.SubDelayMs}
 	state := SubSyncState{Phase: "running"}
 	a.subSync.job, a.subSync.state = job, state
 	a.subSync.Unlock()
 	a.emitSubSync(state)
-	go a.runSubSync(ctx, job, req, audio, extend)
+	go a.runSubSync(ctx, job, req, audio, snap.Duration, extend)
 	return nil
 }
 
-func subSyncAudio(snap mpv.LiveSnapshot) (int, bool) {
+// subSyncSound is the sound track to listen to: mpv's number for it, its place
+// among the film's own (from 0) and its channels.
+type subSyncSound struct{ aid, index, channels int }
+
+func subSyncAudio(snap mpv.LiveSnapshot) (subSyncSound, bool) {
 	index := 0
 	for _, track := range snap.Tracks {
 		if track.Type != "audio" {
 			continue
 		}
 		if track.ID == snap.AudioID {
-			return index, !track.External
+			return subSyncSound{track.ID, index, track.ChannelCount}, !track.External
 		}
 		if !track.External {
 			index++
 		}
 	}
-	return 0, false
+	return subSyncSound{}, false
 }
 
-func (a *AppAPI) runSubSync(ctx context.Context, job *subSyncJob, req mpv.PlayRequest, audio int, extend bool) {
+// subSyncStep shows how far a run is, unless it was stopped.
+func (a *AppAPI) subSyncStep(job *subSyncJob, step string, share float64) {
+	st := SubSyncState{Phase: "running", Step: step, Percent: int(share * 100)}
+	a.subSync.Lock()
+	tell := a.subSync.job == job && a.subSync.state != st
+	if tell {
+		a.subSync.state = st
+	}
+	a.subSync.Unlock()
+	if tell {
+		a.emitSubSync(st)
+	}
+}
+
+func (a *AppAPI) runSubSync(ctx context.Context, job *subSyncJob, req mpv.PlayRequest, audio subSyncSound, duration float64, extend bool) {
 	defer job.cancel()
-	output, err := a.writeSyncedSubtitle(ctx, job.source, req, audio, extend)
+	output, err := a.writeSyncedSubtitle(ctx, job, req, audio, duration, extend)
 	state := SubSyncState{Phase: "done"}
 	if err != nil {
 		switch {
@@ -141,51 +196,63 @@ func (a *AppAPI) runSubSync(ctx context.Context, job *subSyncJob, req mpv.PlayRe
 		a.subSync.state = state
 	}
 	a.subSync.Unlock()
-	if output != "" && job.output == "" {
-		_ = os.Remove(output)
-		_ = os.Remove(filepath.Dir(output))
-	}
 	if active {
 		a.emitSubSync(state)
 	}
 }
 
-func (a *AppAPI) writeSyncedSubtitle(ctx context.Context, src mpv.SubSource, req mpv.PlayRequest, audio int, extend bool) (string, error) {
-	root := filepath.Join(a.store.DataDir, "subtitle-sync")
-	if err := os.MkdirAll(root, 0o755); err != nil {
-		return "", err
-	}
-	dir, err := os.MkdirTemp(root, "sync-")
+// writeSyncedSubtitle returns the copy that fits the sound, or "" when the
+// subtitle already does. Copies are kept in subtitle-sync\ of the data folder
+// by what they were made of, so the same one again takes no time.
+func (a *AppAPI) writeSyncedSubtitle(ctx context.Context, job *subSyncJob, req mpv.PlayRequest, audio subSyncSound, duration float64, extend bool) (string, error) {
+	text, ext, err := a.subSyncText(ctx, req, job.source)
 	if err != nil {
 		return "", err
 	}
-	keep := false
-	defer func() {
-		if !keep {
-			_ = os.RemoveAll(dir)
-		}
-	}()
-	input := src.File
-	if input == "" {
-		cues, err := a.subTransCues(ctx, req, src)
-		if err != nil {
+	if extend && ext != ".srt" {
+		return "", i18n.Error("subsync.srt")
+	}
+	film := req.Path
+	if req.DisplayPath != "" {
+		film = req.DisplayPath
+	}
+	sum := sha1.Sum(fmt.Appendf(nil, "%s\n%.0f\n%d\n%t\n%s", store.StripMediaToken(film), duration, audio.index, extend, text))
+	root := filepath.Join(a.store.DataDir, "subtitle-sync")
+	keep := filepath.Join(root, hex.EncodeToString(sum[:10])+ext)
+	if _, err := os.Stat(keep); err == nil {
+		now := time.Now()
+		_ = os.Chtimes(keep, now, now)
+		return keep, nil
+	}
+
+	tmp, err := os.MkdirTemp("", "myplayergo-sync-")
+	if err != nil {
+		return "", err
+	}
+	defer os.RemoveAll(tmp)
+	input, output := filepath.Join(tmp, "source"+ext), filepath.Join(tmp, "synced"+ext)
+	if err := os.WriteFile(input, []byte(text), 0o600); err != nil {
+		return "", err
+	}
+	engine := subsync.Dir(a.store.DataDir)
+	listen := func(share float64) { a.subSyncStep(job, "listening", share) }
+	err = subsync.ErrMedia
+	var result subsync.Result
+	if subSyncLocal(req.Path) {
+		listen(0)
+		result, err = subsync.Align(ctx, engine, req.Path, input, output, audio.index, listen)
+	}
+	// Another film's sound, and a local one the engine can't decode.
+	if errors.Is(err, subsync.ErrMedia) {
+		sound := filepath.Join(tmp, "sound.wav")
+		read := func(share float64) { a.subSyncStep(job, "reading", share) }
+		read(0)
+		if err := a.mpv.ExtractSound(ctx, req.Path, audio.aid, audio.channels, duration, sound, read); err != nil {
 			return "", err
 		}
-		input = filepath.Join(dir, "source.srt")
-		if err := os.WriteFile(input, []byte(subtrans.SRT(cues, nil, false)), 0o600); err != nil {
-			return "", err
-		}
-		defer os.Remove(input)
-	} else if info, err := os.Stat(input); err != nil || !info.Mode().IsRegular() {
-		return "", i18n.Error("subsync.subtitle")
+		listen(0)
+		result, err = subsync.Align(ctx, engine, sound, input, output, 0, listen)
 	}
-	ext := strings.ToLower(filepath.Ext(input))
-	name := filepath.Base(input)
-	if src.File == "" {
-		name = filepath.Base(req.Path)
-	}
-	output := filepath.Join(dir, strings.TrimSuffix(name, filepath.Ext(name))+".synced"+ext)
-	result, err := subsync.Align(ctx, subsync.Dir(a.store.DataDir), req.Path, input, output, audio)
 	if err != nil {
 		return "", err
 	}
@@ -193,21 +260,74 @@ func (a *AppAPI) writeSyncedSubtitle(ctx context.Context, src mpv.SubSource, req
 		if !extend {
 			return "", nil
 		}
-		text, err := mpv.SubtitleText(input)
-		if err != nil {
-			return "", err
-		}
-		if err := os.WriteFile(output, []byte(text), 0o644); err != nil {
-			return "", err
-		}
+		output = input
 	}
 	if extend {
 		if err := subsync.ExtendSRT(output, 1200); err != nil {
 			return "", err
 		}
 	}
-	keep = true
-	return output, nil
+	made, err := os.ReadFile(output)
+	if err != nil {
+		return "", err
+	}
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		return "", err
+	}
+	tidySynced(root)
+	return keep, os.WriteFile(keep, made, 0o644)
+}
+
+// subSyncText is the selected subtitle as text and the extension of its format.
+func (a *AppAPI) subSyncText(ctx context.Context, req mpv.PlayRequest, src mpv.SubSource) (text, ext string, err error) {
+	if src.File == "" {
+		cues, err := a.subTransCues(ctx, req, src)
+		if err != nil {
+			if ctx.Err() == nil {
+				err = i18n.Error("subsync.inside")
+			}
+			return "", "", err
+		}
+		return subtrans.SRT(cues, nil, false), ".srt", nil
+	}
+	text, err = mpv.SubtitleText(src.File)
+	if err != nil {
+		return "", "", i18n.Error("subsync.subtitle")
+	}
+	// An address may not say what it holds.
+	head := strings.TrimSpace(strings.TrimPrefix(text[:min(len(text), 4096)], "\uFEFF"))
+	switch {
+	case strings.HasPrefix(head, "WEBVTT"):
+		ext = ".vtt"
+	case strings.Contains(head, "[Script Info]"):
+		ext = ".ass"
+	case strings.Contains(head, "-->"):
+		ext = ".srt"
+	default:
+		return "", "", i18n.Error("subsync.subtitle")
+	}
+	return text, ext, nil
+}
+
+// tidySynced drops copies not used for three months, and the oldest beyond 200.
+func tidySynced(root string) {
+	entries, _ := os.ReadDir(root)
+	type kept struct {
+		path string
+		at   time.Time
+	}
+	var all []kept
+	for _, e := range entries {
+		if info, err := e.Info(); err == nil && !e.IsDir() {
+			all = append(all, kept{filepath.Join(root, e.Name()), info.ModTime()})
+		}
+	}
+	slices.SortFunc(all, func(x, y kept) int { return y.at.Compare(x.at) })
+	for i, k := range all {
+		if i >= 200 || time.Since(k.at) > 90*24*time.Hour {
+			_ = os.Remove(k.path)
+		}
+	}
 }
 
 func (a *AppAPI) SubSyncCancel() {

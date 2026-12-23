@@ -104,12 +104,17 @@ export interface MediaItem {
   };
 }
 
-/** 字幕翻译 as the player shows it (Go: service.SubTransState). */
+/** 字幕自动对轴 as the player shows it (Go: service.SubSyncState). */
 export interface SubSyncState {
   phase: '' | 'running' | 'done' | 'unchanged' | 'error';
   error?: string;
+  step?: 'reading' | 'listening';
+  percent?: number;
+  /** What a film on the network makes it read first. */
+  bytes?: number;
 }
 
+/** 字幕翻译 as the player shows it (Go: service.SubTransState). */
 export interface SubTransState {
   phase: '' | 'reading' | 'translating' | 'done' | 'error';
   done: number;

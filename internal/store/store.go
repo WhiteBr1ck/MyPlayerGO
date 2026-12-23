@@ -732,11 +732,12 @@ func DefaultState() State {
 //	16: 字幕翻译 joins the extensions; 画面增强 has 插帧, switched on.
 //	17: NVIDIA AI 插帧 joins the extensions.
 //	18: 网盘 joins them; HDR 分析 has a switch, on for everybody.
-//	19: automatic subtitle sync joins the extensions.
+//	19: 字幕自动对轴 joins them.
 const currentSchema = 19
 
+// SubSyncExtension is 字幕自动对轴's entry.
 func SubSyncExtension() ExtensionItem {
-	return ExtensionItem{ID: "ext-subtitle-sync", Name: "字幕自动对轴", Category: "interact", Version: "1.0", Author: "LAPSE", Enabled: true, Kind: "download"}
+	return ExtensionItem{ID: "ext-subtitle-sync", Name: "字幕自动对轴", Category: "interact", Version: "1.0", Size: "11 MB", Author: "LAPSE", Enabled: true, Kind: "download"}
 }
 
 // NvidiaInterpExtension is NVIDIA AI 插帧's entry.
