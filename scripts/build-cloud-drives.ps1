@@ -21,6 +21,7 @@ $Builds = @(
     @{ Platform = 'windows-amd64'; File = 'openlist-windows-amd64.zip'; Program = 'openlist.exe'; SHA256 = 'e5317fb186a541558421ffebd4b0b9579d0292f9e884025f0b85994bbf6c7c81' }
     @{ Platform = 'darwin-arm64'; File = 'openlist-darwin-arm64.tar.gz'; Program = 'openlist'; SHA256 = '160f22aba518107bc4523c4b1a27afb6af3b00aed9870ea37505ebca2d4b8ccc' }
     @{ Platform = 'darwin-amd64'; File = 'openlist-darwin-amd64.tar.gz'; Program = 'openlist'; SHA256 = '5ec248be32c70ac6e5331b95ad8307827b63fb6a26742d22ce401b8093b491dd' }
+    @{ Platform = 'linux-amd64'; File = 'openlist-linux-amd64.tar.gz'; Program = 'openlist'; SHA256 = '060dee6fc8adfa79688a35760d218581a64b00cd10359edec097a8de82cef849' }
 )
 $Repo = 'https://github.com/OpenListTeam/OpenList'
 

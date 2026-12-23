@@ -16,7 +16,7 @@ param(
     # build-subtitle-sync.ps1 makes.
     [string]$LapseSource = '',
     # Whose files to pack where an extension has a zip for each platform:
-    # windows-amd64 (the default here), darwin-arm64 or darwin-amd64.
+    # windows-amd64 (the default here), darwin-arm64, darwin-amd64 or linux-amd64.
     [string]$Platform = '',
     # Build only these packages (ids such as ext-bdj-menu); the others keep
     # their entry in the existing manifest.

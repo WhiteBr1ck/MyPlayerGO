@@ -21,6 +21,7 @@ $Builds = @(
     @{ Platform = 'windows-amd64'; File = 'lapse-windows-x64.zip'; Files = 'lapse.exe', 'onnxruntime.dll', 'silero_vad.onnx'; SHA256 = '3d66a7c47cc57df1e0a50c991090fc24e1a958252d2b74d49b118e527f4a5615' }
     @{ Platform = 'darwin-arm64'; File = 'lapse-macos-arm64.tar.gz'; Files = 'lapse', 'libonnxruntime.dylib', 'silero_vad.onnx'; SHA256 = 'e0dacdf59e63725575a0a1d8a5ebef458fa270a6c711aa32f3ad63ab2e3a05be' }
     @{ Platform = 'darwin-amd64'; File = 'lapse-macos-x86_64.tar.gz'; Files = 'lapse', 'libonnxruntime.dylib', 'silero_vad.onnx'; SHA256 = 'f7d97729f1b45fba5d714166e8c5eed138775ce3a6e9fdccf3ef09cf26120d7f' }
+    @{ Platform = 'linux-amd64'; File = 'lapse-linux-amd64.tar.gz'; Files = 'lapse', 'libonnxruntime.so', 'silero_vad.onnx'; SHA256 = 'd5262236f418312d63848d32484843037f8ea65a497eda40b3890ababa6c6460' }
 )
 $Repo = 'https://github.com/Schwponaco-org/lapse'
 # onnxruntime.dll needs Microsoft's C++ runtime, which Windows may not have.
