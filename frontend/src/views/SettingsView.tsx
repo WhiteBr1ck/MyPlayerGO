@@ -2046,12 +2046,14 @@ export const SettingsView: React.FC = () => {
                 }
               />
               <SettingRow icon="history" label={tr('settings.playback.rememberProgressLabel')} description={tr('settings.playback.rememberProgressDesc')} control={<Switch checked={settings.rememberProgress} onChange={(rememberProgress) => updateSettings({ rememberProgress })} ariaLabel={tr('settings.playback.rememberProgressLabel')} />} />
-              <SettingRow
-                icon="sun"
-                label={tr('settings.playback.hdrSplashLabel')}
-                description={tr('settings.playback.hdrSplashDesc')}
-                control={<Switch checked={!settings.hideHdrSplash} onChange={(on) => updateSettings({ hideHdrSplash: !on })} ariaLabel={tr('settings.playback.hdrSplashLabel')} />}
-              />
+              {!isLinux() && (
+                <SettingRow
+                  icon="sun"
+                  label={tr('settings.playback.hdrSplashLabel')}
+                  description={tr('settings.playback.hdrSplashDesc')}
+                  control={<Switch checked={!settings.hideHdrSplash} onChange={(on) => updateSettings({ hideHdrSplash: !on })} ariaLabel={tr('settings.playback.hdrSplashLabel')} />}
+                />
+              )}
               <SettingRow
                 icon="ticket"
                 label={tr('ticket.settingLabel')}

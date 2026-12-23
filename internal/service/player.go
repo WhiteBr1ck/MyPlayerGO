@@ -302,6 +302,16 @@ func (a *AppAPI) ensurePlayerWindow(title string) (*mygo.Window, *winx.VideoHost
 	if overlay != nil {
 		overlay.OnFileDrop(dropHandler)
 	}
+	if runtime.GOOS == "linux" && w.IsFullScreen() {
+		// Restored in full screen, as it was closed: that may have been
+		// before the handlers above were there.
+		ps.mu.Lock()
+		known := ps.fullscreen
+		ps.mu.Unlock()
+		if !known {
+			a.onPlayerFullscreen(true)
+		}
+	}
 	return w, host, nil
 }
 

@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppStore';
-import { errorMessage, isMyGoDesktop, onDesktopEvent } from '../lib/bridge';
+import { errorMessage, isLinux, isMyGoDesktop, onDesktopEvent } from '../lib/bridge';
 import { formatBytes } from '../lib/servers';
 import { appApi, mpvVersionLabel, noteBlocks, previewAppInfo, REPO_URL, useUpdateState, vLabel, type AppInfo, type DataDirProgress, type UpdateState } from '../lib/appUpdate';
 import { Button, SettingGroup, SettingRow, Switch } from './ui/Primitives';
@@ -296,6 +296,7 @@ export const AboutSection: React.FC = () => {
             <SettingRow
               icon="calendar"
               label={tr('settings.about.checkFreqLabel')}
+              last={isLinux()}
               control={
                 <Select<'1' | '3' | '7'>
                   value={checkDays}
@@ -310,12 +311,14 @@ export const AboutSection: React.FC = () => {
                 />
               }
             />
-            <SettingRow
-              icon="sync"
-              label={tr('settings.about.autoDownloadLabel')}
-              last
-              control={<Switch checked={!settings.updateDownloadOff} onChange={(on) => updateSettings({ updateDownloadOff: !on })} ariaLabel={tr('settings.about.autoDownloadLabel')} />}
-            />
+            {!isLinux() && (
+              <SettingRow
+                icon="sync"
+                label={tr('settings.about.autoDownloadLabel')}
+                last
+                control={<Switch checked={!settings.updateDownloadOff} onChange={(on) => updateSettings({ updateDownloadOff: !on })} ariaLabel={tr('settings.about.autoDownloadLabel')} />}
+              />
+            )}
           </div>
         </div>
       </SettingGroup>
