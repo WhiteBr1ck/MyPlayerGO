@@ -248,23 +248,13 @@ The full guides are in the **[documentation](https://myplayergo.whitebr1ck.com/e
 
 ## Changelog
 
-### v0.0.25
-
-**Features**
-- **Playlist** Lists the videos in the folder, the season's episodes or the album's songs (Q), with autoplay (off by default) and play next; shuffle and repeat for music
-- **Portable version** A Windows portable package: extract and run, with data kept in the program folder
-- **Auto-sync subtitles** A new extension that corrects subtitle timing from the dialogue, for local and network films (contributed by CudtMFrag)
+### v0.0.26
 
 **Improvements & Fixes**
-- **Library** Long lists return faster, posters no longer fade in again, and scroll positions are kept
-- **Library** Lists no longer shrink to the first page after playback
-- **Library** Backspace, Alt+← and the mouse's back button work on every page and close dialogs first
-- **Appearance** Fixed a dark flash when going back in the light theme, and unreadable window buttons after changing the accent color
-- **Player** The right side of the progress bar switches between time left and total length
-- **Player** Time digits also roll on progress bar clicks and keyframe jumps
-- **Player** Fixed the next file staying paused at the start after a song had ended
-- **Media servers** Fixed playback from Emby and Jellyfin behind some reverse proxies; failures now show the status code
-- **Updates** The Windows version checks for and downloads updates through the system proxy
+- **Media servers** External subtitles on Jellyfin, Emby and Plex load automatically in the preferred language, and are saved with downloads
+- **Online subtitles** Damaged files are refused with a message instead of being picked and never shown
+- **Player** The subtitle menu lists only installed extensions
+- **macOS** Fixed the frosted glass lagging behind and beside the player's menus
 
 ---
 
