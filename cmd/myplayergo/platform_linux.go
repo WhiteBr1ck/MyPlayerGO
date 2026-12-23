@@ -26,15 +26,43 @@ func prepareSystem() bool {
 		tellMissing(i18n.TLang(systemLang(), "linux.needX11"))
 		return false
 	}
+	var webkit uintptr
 	for _, lib := range []string{"libgtk-3.so.0", "libwebkit2gtk-4.1.so.0"} {
-		if _, err := purego.Dlopen(lib, purego.RTLD_NOW|purego.RTLD_GLOBAL); err != nil {
+		h, err := purego.Dlopen(lib, purego.RTLD_NOW|purego.RTLD_GLOBAL)
+		if err != nil {
 			fmt.Fprintln(os.Stderr, "MyPlayerGO:", err)
 			tellMissing(i18n.TLang(systemLang(), "linux.needWebKit"))
 			return false
 		}
+		webkit = h
 	}
+	clearTransparentPages(webkit)
 	mygo.App.WhenReady(service.SetWindowIcon)
 	return true
+}
+
+// clearTransparentPages keeps the player's controls from leaving traces over
+// the picture. Without its accelerated renderer, which mygo turns off,
+// WebKitGTK 2.50 (Ubuntu 22.04, Debian 12) paints a transparent page over what
+// was there, never clearing it: controls that fade out stay half visible. 2.52
+// clears it. The renderer is turned off because the GPU buffers it passes on
+// show blank windows on NVIDIA; passed on in memory, they don't.
+func clearTransparentPages(webkit uintptr) {
+	var major, minor func() uint32
+	for name, fn := range map[string]any{"webkit_get_major_version": &major, "webkit_get_minor_version": &minor} {
+		p, err := purego.Dlsym(webkit, name)
+		if err != nil {
+			return
+		}
+		purego.RegisterFunc(fn, p)
+	}
+	if major() > 2 || minor() >= 52 || os.Getenv("WEBKIT_DISABLE_DMABUF_RENDERER") != "" {
+		return
+	}
+	os.Setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "0")
+	if os.Getenv("WEBKIT_DMABUF_RENDERER_FORCE_SHM") == "" {
+		os.Setenv("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1")
+	}
 }
 
 // systemLang is the language to use before the settings are read.
