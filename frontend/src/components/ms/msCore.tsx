@@ -2,6 +2,7 @@ import { playerRunning, toPlaylistItem } from '../../lib/playlist';
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useReducer, useRef, useState } from 'react';
 import { useApp } from '../../context/AppStore';
 import { desktopBridge, errorMessage } from '../../lib/bridge';
+import { useBack } from '../../lib/back';
 import { playablePath } from '../../lib/servers';
 import { t, useT } from '../../i18n';
 import type { MenuEntry } from '../ui/ContextMenu';
@@ -76,29 +77,7 @@ export const MSStack: React.FC<{ root: React.ReactNode; render: (r: MSRoute) => 
     }),
     [stack.length],
   );
-  useEffect(() => {
-    if (!stack.length) return;
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable) return;
-      if (e.key === 'Backspace' || (e.altKey && e.key === 'ArrowLeft')) {
-        e.preventDefault();
-        nav.back();
-      }
-    };
-    const onMouse = (e: MouseEvent) => {
-      if (e.button === 3) {
-        e.preventDefault();
-        nav.back();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('mouseup', onMouse);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('mouseup', onMouse);
-    };
-  }, [stack.length, nav]);
+  useBack(nav.back, stack.length > 0);
   // A new page starts at the top; going back restores where that level was.
   const depthSeen = useRef(0);
   useLayoutEffect(() => {
@@ -108,6 +87,10 @@ export const MSStack: React.FC<{ root: React.ReactNode; render: (r: MSRoute) => 
     depthSeen.current = d;
   }, [stack.length]);
   const top = stack.length - 1;
+  // Which way the page on top came: kept until the stack moves again, so
+  // drawing the stack once more doesn't slide the page in a second time.
+  const moved = useRef({ depth: 0, back: false });
+  if (moved.current.depth !== stack.length) moved.current = { depth: stack.length, back: stack.length < moved.current.depth };
   return (
     <MSNavContext.Provider value={nav}>
       <MSVisibleContext.Provider value={top < 0}>
@@ -115,7 +98,7 @@ export const MSStack: React.FC<{ root: React.ReactNode; render: (r: MSRoute) => 
       </MSVisibleContext.Provider>
       {stack.map((r, i) => (
         <MSVisibleContext.Provider key={i} value={i === top}>
-          <div className={i === top ? (depthSeen.current > stack.length ? 'anim-fade' : 'anim-dir-forward') : undefined} style={{ display: i === top ? undefined : 'none' }}>
+          <div className={i === top ? (moved.current.back ? 'anim-fade' : 'anim-dir-forward') : undefined} style={{ display: i === top ? undefined : 'none' }}>
             {render(r)}
           </div>
         </MSVisibleContext.Provider>
@@ -131,21 +114,49 @@ export const MSStack: React.FC<{ root: React.ReactNode; render: (r: MSRoute) => 
 export function useImmersive(want = true) {
   const visible = useContext(MSVisibleContext);
   const on = want && visible;
-  useEffect(() => {
+  // Before the paint: the first frame of either page is in its own theme.
+  useLayoutEffect(() => {
     if (!on) return;
-    const main = document.querySelector('main');
-    if (!main) return;
-    const prev = main.getAttribute('data-theme');
-    main.setAttribute('data-theme', 'dark');
-    main.setAttribute('data-immersive', '');
-    if (desktopBridge.isDesktop()) void desktopBridge.setCaptionDark(true).catch(() => {});
+    immersive.pages++;
+    showImmersive();
     return () => {
-      if (desktopBridge.isDesktop()) void desktopBridge.setCaptionDark(false).catch(() => {});
-      if (prev) main.setAttribute('data-theme', prev);
-      else main.removeAttribute('data-theme');
-      main.removeAttribute('data-immersive');
+      immersive.pages--;
+      showImmersive();
     };
   }, [on]);
+}
+
+/** The dark pages shown now (one may lie on another), and what the caption
+ * buttons were last told. */
+const immersive = { pages: 0, caption: false, asked: false };
+
+function showImmersive() {
+  const dark = immersive.pages > 0;
+  const main = document.querySelector('main');
+  if (main && main.hasAttribute('data-immersive') !== dark) {
+    if (dark) {
+      main.setAttribute('data-theme', 'dark');
+      main.setAttribute('data-immersive', '');
+    } else {
+      // The canvas fades to dark, but is back at once: a light page over a
+      // canvas still fading out of the dark looks like a flash.
+      main.style.transition = 'none';
+      main.removeAttribute('data-theme');
+      main.removeAttribute('data-immersive');
+      void main.offsetWidth;
+      main.style.transition = '';
+    }
+  }
+  // One call for a page that takes over from another, and in order.
+  if (immersive.asked || !desktopBridge.isDesktop()) return;
+  immersive.asked = true;
+  queueMicrotask(() => {
+    immersive.asked = false;
+    const now = immersive.pages > 0;
+    if (now === immersive.caption) return;
+    immersive.caption = now;
+    void desktopBridge.setCaptionDark(now).catch(() => {});
+  });
 }
 
 /** The list of a genre, a studio or a tag of a server. */

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useSta
 import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppStore';
 import { desktopBridge, errorMessage } from '../lib/bridge';
+import { useBack } from '../lib/back';
 import { driveKind, inSentence } from '../lib/drives';
 import { formatBytes, mockListDirectory, relativeTime, dateTime, serverType } from '../lib/servers';
 import { ServerLogo } from '../components/ServerLogo';
@@ -13,7 +14,7 @@ import { useItemMenus } from '../components/menus';
 import { MediaDetail } from '../components/MediaDetail';
 import { groupEpisodes, LocalSeriesPage, SeriesCard, SeriesRow } from '../components/LocalSeries';
 import { useMetaList } from '../lib/meta';
-import { closeLocalDetail, useLocalDetail } from '../lib/detail';
+import { useLocalDetail } from '../lib/detail';
 import { registerFolderItems } from '../lib/queue';
 import { refreshCovers, useCoverWall, useFolderCover, type FolderSource } from '../lib/folderCover';
 import { WallFolder } from '../components/FolderWall';
@@ -599,32 +600,8 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
     go(path.replace(/\/[^/]+\/?$/, '') || '/');
   }, [path, go, detail, seriesKey, folderShow]);
 
-  // Mouse back button, Backspace and Alt+← go up a level. A file's detail
-  // page open over the folder (it handles Backspace itself) closes first.
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement;
-      if (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA') return;
-      if (localDetail) return;
-      if (e.key === 'Backspace' || (e.altKey && e.key === 'ArrowLeft')) {
-        e.preventDefault();
-        up();
-      }
-    };
-    const onMouse = (e: MouseEvent) => {
-      if (e.button === 3) {
-        e.preventDefault();
-        if (localDetail) closeLocalDetail();
-        else up();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('mouseup', onMouse);
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('mouseup', onMouse);
-    };
-  }, [up, localDetail]);
+  // Back goes up a level; a page or dialog open over the folder closes first.
+  useBack(up);
 
   const isMediaServer = server?.protocol === 'Emby' || server?.protocol === 'Jellyfin' || server?.protocol === 'Plex';
 
@@ -916,7 +893,7 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
                   </div>
                 )}
                 {view === 'poster' ? (
-                  <div className="grid gap-x-4 gap-y-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
+                  <div className="card-grid grid gap-x-4 gap-y-6" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))' }}>
                     {posterFolders.map((f, i) => (
                       <FolderPoster key={f.path} entry={f} index={i} onOpen={() => go(f.path)} onContextMenu={folderMenu(f)} />
                     ))}
@@ -933,7 +910,7 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
                     ))}
                   </div>
                 ) : (
-                  <div className="grid gap-x-4 gap-y-5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))' }}>
+                  <div className="card-grid grid gap-x-4 gap-y-5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(250px, 1fr))' }}>
                     {files.slice(0, limit).map((f, i) => seriesCard(f, i, true) ?? (
                       <WideCard
                         key={f.path}

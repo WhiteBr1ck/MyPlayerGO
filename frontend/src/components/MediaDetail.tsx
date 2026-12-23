@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppStore';
 import { formatRuntime, t, useT } from '../i18n';
 import { desktopBridge } from '../lib/bridge';
+import { useBack } from '../lib/back';
 import { formatBytes, playablePath } from '../lib/servers';
 import { formatDuration } from '../data/mockData';
 import { Icon } from './icons/Icon';
@@ -123,17 +124,7 @@ export const MediaDetail: React.FC<{ item: MediaItem; onBack: () => void }> = ({
     };
   }, [isDesktop, isMediaServer, rawItem]);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (e.key === 'Backspace' && !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable))) {
-        e.preventDefault();
-        onBack();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onBack]);
+  useBack(onBack);
 
   // A media server's details, else what was scraped for the file.
   const d = serverDetail ?? (scraped ? metaToDetail(scraped, rawItem.title) : null);

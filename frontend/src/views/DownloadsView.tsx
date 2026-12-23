@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppStore';
 import { useT } from '../i18n';
 import { errorMessage, isMacOS } from '../lib/bridge';
+import { useBack } from '../lib/back';
 import { formatBytes } from '../lib/servers';
 import { downloadProgress, downloadsApi, isFolderList, isRunning, itemFromDownload, seriesTitle, statusLine, useDownloads, type DownloadFile, type DownloadItem } from '../lib/downloads';
 import { useDownloadActions } from '../components/DownloadControls';
@@ -258,17 +259,7 @@ const FolderFiles: React.FC<{ d: DownloadItem; onBack: () => void }> = ({ d, onB
       alive = false;
     };
   }, [d.id]);
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (e.key === 'Backspace' && !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable))) {
-        e.preventDefault();
-        onBack();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onBack]);
+  useBack(onBack);
   const play = (f: DownloadFile) => {
     const name = f.name.split('/').pop() || f.name;
     const title = name.replace(/\.[^.]+$/, '');
@@ -359,17 +350,7 @@ const SeriesCard: React.FC<{ title: string; eps: DownloadItem[]; index: number; 
 /** A downloaded series' episodes, as rows. */
 const SeriesEpisodes: React.FC<{ title: string; eps: DownloadItem[]; onBack: () => void }> = ({ title, eps, onBack }) => {
   const tr = useT();
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (e.key === 'Backspace' && !(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable))) {
-        e.preventDefault();
-        onBack();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onBack]);
+  useBack(onBack);
   return (
     <div className="anim-fade space-y-5 px-6 pt-2 pb-12">
       <div className="flex min-w-0 items-center gap-3">

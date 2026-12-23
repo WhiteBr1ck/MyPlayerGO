@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../../context/AppStore';
+import { useBack } from '../../lib/back';
 import { errorMessage, isMyGoDesktop } from '../../lib/bridge';
 import { getLocale, useT } from '../../i18n';
 import { Button, IconButton } from '../ui/Primitives';
@@ -131,6 +132,7 @@ const Stage: React.FC<{ s: SheetState; closing: boolean; onClose: () => void }> 
     onClose();
   }, [persistEdits, onClose]);
 
+  useBack(close);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {

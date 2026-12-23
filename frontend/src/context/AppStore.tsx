@@ -491,8 +491,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     root.setAttribute('data-motion', settings.motion === 'reduced' ? 'reduced' : 'full');
     root.setAttribute('data-material', isDesktop ? settings.windowMaterial || 'solid' : 'solid');
     applyBlurOff(Boolean(settings.blurOff));
+  }, [resolvedTheme, settings.accent, settings.motion, settings.windowMaterial, settings.blurOff, isDesktop]);
+
+  useEffect(() => {
     if (isDesktop) void desktopBridge.setTheme(settings.theme).catch(() => {});
-  }, [resolvedTheme, settings.theme, settings.accent, settings.motion, settings.windowMaterial, settings.blurOff, isDesktop]);
+  }, [resolvedTheme, settings.theme, isDesktop]);
 
   useLayoutEffect(() => {
     setLocale(settings.language);

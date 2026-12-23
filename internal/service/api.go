@@ -52,6 +52,7 @@ type AppAPI struct {
 
 	mu            sync.Mutex
 	mainWin       *mygo.Window
+	captionDark   atomic.Bool
 	mainFactory   func() *mygo.Window
 	standaloneApp bool
 	// instance: this process is an extra player (multiple players allowed).
@@ -203,6 +204,10 @@ func (a *AppAPI) SetTheme(theme string) {
 	mw := a.mainWin
 	a.mu.Unlock()
 	if mw != nil {
+		// A film's dark page keeps its light buttons.
+		if a.captionDark.Load() {
+			src = mygo.ThemeDark
+		}
 		mw.SetWindowButtonsTheme(src)
 	}
 	// The music screen follows the theme (also the OS theme, under 系统:

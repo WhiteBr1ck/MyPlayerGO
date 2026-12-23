@@ -128,6 +128,7 @@ func (a *AppAPI) OpenExternal(url string) error {
 // SetCaptionDark draws the library window's caption buttons for a dark
 // page (a film's page, whatever the app's theme), or for the app's theme.
 func (a *AppAPI) SetCaptionDark(dark bool) {
+	a.captionDark.Store(dark)
 	a.mu.Lock()
 	w := a.mainWin
 	a.mu.Unlock()
