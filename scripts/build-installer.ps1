@@ -91,8 +91,8 @@ if ($TmdbKey) {
 } else {
     Write-Host '    no built-in TMDB key'
 }
-# The icon resource (cmd\myplayergo\rsrc_windows_amd64.syso, generated, not in git).
-go run ./build/tools/winres
+# The icon and version resources (cmd\myplayergo\rsrc_windows_amd64.syso, generated, not in git).
+go run ./build/tools/winres -version $Version
 if ($LASTEXITCODE -ne 0) { throw 'winres failed' }
 go build -trimpath -ldflags $LdFlags -o "$Stage\MyPlayerGO.exe" ./cmd/myplayergo
 if ($LASTEXITCODE -ne 0) { throw 'go build failed' }

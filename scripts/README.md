@@ -8,7 +8,7 @@
 | `internal/` | Go 代码；平台相关的代码用 `_windows.go` 等后缀放在同一个包里 |
 | `frontend/` | 界面（React + Vite）；`frontend/dev/` 是只在 Vite 开发服务器上使用的预览页 |
 | `build/windows/installer.iss` | Inno Setup 安装包脚本 |
-| `build/tools/winres/` | 生成程序图标资源 `cmd/myplayergo/rsrc_windows_amd64.syso`（构建时生成，不进 git） |
+| `build/tools/winres/` | 生成程序的图标和版本信息资源 `cmd/myplayergo/rsrc_windows_amd64.syso`（构建时生成，不进 git） |
 | `build/tools/extpack/` | 打包扩展插件的 zip 和清单 |
 | `build/tools/vsvfx/` | NVIDIA AI 插帧的滤镜和 worker（C++，用 llvm-mingw 编译） |
 | `build/mpv/` | 自己编译的 mpv：补丁、准备脚本、当前版本 `runtime.json` |
