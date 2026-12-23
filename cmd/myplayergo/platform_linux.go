@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/ebitengine/purego"
 	"github.com/egoist/mygo"
@@ -84,6 +85,25 @@ func choosePageRenderer(webkit uintptr) {
 	if os.Getenv("WEBKIT_DMABUF_RENDERER_FORCE_SHM") == "" {
 		os.Setenv("WEBKIT_DMABUF_RENDERER_FORCE_SHM", "1")
 	}
+}
+
+// repaintPage lays a sheet nobody sees over the page for a moment.
+const repaintPage = `(() => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;inset:0;z-index:99999;pointer-events:none;background:#888;opacity:.004'; document.documentElement.append(d); setTimeout(() => d.remove(), 120); })(), 1`
+
+// repaintShown has the library's page paint again after its window appears. A
+// frame drawn while the window was hidden could get lost on the way to it, and
+// a page at rest draws no other. (Seen once, perhaps: a blank window right after
+// an installation.)
+func repaintShown(win *mygo.Window) {
+	win.OnShow(func() {
+		for _, after := range []time.Duration{100, 600, 2000} {
+			time.AfterFunc(after*time.Millisecond, func() {
+				if !win.IsDestroyed() && win.Page() != nil {
+					_, _ = win.Page().Eval(repaintPage)
+				}
+			})
+		}
+	})
 }
 
 // systemLang is the language to use before the settings are read.

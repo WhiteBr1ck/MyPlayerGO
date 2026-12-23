@@ -200,6 +200,7 @@ func main() {
 		var shown sync.Once
 		show := func() { shown.Do(win.Show) }
 		win.OnReadyToShow(show)
+		repaintShown(win)
 		time.AfterFunc(3*time.Second, show)
 
 		win.OnFileDrop(func(e *mygo.FileDropEvent) {
