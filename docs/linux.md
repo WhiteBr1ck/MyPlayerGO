@@ -55,10 +55,17 @@ are the same transparent overlay window as on Windows.
   (`internal/mpv/platform_linux.go`). mpv skips Vulkan on the processor.
   conda-forge's libplacebo has no OpenGL, so it is built here.
 - Decoding: `--hwdec=auto` (Vulkan, VA-API, NVDEC).
-- WebKitGTK before 2.52 doesn't clear transparent pages without its accelerated
-  renderer, which mygo turns off: faded controls stayed over the picture. There
-  the renderer is on, passing frames in memory (`cmd/myplayergo/platform_linux.go`).
-  `WEBKIT_DISABLE_DMABUF_RENDERER=1` turns it off again.
+- mygo turns WebKitGTK's accelerated renderer off (blank windows on NVIDIA). The
+  app turns it on, passing frames in memory (`cmd/myplayergo/platform_linux.go`):
+  without it frosted panels don't blur, and versions before 2.52 never clear a
+  transparent page, so faded controls stayed over the picture. From 2.52 on, a
+  machine without a graphics device keeps it off and gets the solid look of
+  关闭模糊. `WEBKIT_DISABLE_DMABUF_RENDERER=1` turns it off anywhere.
+- The overlay window never takes the keyboard when a card opens: the player page
+  handles the keys, as on Windows. Window managers are told so before each time
+  it appears.
+- WebKitGTK keeps the mouse's back button from pages; GTK catches it for the
+  library.
 
 `runtime/mpv/mpv` is a small script: it tells the bundled libraries where the
 system keeps fonts, video drivers and certificates.
@@ -72,7 +79,9 @@ system keeps fonts, video drivers and certificates.
   controls and cards cover the picture in black.
 - Without a tray (GNOME without its AppIndicator extension), closing the window
   quits even with 关闭窗口时最小化到托盘 on.
-- 蓝光菜单 and 网盘 need Linux packages in the extension catalogue.
+- 蓝光菜单 has no Linux package: its entry says 待发布.
+- 网盘 and 字幕自动对轴 have scripts for Linux; they are offered once their
+  packages are in the catalogue. LAPSE needs glibc 2.35, OpenList 2.34.
 - File types are registered by the .deb; the AppImage registers nothing.
 - On a Wayland session without XWayland the app says so and ends.
 
@@ -84,7 +93,8 @@ system keeps fonts, video drivers and certificates.
 - Fractional scaling (200 % is tested), several screens, screens of different
   scale.
 - Audible sound, passthrough, PipeWire itself (PulseAudio's interface is used).
-- Blu-ray discs and menus, SMB, NFS, SFTP and FTP on Linux, the system proxy.
+- Blu-ray discs and menus, NFS, SFTP and FTP on Linux, the system proxy, signing
+  in to a cloud drive.
 - A data move and its restart from inside an AppImage.
 - Fedora, Arch and openSUSE.
 
