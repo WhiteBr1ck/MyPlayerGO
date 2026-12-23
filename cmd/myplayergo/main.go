@@ -172,7 +172,7 @@ func main() {
 		theme := service.BootTheme(st.Snapshot().Settings.Theme)
 		opts := mygo.WindowOptions{
 			Title:           "MyPlayerGO",
-			URL:             "/?theme=" + theme,
+			URL:             "/?theme=" + theme + pageOptions(),
 			Width:           1320,
 			Height:          840,
 			MinWidth:        960,

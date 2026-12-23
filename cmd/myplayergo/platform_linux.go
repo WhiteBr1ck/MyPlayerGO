@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"path/filepath"
 	"strings"
 
 	"github.com/ebitengine/purego"
@@ -36,27 +37,47 @@ func prepareSystem() bool {
 		}
 		webkit = h
 	}
-	clearTransparentPages(webkit)
+	choosePageRenderer(webkit)
 	mygo.App.WhenReady(service.SetWindowIcon)
 	return true
 }
 
-// clearTransparentPages keeps the player's controls from leaving traces over
-// the picture. Without its accelerated renderer, which mygo turns off,
-// WebKitGTK 2.50 (Ubuntu 22.04, Debian 12) paints a transparent page over what
-// was there, never clearing it: controls that fade out stay half visible. 2.52
-// clears it. The renderer is turned off because the GPU buffers it passes on
-// show blank windows on NVIDIA; passed on in memory, they don't.
-func clearTransparentPages(webkit uintptr) {
+// plainPages: pages are drawn on the processor alone, where nothing behind a
+// frosted panel gets blurred.
+var plainPages bool
+
+// pageOptions goes with the library window's address (lib/blurPref.ts).
+func pageOptions() string {
+	if plainPages {
+		return "&glass=0"
+	}
+	return ""
+}
+
+// choosePageRenderer turns on WebKitGTK's accelerated renderer, which mygo
+// turns off because the GPU buffers it passes on show blank windows on NVIDIA:
+// passed on in memory, they don't. Without it frosted panels don't blur, and
+// before 2.52 (Ubuntu 22.04, Debian 12) a transparent page is painted over what
+// was there and never cleared: the player's controls stayed half visible over
+// the picture. On a machine without a graphics device it is slow, so there it
+// is only on for those versions.
+func choosePageRenderer(webkit uintptr) {
+	if v := os.Getenv("WEBKIT_DISABLE_DMABUF_RENDERER"); v != "" { // the user's choice
+		plainPages = v != "0"
+		return
+	}
 	var major, minor func() uint32
 	for name, fn := range map[string]any{"webkit_get_major_version": &major, "webkit_get_minor_version": &minor} {
 		p, err := purego.Dlsym(webkit, name)
 		if err != nil {
+			plainPages = true
 			return
 		}
 		purego.RegisterFunc(fn, p)
 	}
-	if major() > 2 || minor() >= 52 || os.Getenv("WEBKIT_DISABLE_DMABUF_RENDERER") != "" {
+	gpu, _ := filepath.Glob("/dev/dri/renderD*")
+	if _, err := os.Stat("/dev/dxg"); len(gpu) == 0 && err != nil && (major() > 2 || minor() >= 52) {
+		plainPages = true
 		return
 	}
 	os.Setenv("WEBKIT_DISABLE_DMABUF_RENDERER", "0")

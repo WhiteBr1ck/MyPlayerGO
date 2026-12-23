@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react';
 
+/** The app says the page is drawn without a graphics card (Linux), where
+ * frosted panels would let what is behind them through unblurred. */
+const plain = typeof location !== 'undefined' && new URLSearchParams(location.search).get('glass') === '0';
+
 /**
  * 关闭模糊 (Settings → 外观): every blur in the app turned off for slower
  * PCs. The page's root carries `data-blur="off"`; CSS swaps each frosted
@@ -8,7 +12,7 @@ import { useEffect, useState } from 'react';
  */
 export function applyBlurOff(off: boolean): void {
   const root = document.documentElement;
-  if (off) root.setAttribute('data-blur', 'off');
+  if (off || plain) root.setAttribute('data-blur', 'off');
   else root.removeAttribute('data-blur');
 }
 
