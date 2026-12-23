@@ -32,6 +32,8 @@ var gdkCalls struct {
 	xid       func(gdkWindow uintptr) uintptr
 	scale     func(widget uintptr) int32
 	moveDrag  func(window uintptr, button, x, y int32, time uint32)
+	style     func(widget uintptr) uintptr
+	addClass  func(style uintptr, class string)
 	isX11Type func() uintptr
 	display   func() uintptr
 	isA       func(instance, typ uintptr) bool
@@ -59,6 +61,8 @@ func loadGDK() error {
 			{gtk, &g.realize, "gtk_widget_realize"},
 			{gtk, &g.scale, "gtk_widget_get_scale_factor"},
 			{gtk, &g.moveDrag, "gtk_window_begin_move_drag"},
+			{gtk, &g.style, "gtk_widget_get_style_context"},
+			{gtk, &g.addClass, "gtk_style_context_add_class"},
 			{gdk, &g.xid, "gdk_x11_window_get_xid"},
 			{gdk, &g.isX11Type, "gdk_x11_display_get_type"},
 			{gdk, &g.display, "gdk_display_get_default"},
@@ -96,6 +100,21 @@ func xwindow(gtkWindow uintptr) (xproto.Window, error) {
 		return 0, errors.New("winx: the player window has no X11 window")
 	}
 	return xproto.Window(g.xid(w)), nil
+}
+
+// DarkButtonsCSS draws the title buttons of windows marked by DarkButtons for
+// a dark title bar, whatever the desktop's theme.
+const DarkButtonsCSS = `
+window.mpg-dark headerbar.mygo-window-controls button { color: #fff; background: none; border-color: transparent; box-shadow: none; text-shadow: none; -gtk-icon-shadow: none; }
+window.mpg-dark headerbar.mygo-window-controls button:hover { background: rgba(255,255,255,.14); }
+window.mpg-dark headerbar.mygo-window-controls button:active { background: rgba(255,255,255,.22); }
+window.mpg-dark headerbar.mygo-window-controls button:backdrop { color: rgba(255,255,255,.6); }`
+
+// DarkButtons marks a GtkWindow for DarkButtonsCSS. UI thread only.
+func DarkButtons(gtkWindow uintptr) {
+	if gtkWindow != 0 && loadGDK() == nil {
+		gdkCalls.addClass(gdkCalls.style(gtkWindow), "mpg-dark")
+	}
 }
 
 // StartWindowDrag hands a pressed left button to the window manager's move,
