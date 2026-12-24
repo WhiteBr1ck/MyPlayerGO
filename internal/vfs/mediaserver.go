@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -324,12 +325,19 @@ func msCommon() url.Values {
 }
 
 func msResume(srv store.MountServer, gw string, s mbSession) ([]MSItem, error) {
+	items, _, err := msResumePage(srv, gw, s, 0, 24)
+	return nonNil(items), err
+}
+
+func msResumePage(srv store.MountServer, gw string, s mbSession, start, limit int) ([]MSItem, int, error) {
 	q := msCommon()
-	q.Set("Limit", "24")
+	q.Set("Limit", strconv.Itoa(limit))
+	if start > 0 {
+		q.Set("StartIndex", strconv.Itoa(start))
+	}
 	q.Set("MediaTypes", "Video")
 	q.Set("Recursive", "true")
-	items, _, err := msList(srv, gw, s, fmt.Sprintf("%s/Users/%s/Items/Resume?%s", mbBase(srv), s.userID, q.Encode()))
-	return nonNil(items), err
+	return msList(srv, gw, s, fmt.Sprintf("%s/Users/%s/Items/Resume?%s", mbBase(srv), s.userID, q.Encode()))
 }
 
 func msNextUp(srv store.MountServer, gw string, s mbSession) ([]MSItem, error) {
@@ -526,6 +534,16 @@ var msSort = map[string]string{
 	"random":   "Random",
 }
 
+// Emby may ignore IsResumable on the general items endpoint. Use the
+// home row’s endpoint for its full list, keeping other queries intact.
+func (q MSQuery) isResumePage() bool {
+	return len(q.Filters) == 1 && q.Filters[0] == "resumable" && q.Recursive &&
+		q.SortBy == "played" && q.SortOrder == "desc" &&
+		slices.Equal(q.Types, []string{"Movie", "Episode", "Video"}) &&
+		q.ParentID == "" && q.Search == "" && len(q.Genres) == 0 && len(q.PersonIDs) == 0 &&
+		len(q.StudioIDs) == 0 && len(q.Tags) == 0 && len(q.Years) == 0
+}
+
 // MediaServerItems runs a query: a library's films, a search, favourites.
 func MediaServerItems(srv store.MountServer, gw string, mq MSQuery) (MSPage, error) {
 	if srv.Protocol == "Plex" {
@@ -533,10 +551,16 @@ func MediaServerItems(srv store.MountServer, gw string, mq MSQuery) (MSPage, err
 	}
 	var page MSPage
 	err := mbCall(srv, func(s mbSession) error {
-		q := url.Values{}
-		q.Set("Fields", msListFields)
-		q.Set("EnableImageTypes", "Primary,Backdrop,Thumb,Logo")
-		q.Set("ImageTypeLimit", "1")
+		limit := mq.Limit
+		if limit <= 0 || limit > 500 {
+			limit = 120
+		}
+		if srv.Protocol == "Emby" && mq.isResumePage() {
+			var err error
+			page.Items, page.Total, err = msResumePage(srv, gw, s, mq.Start, limit)
+			return err
+		}
+		q := msCommon()
 		if mq.ParentID != "" {
 			q.Set("ParentId", mq.ParentID)
 		}
@@ -596,10 +620,6 @@ func MediaServerItems(srv store.MountServer, gw string, mq MSQuery) (MSPage, err
 		}
 		if mq.Start > 0 {
 			q.Set("StartIndex", strconv.Itoa(mq.Start))
-		}
-		limit := mq.Limit
-		if limit <= 0 || limit > 500 {
-			limit = 120
 		}
 		q.Set("Limit", strconv.Itoa(limit))
 		items, total, err := msList(srv, gw, s, fmt.Sprintf("%s/Users/%s/Items?%s", mbBase(srv), s.userID, q.Encode()))
