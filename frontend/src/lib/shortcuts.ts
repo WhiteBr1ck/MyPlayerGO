@@ -1,4 +1,4 @@
-import { isMacOS } from './bridge';
+import { isLinux, isMacOS } from './bridge';
 import { t } from '../i18n';
 
 /**
@@ -209,9 +209,11 @@ export function eventSpec(
 }
 
 /** Keys that never reach the player: the Mac's own menus take them first
- * (⌘W closes the player there), Windows keeps Alt F4 and the Win key. */
+ * (⌘W closes the player there), Windows keeps Alt F4 and the Win key. Linux
+ * desktops do too, and take PrtSc for screenshots of their own. */
 export function systemKey(spec: string): boolean {
   const n = normalizeSpec(spec);
+  if (isLinux() && n.endsWith('PrintScreen')) return true;
   return isMacOS() ? /^Mod\+[acvxzqwh]$/.test(n) : n === 'Alt+F4' || n.includes('Meta+');
 }
 
@@ -292,7 +294,7 @@ export function formatSpec(spec: string): string {
     const glyph: Record<string, string> = { Mod: '⌘', Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Meta: '⌘' };
     return p.mods.map((m) => glyph[m] ?? m).join('') + base;
   }
-  const names: Record<string, string> = { Mod: 'Ctrl', Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Meta: 'Win' };
+  const names: Record<string, string> = { Mod: 'Ctrl', Ctrl: 'Ctrl', Alt: 'Alt', Shift: 'Shift', Meta: isLinux() ? 'Super' : 'Win' };
   return [...p.mods.map((m) => names[m] ?? m), base].join(' ');
 }
 

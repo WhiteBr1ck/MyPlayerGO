@@ -72,6 +72,8 @@ var gdkCalls struct {
 	connect     func(object uintptr, signal string, fn, data, destroy uintptr, flags int32) uint64
 	pressNew    func(widget uintptr) uintptr
 	pressButton func(gesture uintptr, button uint32)
+	sideDown    uintptr
+	sideUp      uintptr
 	phase       func(controller uintptr, phase int32)
 	focusMap    func(window uintptr, on bool)
 	addClass    func(style uintptr, class string)
@@ -219,20 +221,36 @@ func ShowWithoutFocus(gtkWindow uintptr) {
 	}
 }
 
-// OnBackButton calls back when the mouse's back button is let go over a
-// GtkWindow: WebKitGTK keeps that button from its pages. UI thread only.
-func OnBackButton(gtkWindow uintptr, back func()) {
+// sideButtons are the gestures of OnSideButtons, by GtkGesture. UI thread only.
+var sideButtons = map[uintptr]func(down bool){}
+
+// OnSideButtons calls back as the mouse's back (3) or forward (4) button, as
+// pages count them, goes down and up over a GtkWindow: WebKitGTK keeps those
+// from its pages. UI thread only.
+func OnSideButtons(gtkWindow uintptr, on func(button int, down bool)) {
 	if gtkWindow == 0 || loadGDK() != nil {
 		return
 	}
 	g := &gdkCalls
-	press := g.pressNew(gtkWindow)
-	g.pressButton(press, 8)
-	g.phase(press, 1) // GTK_PHASE_CAPTURE: before the web view
-	g.connect(press, "end", purego.NewCallback(func(gesture, sequence, data uintptr) uintptr {
-		back()
-		return 0
-	}), 0, 0, 0)
+	if g.sideDown == 0 {
+		call := func(down bool) uintptr {
+			return purego.NewCallback(func(gesture, sequence, data uintptr) uintptr {
+				if f := sideButtons[gesture]; f != nil {
+					f(down)
+				}
+				return 0
+			})
+		}
+		g.sideDown, g.sideUp = call(true), call(false)
+	}
+	for _, button := range []int{3, 4} {
+		press := g.pressNew(gtkWindow)
+		g.pressButton(press, uint32(button+5)) // X's 8 and 9
+		g.phase(press, 1)                      // GTK_PHASE_CAPTURE: before the web view
+		sideButtons[press] = func(down bool) { on(button, down) }
+		g.connect(press, "begin", g.sideDown, 0, 0, 0)
+		g.connect(press, "end", g.sideUp, 0, 0, 0)
+	}
 }
 
 // StartWindowDrag hands a pressed left button to the window manager's move,

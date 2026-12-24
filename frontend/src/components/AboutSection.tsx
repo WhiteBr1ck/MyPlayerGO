@@ -214,6 +214,7 @@ export const AboutSection: React.FC = () => {
   const checkDays = ([1, 3, 7].includes(settings.updateCheckDays) ? String(settings.updateCheckDays) : '3') as '1' | '3' | '7';
   const [info, setInfo] = useState<AppInfo | null>(() => (desktop ? null : previewAppInfo()));
   const [st, setSt] = useUpdateState();
+  const announceOnly = isLinux() && !st?.selfUpdate;
   const [notesOpen, setNotesOpen] = useState(false);
   // Browser preview: ?datamove=confirm|copying opens the move sheet.
   const previewMove = desktop ? null : new URLSearchParams(window.location.search).get('datamove');
@@ -296,7 +297,7 @@ export const AboutSection: React.FC = () => {
             <SettingRow
               icon="calendar"
               label={tr('settings.about.checkFreqLabel')}
-              last={isLinux()}
+              last={announceOnly}
               control={
                 <Select<'1' | '3' | '7'>
                   value={checkDays}
@@ -311,7 +312,7 @@ export const AboutSection: React.FC = () => {
                 />
               }
             />
-            {!isLinux() && (
+            {!announceOnly && (
               <SettingRow
                 icon="sync"
                 label={tr('settings.about.autoDownloadLabel')}

@@ -235,6 +235,7 @@ func (a *AppAPI) ensurePlayerWindow(title string) (*mygo.Window, *winx.VideoHost
 			Hidden:          true,
 			BackgroundColor: "#00000000",
 		})
+		overlayMade(overlay)
 	}
 
 	ps.mu.Lock()

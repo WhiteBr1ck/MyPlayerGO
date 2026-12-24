@@ -1152,7 +1152,7 @@ export const PlayerChrome: React.FC<{
       className="app-drag player-bar player-bar-top relative z-20 flex shrink-0 items-center gap-3 pl-4"
       style={{
         height: TOP_H,
-        paddingLeft: desktopWin ? 'calc(var(--mygo-titlebar-inset-left, 0px) + 16px)' : undefined,
+        paddingLeft: surface === 'unified' || (isLinux() && desktopWin) ? 'calc(var(--mygo-titlebar-inset-left, 0px) + 16px)' : undefined,
         paddingRight: isLinux() && desktopWin ? 'calc(max(4px, var(--mygo-titlebar-inset-right, 0px)) + 12px)' : surface === 'window' ? 'calc(var(--mygo-titlebar-inset-right, 138px) + 12px)' : surface === 'unified' ? 'calc(var(--mygo-titlebar-inset-right, 0px) + 12px)' : 12,
       }}
       data-tip-mode={tipMode}

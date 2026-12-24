@@ -46,6 +46,8 @@ func beforeOverlayShows(*mygo.Window) {}
 
 func libraryWindowMade(*mygo.Window) {}
 
+func overlayMade(*mygo.Window) {}
+
 func roundWindow(*mygo.Window, string, int32) {}
 
 func pageBounds(w *mygo.Window) mygo.Rectangle { return w.ContentBounds() }

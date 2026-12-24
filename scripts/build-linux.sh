@@ -10,6 +10,14 @@
 # BUILD_DIR is the folder of build-mpv.sh and has to be on a Linux file system.
 # MPG_TMDB_KEY or secrets/tmdb.key: a built-in TMDB key, as in the other builds.
 #
+# MYPLAYERGO_BINARY=<file>: package this program instead of building one, for a
+# key that stays on another computer. It has to be of this commit and version;
+# neither Go nor npm is needed then. Built there, after the frontend, with
+#   CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "-s -w
+#     -X github.com/WhiteBr1ck/MyPlayerGO/internal/buildinfo.Version=<version>
+#     -X github.com/WhiteBr1ck/MyPlayerGO/internal/scrape.BuiltinTMDBKey=<key>"
+#     -o myplayergo ./cmd/myplayergo
+#
 # GTK 3 and WebKitGTK 4.1 come from the system. Everything else bundled is
 # checked against the oldest systems supported, Ubuntu 22.04 and Debian 12:
 # packaging fails when a program or library asks for more than they have.
@@ -43,10 +51,16 @@ VERSION="$(tr -d '[:space:]' < "$REPO_ROOT/VERSION")"
 NAME="MyPlayerGO-$VERSION-linux-x64"
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git -C "$REPO_ROOT" log -1 --format=%ct)}"
 
-if [ "$SKIP_FRONTEND" -eq 0 ]; then
-  (cd "$REPO_ROOT/frontend" && npm ci && npm run build)
+BINARY="${MYPLAYERGO_BINARY:-}"
+if [ -n "$BINARY" ]; then
+  [ -f "$BINARY" ] || { echo "error: MYPLAYERGO_BINARY: no file $BINARY" >&2; exit 1; }
+  BINARY="$(cd "$(dirname "$BINARY")" && pwd)/$(basename "$BINARY")"
+else
+  if [ "$SKIP_FRONTEND" -eq 0 ]; then
+    (cd "$REPO_ROOT/frontend" && npm ci && npm run build)
+  fi
+  [ -f "$REPO_ROOT/frontend/dist/index.html" ] || { echo "error: the frontend is not built" >&2; exit 1; }
 fi
-[ -f "$REPO_ROOT/frontend/dist/index.html" ] || { echo "error: the frontend is not built" >&2; exit 1; }
 
 TMDB_KEY="${MPG_TMDB_KEY:-}"
 if [ -z "$TMDB_KEY" ] && [ -f "$REPO_ROOT/secrets/tmdb.key" ]; then
@@ -56,9 +70,6 @@ LDFLAGS="-s -w -X github.com/WhiteBr1ck/MyPlayerGO/internal/buildinfo.Version=$V
 if [ -n "$TMDB_KEY" ]; then
   printf '%s' "$TMDB_KEY" | grep -Eq '^[A-Za-z0-9._-]+$' || { echo "error: the TMDB key has unexpected characters" >&2; exit 1; }
   LDFLAGS="$LDFLAGS -X github.com/WhiteBr1ck/MyPlayerGO/internal/scrape.BuiltinTMDBKey=$TMDB_KEY"
-  echo "==> with a built-in TMDB key"
-else
-  echo "==> without a built-in TMDB key"
 fi
 
 # 1. The program folder, the same in both packages.
@@ -66,7 +77,39 @@ cd "$BUILD_DIR"
 rm -rf ./package
 mkdir -p package/app package/files
 APP="$BUILD_DIR/package/app"
-(cd "$REPO_ROOT" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "$LDFLAGS" -o "$APP/myplayergo" ./cmd/myplayergo)
+if [ -n "$BINARY" ]; then
+  cp "$BINARY" "$APP/myplayergo"
+else
+  (cd "$REPO_ROOT" && CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags "$LDFLAGS" -o "$APP/myplayergo" ./cmd/myplayergo)
+fi
+chmod 755 "$APP/myplayergo"
+# The right program? Its kind first: only then can it be asked.
+python3 - "$APP/myplayergo" "$(git -C "$REPO_ROOT" rev-parse HEAD)" "$BINARY" <<'PY'
+import re, sys
+
+b = open(sys.argv[1], "rb").read()
+if b[:5] != b"\x7fELF\x02" or b[18:20] != b"\x3e\x00":
+    sys.exit("error: the program is not one for Linux x86-64")
+if b"index.html" not in b or not re.search(rb"assets/index-[\w-]+\.js", b):
+    sys.exit("error: the program was built without the frontend")
+# Paths of whoever built it (a build without -trimpath).
+if m := re.search(rb"(?:/home/|/Users/|[A-Za-z]:[/\\]Users[/\\])[^\x00\"'<> ]{0,60}\.go\b", b):
+    sys.exit("error: the program carries paths of the computer it was built on (-trimpath): " + m[0].decode("latin-1"))
+if sys.argv[3]:
+    # Go notes the commit, unless it was built outside of git.
+    rev, dirty = re.search(rb"vcs\.revision=([0-9a-f]{40})", b), b"vcs.modified=true" in b
+    if not rev:
+        print("==> the program doesn't say of which commit it is")
+    elif rev[1].decode() != sys.argv[2]:
+        sys.exit(f"error: the program is of commit {rev[1].decode()[:9]}, not {sys.argv[2][:9]}")
+    elif dirty:
+        print("==> the program was built from this commit with changes to its files")
+PY
+SAYS="$("$APP/myplayergo" --version)"
+case "$SAYS" in
+  "MyPlayerGO $VERSION, "*) echo "==> $SAYS" ;;
+  *) echo "error: the program is not version $VERSION: $SAYS" >&2; exit 1 ;;
+esac
 mkdir "$APP/runtime"
 cp -r "$RUNTIME_FILES/mpv" "$RUNTIME_FILES/mediainfo" "$APP/runtime/"
 cp "$REPO_ROOT/LICENSE" "$REPO_ROOT/THIRD_PARTY_NOTICES.md" "$APP/"

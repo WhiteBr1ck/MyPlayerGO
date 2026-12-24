@@ -14,7 +14,9 @@ import (
 	"github.com/ebitengine/purego"
 	"github.com/egoist/mygo"
 
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/buildinfo"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/scrape"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/service"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/winx"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/wlhost"
@@ -23,6 +25,15 @@ import (
 // prepareSystem runs before anything of GTK. It reports false when the
 // system lacks something the app can't start without, having said so.
 func prepareSystem() bool {
+	// scripts/build-linux.sh asks a finished program what it is.
+	if len(os.Args) == 2 && os.Args[1] == "--version" {
+		key := "without a TMDB key"
+		if scrape.BuiltinTMDBKey != "" {
+			key = "with a TMDB key"
+		}
+		fmt.Printf("MyPlayerGO %s, %s\n", buildinfo.Version, key)
+		os.Exit(0)
+	}
 	// Only X11 lets mpv draw into our window (internal/winx/videohost_linux.go):
 	// on a Wayland desktop the app runs in XWayland. That has no HDR, so on an
 	// HDR screen the app runs on Wayland itself (internal/wlhost).

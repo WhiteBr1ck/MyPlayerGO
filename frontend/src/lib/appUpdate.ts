@@ -32,6 +32,8 @@ export interface UpdateState {
   checkedAt: number;
   /** The download was asked for by 下载并安装: the app restarts into the new version once it is verified. */
   installAfter?: boolean;
+  /** This copy can install updates at all (Linux: the AppImage, not a package). */
+  selfUpdate?: boolean;
 }
 
 /** A data move or import (myplayergo:datadir). */

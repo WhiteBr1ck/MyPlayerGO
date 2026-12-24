@@ -41,15 +41,29 @@ func beforeOverlayShows(w *mygo.Window) {
 	mygo.RunOnMain(func() { winx.ShowWithoutFocus(w.NativeHandle()) })
 }
 
-// libraryWindowMade rounds the library window and gives its page the mouse's back button, as the
-// event it knows it by (lib/back.ts).
+// libraryWindowMade rounds the library window and gives its page the mouse's
+// side buttons as they are let go: that goes back (lib/back.ts), or is
+// recorded as a shortcut (ShortcutSettings.tsx).
 func libraryWindowMade(w *mygo.Window) {
 	roundWindow(w, "main", LibraryTitleBar)
+	sideButtons(w, false)
+}
+
+// overlayMade gives the player's overlay the mouse's side buttons.
+func overlayMade(w *mygo.Window) { sideButtons(w, true) }
+
+// sideButtons tells a page of the mouse's side buttons, as they go down or as
+// they are let go.
+func sideButtons(w *mygo.Window, down bool) {
+	event := map[bool]string{true: "mousedown", false: "mouseup"}[down]
 	mygo.RunOnMain(func() {
-		winx.OnBackButton(w.NativeHandle(), func() {
+		winx.OnSideButtons(w.NativeHandle(), func(button int, isDown bool) {
+			if isDown != down {
+				return
+			}
 			go func() {
 				if !w.IsDestroyed() && w.Page() != nil {
-					_, _ = w.Page().Eval("window.dispatchEvent(new MouseEvent('mouseup', { button: 3, cancelable: true })), 1")
+					_, _ = w.Page().Eval(fmt.Sprintf("([...document.querySelectorAll(':hover')].pop() ?? document.body).dispatchEvent(new MouseEvent('%s', { button: %d, bubbles: true, cancelable: true })), 1", event, button))
 				}
 			}()
 		})
@@ -80,6 +94,9 @@ func roundWindow(w *mygo.Window, window string, titleBarHeight int32) {
 		})
 	})
 	w.Page().OnDOMReady(func() { go tell() })
+	if window == "player" {
+		sideButtons(w, true)
+	}
 }
 
 // WindowKey is the StateKey of a window. On Wayland it has its own: a place is
