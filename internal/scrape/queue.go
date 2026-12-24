@@ -13,9 +13,10 @@ import (
 
 // Job is one file to match. Force re-matches a cached file (re-scraping).
 type Job struct {
-	Key   string `json:"key"`
-	Name  string `json:"name"`
-	Force bool   `json:"force"`
+	Key     string `json:"key"`
+	Name    string `json:"name"`
+	Force   bool   `json:"force"`
+	UseName bool   `json:"-"` // The caller supplied a search title instead of a file name.
 }
 
 // Status is the queue's progress since it last went idle.
@@ -83,6 +84,9 @@ func (sc *Scraper) Add(jobs []Job) int {
 			continue
 		}
 		if p, ok := q.pending[j.Key]; ok {
+			if j.UseName {
+				p.Name, p.UseName = j.Name, true
+			}
 			if j.Force && !p.Force {
 				p.Force, p.since = true, now
 			}
@@ -192,7 +196,7 @@ func (sc *Scraper) worker() {
 		sc.notifyLocked()
 		sc.mu.Unlock()
 
-		m, err := sc.auto(ctx, it.Key, it.Name, it.Force)
+		m, err := sc.auto(ctx, it.Job)
 		cancel()
 
 		sc.mu.Lock()
@@ -219,7 +223,9 @@ func (sc *Scraper) worker() {
 			default:
 				q.st.Failed++
 				q.st.LastError = err.Error()
-				q.failed = append(q.failed, Job{Key: it.Key, Name: it.Name, Force: true})
+				retry := it.Job
+				retry.Force = true
+				q.failed = append(q.failed, retry)
 			}
 		}
 		sc.notifyLocked()
