@@ -1733,7 +1733,7 @@ export const SettingsView: React.FC = () => {
       const typing = Boolean((e.target as HTMLElement | null)?.closest?.('input, textarea, select, [contenteditable="true"]'));
       const ctrlF = (e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'f';
       const slash = e.key === '/' && !typing && !e.ctrlKey && !e.metaKey && !e.altKey;
-      if ((!ctrlF && !slash) || document.querySelector('[role="dialog"]')) return;
+      if ((!ctrlF && !slash) || document.querySelector('[role="dialog"], [data-recording]')) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       findRef.current?.focus();
@@ -2103,11 +2103,11 @@ export const SettingsView: React.FC = () => {
                     </span>
                   </div>
                 ))}
-                <p className="t-xs px-3 pt-1 pb-2 opacity-60">{tr('settings.shortcuts.fixedNote')}</p>
               </div>
             </SettingGroup>
           </>
         )}
+
         {section === 'about' && <AboutSection />}
 
         {section === 'fonts' && (

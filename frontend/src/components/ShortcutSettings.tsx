@@ -1,213 +1,188 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { SettingGroup, IconButton } from './ui/Primitives';
+import React, { useEffect, useRef, useState } from 'react';
+import { Button, IconButton, SettingGroup } from './ui/Primitives';
 import { useT } from '../i18n';
 import { isMacOS } from '../lib/bridge';
-import { PLAYER_ACTIONS, eventSpec, formatSpec, isOverridden, keysFor, mouseSpec, normalizeSpec, wheelSpec, type ShortcutAction } from '../lib/shortcuts';
+import { holdBack } from '../lib/back';
+import { PLAYER_ACTIONS, bindKeys, eventSpec, formatSpec, isOverridden, keysFor, mouseSpec, normalizeSpec, systemKey, wheelSpec, type ShortcutAction } from '../lib/shortcuts';
 
 interface Props {
-  /** action id → key specs the user bound; missing actions use the defaults. */
+  /** Action id → the keys the user gave it; the others have their defaults. */
   overrides: Record<string, string[]> | undefined;
   onChange: (next: Record<string, string[]>) => void;
   onToast: (msg: string) => void;
 }
 
-const GROUPS: { id: ShortcutAction['group']; labelKey: 'settings.shortcuts.groupPlayback' | 'settings.shortcuts.groupPictureAudio' | 'settings.shortcuts.groupMenus' }[] = [
+const GROUPS = [
   { id: 'playback', labelKey: 'settings.shortcuts.groupPlayback' },
   { id: 'pictureAudio', labelKey: 'settings.shortcuts.groupPictureAudio' },
   { id: 'menus', labelKey: 'settings.shortcuts.groupMenus' },
-];
+] as const;
 
 const MAX_KEYS = 3;
 
 /**
- * 设置 › 快捷键: every player action's keys, editable in place. Clicking a
- * key records the next key press as its new binding; a key already bound
- * elsewhere moves to this action (the toast says which action it left).
+ * 设置 › 快捷键: the player's keys, changed in place. A click on a key records
+ * the next key, wheel turn or mouse button in its stead; one that another
+ * action had moves here (a toast says from where).
  */
 export const ShortcutSettings: React.FC<Props> = ({ overrides, onChange, onToast }) => {
   const tr = useT();
-  // The slot being recorded: action id, and the index being replaced (the
-  // keys' length = append).
-  const [rec, setRec] = useState<{ id: string; index: number } | null>(null);
-  const overridesRef = useRef(overrides);
-  overridesRef.current = overrides;
+  // The key being recorded: its action and place (past the last: a new one).
+  const [rec, setRec] = useState<{ action: ShortcutAction; index: number } | null>(null);
+  const live = useRef({ overrides, onChange, onToast, tr });
+  live.current = { overrides, onChange, onToast, tr };
 
-  const withCopy = useCallback(
-    (mut: (next: Record<string, string[]>) => void) => {
-      const next: Record<string, string[]> = {};
-      for (const [id, keys] of Object.entries(overridesRef.current ?? {})) next[id] = [...keys];
-      mut(next);
-      onChange(next);
-    },
-    [onChange],
-  );
+  const set = (action: ShortcutAction, keys: string[] | null) => {
+    const { overrides: now, onChange: save, onToast: say, tr: text } = live.current;
+    const { next, from } = bindKeys(now, action, keys);
+    if (from.length) say(text('settings.shortcuts.reassigned', { key: formatSpec(from[0].key), action: text(from[0].action.labelKey) }));
+    save(next);
+  };
 
   useEffect(() => {
     if (!rec) return;
-    // One recording closes on the first accepted input; wheel momentum can
-    // keep firing events before React cleans this effect up.
-    let committed = false;
-    // Applies the recorded spec to the slot; shared by keyboard, wheel and mouse input.
-    const assign = (spec: string, isKey: boolean): void => {
-      if (committed) return;
-      // 0–9 alone stay the player's jump by percentage.
-      if (isKey && !spec.includes('+') && /^[0-9]$/.test(spec)) {
-        onToast(tr('settings.shortcuts.digitReserved'));
-        return;
+    // The wheel runs on for a while: only the first turn counts.
+    let done = false;
+    const assign = (spec: string) => {
+      if (done) return;
+      const { overrides: now, onToast: say, tr: text } = live.current;
+      const key = normalizeSpec(spec);
+      if (/^[0-9]$/.test(key)) return say(text('settings.shortcuts.digitReserved'));
+      if (systemKey(key)) return say(text('settings.shortcuts.systemKey', { key: formatSpec(key) }));
+      done = true;
+      const keys = keysFor(now, rec.action);
+      const at = keys.indexOf(key);
+      // Its own key again: nothing changes (or the other one goes).
+      if (at !== rec.index) {
+        keys[rec.index] = key;
+        set(rec.action, keys.filter((k, i) => k !== key || i === rec.index));
       }
-      const target = PLAYER_ACTIONS.find((a) => a.id === rec.id);
-      if (!target) {
-        setRec(null);
-        return;
-      }
-      const norm = normalizeSpec(spec);
-      const next: Record<string, string[]> = {};
-      for (const [id, keys] of Object.entries(overridesRef.current ?? {})) next[id] = [...keys];
-      // A key belongs to one action: take it away from whichever had it.
-      for (const a of PLAYER_ACTIONS) {
-        if (a.id === target.id) continue;
-        const keys = keysFor(overridesRef.current, a);
-        if (!keys.includes(norm)) continue;
-        next[a.id] = keys.filter((k) => k !== norm);
-        onToast(tr('settings.shortcuts.reassigned', { key: formatSpec(norm), action: tr(a.labelKey) }));
-      }
-      const cur = keysFor(overridesRef.current, target).filter((k) => k !== norm);
-      const at = Math.max(0, Math.min(rec.index, cur.length));
-      const bound = [...cur.slice(0, at), norm, ...cur.slice(at)];
-      if (bound.length > MAX_KEYS) {
-        bound.length = MAX_KEYS;
-        onToast(tr('settings.shortcuts.maxKeys'));
-      }
-      next[target.id] = bound;
-      committed = true;
-      onChange(next);
       setRec(null);
     };
-    const onKey = (e: KeyboardEvent) => {
+    const stop = (e: Event) => {
       e.preventDefault();
-      e.stopPropagation();
-      if (e.key === 'Escape' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey) {
-        setRec(null);
-        return;
-      }
-      if (e.repeat) return;
-      const spec = eventSpec(e);
-      if (!spec) return; // a modifier on its own: keep waiting
-      assign(spec, true);
+      e.stopImmediatePropagation();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      stop(e);
+      if (e.key === 'Escape') return setRec(null);
+      const spec = e.repeat ? null : eventSpec(e);
+      if (spec) assign(spec);
     };
     const onWheel = (e: WheelEvent) => {
-      // Keep the settings page from scrolling while capturing the direction.
-      e.preventDefault();
-      e.stopPropagation();
+      stop(e);
       const spec = wheelSpec(e);
-      if (!spec) return;
-      assign(spec, false);
+      if (spec) assign(spec);
     };
-    const onMouseDown = (e: MouseEvent) => {
+    const onDown = (e: MouseEvent) => {
+      if (mouseSpec(e)) stop(e);
+      else if (!(e.target as HTMLElement).closest('[data-recording]')) setRec(null);
+    };
+    // On release: a side button goes "back" then, which must find us here.
+    const onUp = (e: MouseEvent) => {
       const spec = mouseSpec(e);
-      if (!spec) return; // left/right click keep their fixed gestures
-      e.preventDefault();
-      e.stopPropagation();
-      assign(spec, false);
+      if (!spec) return;
+      stop(e);
+      assign(spec);
     };
+    const cancel = () => setRec(null);
+    holdBack(true);
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('wheel', onWheel, { capture: true, passive: false });
-    window.addEventListener('mousedown', onMouseDown, true);
+    window.addEventListener('mousedown', onDown, true);
+    window.addEventListener('mouseup', onUp, true);
+    window.addEventListener('blur', cancel);
     return () => {
+      holdBack(false);
       window.removeEventListener('keydown', onKey, true);
       window.removeEventListener('wheel', onWheel, true);
-      window.removeEventListener('mousedown', onMouseDown, true);
+      window.removeEventListener('mousedown', onDown, true);
+      window.removeEventListener('mouseup', onUp, true);
+      window.removeEventListener('blur', cancel);
     };
-  }, [rec, onChange, onToast, tr]);
+  }, [rec]);
 
-  // Esc while recording is handled above; leaving the page clears it.
-  useEffect(() => () => setRec(null), []);
-
-  const removeKey = (action: ShortcutAction, spec: string) => {
-    withCopy((next) => {
-      next[action.id] = keysFor(overridesRef.current, action).filter((k) => k !== spec);
-    });
+  const fixed: [string[], string][] = [
+    [['0 – 9'], tr('settings.shortcuts.jumpPercent')],
+    [['Enter'], tr('settings.shortcuts.toggleFullscreen')],
+    [[tr('settings.shortcuts.keyDoubleClick')], tr('settings.shortcuts.toggleFullscreen')],
+    [[tr('settings.shortcuts.keyRightClick')], tr('settings.shortcuts.playPause')],
+    [[tr('settings.shortcuts.keyScroll')], tr('settings.shortcuts.volume')],
+    [['Esc'], tr('settings.shortcuts.escClose')],
+    [['S'], tr('skip.shortcut')],
+    isMacOS() ? [['⌘W'], tr('settings.shortcuts.closePlayer')] : [['PrtSc'], tr('settings.shortcuts.screenshot')],
+  ];
+  const chip = (action: ShortcutAction, index: number, spec?: string) => {
+    const on = rec?.action.id === action.id && rec.index === index;
+    return (
+      <button key={spec ?? 'new'} type="button" className="kbd-key sc-key" data-recording={on || undefined} aria-label={spec ? `${tr(action.labelKey)}: ${formatSpec(spec)}` : undefined} onClick={() => setRec(on ? null : { action, index })}>
+        {on ? tr('settings.shortcuts.recording') : formatSpec(spec ?? '')}
+      </button>
+    );
   };
-
-  const resetAction = (action: ShortcutAction) => {
-    withCopy((next) => {
-      delete next[action.id];
-    });
-  };
-
-  const rowsByGroup = useMemo(() => {
-    const out: Record<ShortcutAction['group'], ShortcutAction[]> = { playback: [], pictureAudio: [], menus: [] };
-    for (const a of PLAYER_ACTIONS) out[a.group].push(a);
-    return out;
-  }, []);
 
   return (
     <>
-      {GROUPS.map((g) => (
-        <SettingGroup key={g.id} title={tr(g.labelKey)}>
+      {GROUPS.map((g, gi) => (
+        <SettingGroup
+          key={g.id}
+          title={tr(g.labelKey)}
+          action={
+            gi === 0 && PLAYER_ACTIONS.some((a) => isOverridden(overrides, a)) ? (
+              <Button size="sm" onClick={() => onChange({})}>
+                {tr('settings.shortcuts.resetAll')}
+              </Button>
+            ) : undefined
+          }
+        >
           <div className="p-1.5">
-            {rowsByGroup[g.id].map((action) => {
+            {gi === 0 && (
+              <p className="t-xs px-3 pt-1.5 pb-1" style={{ color: 'var(--ink-3)' }}>
+                {tr('settings.shortcuts.editHint')}
+              </p>
+            )}
+            {PLAYER_ACTIONS.filter((a) => a.group === g.id).map((action) => {
               const keys = keysFor(overrides, action);
               const label = tr(action.labelKey);
-              const recordingHere = rec?.id === action.id;
+              const recording = rec?.action.id === action.id;
               return (
-                <div
-                  key={action.id}
-                  className="flex min-h-10 items-center justify-between gap-4 rounded-[10px] px-3 py-1"
-                  data-setting={label}
-                  data-setting-desc={keys.map(formatSpec).join('  ')}
-                  data-setting-icon="text-cursor"
-                >
+                <div key={action.id} className="sc-row flex min-h-10 items-center justify-between gap-4 rounded-[10px] px-3 py-1" data-setting={label} data-setting-desc={keys.map(formatSpec).join('  ')} data-setting-icon="text-cursor">
                   <span className="t-base">{label}</span>
                   <span className="flex shrink-0 items-center gap-1.5">
-                    {keys.length === 0 && !recordingHere && <span className="t-xs opacity-50">{tr('settings.shortcuts.unbound')}</span>}
-                    {keys.map((spec, i) => {
-                      const being = recordingHere && rec?.index === i;
-                      return (
-                        <span key={spec} className="inline-flex items-center gap-0.5">
-                          <button
-                            type="button"
-                            className={`kbd-key ${being ? 'ring-2 ring-[var(--accent)]' : ''}`}
-                            aria-label={`${label}: ${formatSpec(spec)}`}
-                            data-recording={being ? 'true' : undefined}
-                            onClick={() => setRec(being ? null : { id: action.id, index: i })}
-                          >
-                            {being ? tr('settings.shortcuts.recording') : formatSpec(spec)}
+                    {!recording && (
+                      <span className="sc-tools flex items-center gap-0.5">
+                        {isOverridden(overrides, action) && <IconButton glyph="restore" label={tr('settings.shortcuts.resetAction')} size="xs" onClick={() => set(action, null)} />}
+                        {keys.length < MAX_KEYS && <IconButton glyph="plus" label={tr('settings.shortcuts.addKey')} size="xs" onClick={() => setRec({ action, index: keys.length })} />}
+                      </span>
+                    )}
+                    {keys.length === 0 && !recording && (
+                      <span className="t-xs" style={{ color: 'var(--ink-3)' }}>
+                        {tr('settings.shortcuts.unbound')}
+                      </span>
+                    )}
+                    {keys.map((spec, i) => (
+                      <span key={spec} className="sc-slot relative inline-flex">
+                        {chip(action, i, spec)}
+                        {!recording && (
+                          <button type="button" className="sc-x" aria-label={`${tr('settings.shortcuts.removeKey')}: ${formatSpec(spec)}`} onClick={() => set(action, keys.filter((k) => k !== spec))}>
+                            <svg viewBox="0 0 8 8" width="7" height="7" aria-hidden="true">
+                              <path d="M1 1l6 6M7 1L1 7" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" />
+                            </svg>
                           </button>
-                          {!being && <IconButton glyph="x" label={tr('settings.shortcuts.removeKey')} size="xs" onClick={() => removeKey(action, spec)} />}
-                        </span>
-                      );
-                    })}
-                    {recordingHere && rec !== null && rec.index >= keys.length && (
-                      <button type="button" className="kbd-key ring-2 ring-[var(--accent)]" onClick={() => setRec(null)}>
-                        {tr('settings.shortcuts.recording')}
-                      </button>
-                    )}
-                    {!recordingHere && keys.length < MAX_KEYS && (
-                      <IconButton glyph="plus" label={tr('settings.shortcuts.addKey')} size="xs" onClick={() => setRec({ id: action.id, index: keys.length })} />
-                    )}
-                    {isOverridden(overrides, action) && <IconButton glyph="restore" label={tr('settings.shortcuts.resetAction')} size="xs" onClick={() => resetAction(action)} />}
+                        )}
+                      </span>
+                    ))}
+                    {recording && rec.index >= keys.length && chip(action, keys.length)}
                   </span>
                 </div>
               );
             })}
-            {g.id === 'playback' && <p className="t-xs px-3 pt-1 pb-2 opacity-60">{tr('settings.shortcuts.editHint')}</p>}
           </div>
         </SettingGroup>
       ))}
       <SettingGroup title={tr('settings.shortcuts.groupFixed')}>
         <div className="p-1.5">
-          {(
-            [
-              [['0 – 9'], tr('settings.shortcuts.jumpPercent')],
-              [['Enter', 'Alt Enter'], tr('settings.shortcuts.toggleFullscreen')],
-              [['Esc'], tr('settings.shortcuts.escClose')],
-              [[tr('settings.shortcuts.keyDoubleClick')], tr('settings.shortcuts.toggleFullscreen')],
-              [[tr('settings.shortcuts.keyRightClick')], tr('settings.shortcuts.playPause')],
-              [[tr('settings.shortcuts.keyScroll')], tr('settings.shortcuts.volume')],
-              ...(isMacOS() ? [] : [[['PrtSc'], tr('settings.shortcuts.screenshot')] as [string[], string]]),
-            ] as [string[], string][]
-          ).map(([keys, what]) => (
+          {fixed.map(([keys, what]) => (
             <div key={what + keys.join()} className="flex h-10 items-center justify-between gap-4 rounded-[10px] px-3" data-setting={what} data-setting-desc={keys.join('  ')} data-setting-icon="text-cursor">
               <span className="t-base">{what}</span>
               <span className="flex shrink-0 items-center gap-1.5">

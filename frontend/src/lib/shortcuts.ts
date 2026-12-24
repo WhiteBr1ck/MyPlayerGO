@@ -1,4 +1,5 @@
 import { isMacOS } from './bridge';
+import { t } from '../i18n';
 
 /**
  * 播放器快捷键. Actions the player's keyboard handler knows, each with its
@@ -100,19 +101,6 @@ const KEY_ALIASES: Record<string, string> = {
   arrowdown: 'ArrowDown',
   arrowleft: 'ArrowLeft',
   arrowright: 'ArrowRight',
-  wheelup: 'WheelUp',
-  scrollup: 'WheelUp',
-  wheeldown: 'WheelDown',
-  scrolldown: 'WheelDown',
-  mouseback: 'MouseBack',
-  x1: 'MouseBack',
-  mouse4: 'MouseBack',
-  mouseforward: 'MouseForward',
-  x2: 'MouseForward',
-  mouse5: 'MouseForward',
-  mousemiddle: 'MouseMiddle',
-  middle: 'MouseMiddle',
-  mouse3: 'MouseMiddle',
 };
 
 function normalizeKey(k: string): string {
@@ -218,10 +206,17 @@ export function eventSpec(
   return [...MOD_ORDER.filter((m) => mods.includes(m)), base].join('+');
 }
 
+/** Keys that never reach the player: the Mac's own menus take them first
+ * (⌘W closes the player there), Windows keeps Alt F4 and the Win key. */
+export function systemKey(spec: string): boolean {
+  const n = normalizeSpec(spec);
+  return isMacOS() ? /^Mod\+[acvxzqwh]$/.test(n) : n === 'Alt+F4' || n.includes('Meta+');
+}
+
 /** The keys an action answers to before or after the user's overrides. */
 export function keysFor(overrides: Record<string, string[]> | undefined, action: Pick<ShortcutAction, 'id' | 'defaults'>): string[] {
   const o = overrides?.[action.id];
-  const list = o !== undefined ? o : action.defaults;
+  const list = o !== undefined ? o : action.defaults.filter((k) => !systemKey(k));
   const seen = new Set<string>();
   const out: string[] = [];
   for (const spec of list) {
@@ -242,10 +237,26 @@ export function actionForEvent(overrides: Record<string, string[]> | undefined, 
 export function actionForSpec(overrides: Record<string, string[]> | undefined, spec: string | null): string | undefined {
   if (!spec) return undefined;
   const n = normalizeSpec(spec);
+  return PLAYER_ACTIONS.find((a) => keysFor(overrides, a).includes(n))?.id;
+}
+
+/** The overrides once `action` has `keys` (null: its defaults). A key belongs
+ * to one action: `from` are those it was taken from. */
+export function bindKeys(overrides: Record<string, string[]> | undefined, action: ShortcutAction, keys: string[] | null): { next: Record<string, string[]>; from: { action: ShortcutAction; key: string }[] } {
+  const next = { ...overrides };
+  if (keys) next[action.id] = keys;
+  else delete next[action.id];
+  const mine = keysFor(next, action);
+  const from: { action: ShortcutAction; key: string }[] = [];
   for (const a of PLAYER_ACTIONS) {
-    if (keysFor(overrides, a).includes(n)) return a.id;
+    if (a.id === action.id) continue;
+    const has = keysFor(next, a);
+    const lost = has.filter((k) => mine.includes(k));
+    if (!lost.length) continue;
+    next[a.id] = has.filter((k) => !mine.includes(k));
+    from.push(...lost.map((key) => ({ action: a, key })));
   }
-  return undefined;
+  return { next, from };
 }
 
 const KEY_LABELS: Record<string, string> = {
@@ -259,19 +270,22 @@ const KEY_LABELS: Record<string, string> = {
   PageDown: 'PgDn',
   Delete: 'Del',
   PrintScreen: 'PrtSc',
-  WheelUp: 'Wheel↑',
-  WheelDown: 'Wheel↓',
-  MouseMiddle: 'MB3',
-  MouseBack: 'MB4',
-  MouseForward: 'MB5',
 };
+const MOUSE_LABELS = {
+  WheelUp: 'settings.shortcuts.wheelUp',
+  WheelDown: 'settings.shortcuts.wheelDown',
+  MouseMiddle: 'settings.shortcuts.mouseMiddle',
+  MouseBack: 'settings.shortcuts.mouseBack',
+  MouseForward: 'settings.shortcuts.mouseForward',
+} as const;
 
 /** A spec as a keycap label: "⌘S", "⇧H" on macOS; "Ctrl S", "Shift H" elsewhere. */
 export function formatSpec(spec: string): string {
   const p = splitSpec(spec);
   if (!p) return '';
   const mac = isMacOS();
-  const base = KEY_LABELS[p.key] ?? (p.key.length === 1 ? p.key.toUpperCase() : p.key);
+  const mouse = MOUSE_LABELS[p.key as keyof typeof MOUSE_LABELS];
+  const base = mouse ? t(mouse) : KEY_LABELS[p.key] ?? (p.key.length === 1 ? p.key.toUpperCase() : p.key);
   if (mac) {
     const glyph: Record<string, string> = { Mod: '⌘', Ctrl: '⌃', Alt: '⌥', Shift: '⇧', Meta: '⌘' };
     return p.mods.map((m) => glyph[m] ?? m).join('') + base;

@@ -904,12 +904,11 @@ export const PlayerChrome: React.FC<{
         else if (k === 'Escape') {
           if (c.win.fullscreen) c.windowAction('exit-fullscreen');
           else c.discNav('prev');
-        } else if (k === 'f' || k === 'F') actions.fullscreen();
+        } else if (act === 'fullscreen' || act === 'close') runAction(act);
         else if ((k === 'm' || k === 'M') && mod) {
           c.discNav('menu');
           flash(t('player.blurayMainMenu'), 'disc');
         } else if ((k === 'p' || k === 'P') && mod) c.discNav('popup');
-        else if ((k === 'w' || k === 'W') && mod) c.windowAction('close');
         else handled = false;
         // The keys drive the disc's menu: the player's bars stay hidden.
         if (handled) e.preventDefault();
@@ -928,8 +927,7 @@ export const PlayerChrome: React.FC<{
         return;
       }
       if (k === 'MediaPlayPause') actions.togglePause();
-      else if (runAction(act)) {
-        // a bound action ran
+      else if ((k === 'm' || k === 'M') && mod && (c.snap.discMenuMode || c.snap.hasBlurayMenu)) {
         if (c.snap.discMenuMode) {
           c.discNav('menu');
           flash(t('player.blurayMainMenu'), 'disc');
@@ -940,6 +938,8 @@ export const PlayerChrome: React.FC<{
       } else if ((k === 'p' || k === 'P') && mod && c.snap.discMenuMode) {
         c.discNav('popup');
         flash(t('player.popupMenu'), 'list');
+      } else if (runAction(act)) {
+        // a key of the user's or a default one (lib/shortcuts)
       } else if ((k === 'Enter' && e.altKey) || (k === 'Enter' && el.tagName !== 'BUTTON')) actions.fullscreen();
       else if (k === 'Escape') {
         if (card) setCard(null);
@@ -1275,7 +1275,7 @@ export const PlayerChrome: React.FC<{
               type="button"
               data-card="speed"
               data-tip={tr('player.cards.speed')}
-              data-tip-kbd="[ ]"
+              data-tip-kbd={[primaryKbd(ctl.prefs.playerKeys, 'speedDown'), primaryKbd(ctl.prefs.playerKeys, 'speedUp')].filter(Boolean).join('  ')}
               aria-expanded={card?.kind === 'speed'}
               onClick={(e) => toggleCard('speed', e.currentTarget)}
               onContextMenu={(e) => {
@@ -1310,7 +1310,7 @@ export const PlayerChrome: React.FC<{
             ) : (
               <>
                 <MenuButton kind="playlist" icon="playlist" label={tr('player.playlist.title')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelPlaylist')} open={card?.kind === 'playlist'} onToggle={toggleCard} />
-                <MenuButton kind="chapters" icon="playlist" label={s.hasBlurayMenu || (s.discTitles?.length ?? 0) > 1 ? tr('player.titlesAndChapters') : tr('player.cards.chapters')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelChapters')} open={card?.kind === 'chapters'} onToggle={toggleCard} />
+                <MenuButton kind="chapters" icon="bookmark" label={s.hasBlurayMenu || (s.discTitles?.length ?? 0) > 1 ? tr('player.titlesAndChapters') : tr('player.cards.chapters')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelChapters')} open={card?.kind === 'chapters'} onToggle={toggleCard} />
               </>
             )}
             <MenuButton kind="info" icon="info" label={tr('player.cards.info')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelInfo')} open={card?.kind === 'info'} onToggle={toggleCard} />
@@ -1397,7 +1397,7 @@ export const PlayerChrome: React.FC<{
           {(s.loading || s.error) && stateCard}
           {centerPop}
           {topBar}
-          <StatsOverlay open={statsOn} top={logoUrl ? 132 : 100} left={24} />
+          <StatsOverlay open={statsOn} top={logoUrl ? 132 : 100} left={24} kbd={primaryKbd(ctl.prefs.playerKeys, 'statsOverlay')} />
           <HdrSplash format={splash} playKey={s.path} motion="full" />
           <TicketCue path={s.path} surface="overlay" lift={chromeShown ? (bottomRef.current?.offsetHeight ?? 96) - 8 : 0} />
           <SkipButton ctl={ctl} surface="overlay" lift={chromeShown ? (bottomRef.current?.offsetHeight ?? 96) - 8 : 0} />
@@ -1424,7 +1424,7 @@ export const PlayerChrome: React.FC<{
           {surface === 'unified' && <DanmakuLayer ctl={ctl} />}
           {stateCard}
           <div className="absolute inset-0" onPointerMove={onPicturePointerMove} onPointerDown={onPicturePointerDown} onClick={onPictureClick} onContextMenu={onPictureContext} onWheel={onPictureWheel} />
-          {!remote && <StatsOverlay open={statsOn} top={TOP_H + 12} left={12} />}
+          {!remote && <StatsOverlay open={statsOn} top={TOP_H + 12} left={12} kbd={primaryKbd(ctl.prefs.playerKeys, 'statsOverlay')} />}
           {!remote && <HdrSplash format={splash} playKey={s.path} motion="full" compact />}
           {!remote && <TicketCue path={s.path} surface="local" />}
           {!remote && <SkipButton ctl={ctl} surface="local" />}
