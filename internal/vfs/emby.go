@@ -93,12 +93,45 @@ func mbPublicInfo(srv store.MountServer) (MediaServerInfo, error) {
 	return info, nil
 }
 
+// mbSignIns holds a lock for each account. A server ends a device's session
+// when the device signs in again, so requests that need one at the same time
+// wait for a single sign-in: each for itself, they ended one another's.
+var mbSignIns sync.Map // mbKey -> *sync.Mutex
+
+// mbAuth is the account's session, signed in if there is none; force signs in
+// again.
 func mbAuth(srv store.MountServer, force bool) (mbSession, error) {
+	began := time.Now()
+	return mbSignIn(srv, func(s mbSession) bool {
+		return !force && time.Since(s.at) < 12*time.Hour || s.at.After(began)
+	})
+}
+
+// mbAuthAfter is a session after the server refused the token refused: a new
+// one, unless someone else has signed in since.
+func mbAuthAfter(srv store.MountServer, refused string) (mbSession, error) {
+	return mbSignIn(srv, func(s mbSession) bool {
+		return s.token != refused && time.Since(s.at) < 12*time.Hour
+	})
+}
+
+// mbSignIn signs in, unless there is a session that good takes.
+func mbSignIn(srv store.MountServer, good func(mbSession) bool) (mbSession, error) {
 	key := mbKey(srv)
-	mbSessions.Lock()
-	s, ok := mbSessions.m[key]
-	mbSessions.Unlock()
-	if ok && !force && time.Since(s.at) < 12*time.Hour {
+	cached := func() (mbSession, bool) {
+		mbSessions.Lock()
+		defer mbSessions.Unlock()
+		s, ok := mbSessions.m[key]
+		return s, ok && good(s)
+	}
+	s, ok := cached()
+	if ok {
+		return s, nil
+	}
+	l, _ := mbSignIns.LoadOrStore(key, &sync.Mutex{})
+	l.(*sync.Mutex).Lock()
+	defer l.(*sync.Mutex).Unlock()
+	if s, ok = cached(); ok {
 		return s, nil
 	}
 	base := mbBase(srv)
@@ -194,7 +227,7 @@ func mbCall(srv store.MountServer, fn func(s mbSession) error) error {
 	}
 	err = fn(s)
 	if ue, ok := err.(*UserError); ok && strings.Contains(ue.Detail, "401") {
-		if s, err = mbAuth(srv, true); err != nil {
+		if s, err = mbAuthAfter(srv, s.token); err != nil {
 			return err
 		}
 		return fn(s)
