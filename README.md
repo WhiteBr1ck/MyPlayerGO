@@ -14,6 +14,7 @@
     <a href="https://github.com/WhiteBr1ck/MyPlayerGO/issues/28"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%26%20iOS%20(WIP)-475569" height="20" alt="Windows | macOS | Linux & iOS (WIP)" /></a>
     <a href="https://t.me/myplayergo"><img src="https://img.shields.io/badge/Telegram-%40myplayergo-26A5E4?logo=telegram&logoColor=white" height="20" alt="Telegram 交流群" /></a>
     <a href="https://awesomemygo.dev/apps/myplayergo"><img src="https://awesomemygo.dev/badge.svg" height="20" alt="Listed on Awesome MyGo" /></a>
+    <a href="https://afdian.com/a/whitebr1ck"><img src="https://img.shields.io/badge/%E7%88%B1%E5%8F%91%E7%94%B5-%E8%B5%9E%E5%8A%A9%E6%94%AF%E6%8C%81-946ce6" height="20" alt="爱发电赞助支持" /></a>
   </p>
 
   <p><strong><a href="https://myplayergo.whitebr1ck.com">官网</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/docs/install">使用文档</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/#download">下载</a></strong></p>
@@ -275,4 +276,5 @@
 - **常见问题与讨论**：[GitHub Discussions](https://github.com/WhiteBr1ck/MyPlayerGO/discussions)（[常见问题 FAQ](https://github.com/WhiteBr1ck/MyPlayerGO/discussions/27)）
 - **问题反馈**：[GitHub Issues](https://github.com/WhiteBr1ck/MyPlayerGO/issues)（提交时请附上系统版本、软件版本与复现步骤）
 - **交流群**：[Telegram 官方交流群](https://t.me/myplayergo)
+- **赞助支持**：[爱发电](https://afdian.com/a/whitebr1ck)
 - **友情链接**：[LINUX DO](https://linux.do/) - 新的理想型社区

@@ -14,6 +14,7 @@
     <a href="https://github.com/WhiteBr1ck/MyPlayerGO/issues/28"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%26%20iOS%20(WIP)-475569" height="20" alt="Windows | macOS | Linux & iOS (WIP)" /></a>
     <a href="https://t.me/myplayergo"><img src="https://img.shields.io/badge/Telegram-%40myplayergo-26A5E4?logo=telegram&logoColor=white" height="20" alt="Telegram Group" /></a>
     <a href="https://awesomemygo.dev/apps/myplayergo"><img src="https://awesomemygo.dev/badge.svg" height="20" alt="Listed on Awesome MyGo" /></a>
+    <a href="https://afdian.com/a/whitebr1ck"><img src="https://img.shields.io/badge/Afdian-Sponsor-946ce6" height="20" alt="Sponsor on Afdian" /></a>
   </p>
 
   <p><strong><a href="https://myplayergo.whitebr1ck.com/en/">Website</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/en/docs/install">Documentation</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/en/#download">Download</a></strong></p>
@@ -279,4 +280,5 @@ The full guides are in the **[documentation](https://myplayergo.whitebr1ck.com/e
 - **FAQ & Discussions**: [GitHub Discussions](https://github.com/WhiteBr1ck/MyPlayerGO/discussions) ([FAQ](https://github.com/WhiteBr1ck/MyPlayerGO/discussions/27))
 - **Feedback & Issues**: [GitHub Issues](https://github.com/WhiteBr1ck/MyPlayerGO/issues) (please include OS version, app version, and reproduction steps)
 - **Telegram Group**: [t.me/myplayergo](https://t.me/myplayergo)
+- **Sponsor**: [Afdian](https://afdian.com/a/whitebr1ck)
 - **Community**: [LINUX DO](https://linux.do/)
