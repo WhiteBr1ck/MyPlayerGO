@@ -58,7 +58,7 @@
 - **片头片尾跳过**：依据媒体服务器标记与章节信息自动识别剧集片头、前情提要、片尾与下集预告，支持一键跳过、自动跳过或播完自动下一集。
 - **离线下载**：支持从 SMB、WebDAV、NFS、SFTP、FTP 与 Jellyfin、Emby、Plex 下载原文件、同名外挂字幕及整个文件夹（含蓝光原盘），支持断点续传、限速与并发控制；播已下载影片时自动使用本地文件并保留原条目进度，可选播时暂停下载及看完自动删除。
 - **电视直播（IPTV）**：支持远程或本地 M3U / M3U8 直播源与 XMLTV 电子节目单（EPG），提供分组浏览、收藏、最近观看、正在播出与下个节目预告、自定义 User-Agent 与定时刷新。
-- **账号与云同步**：支持本机多账户切换与跨设备云同步，可将同步文件存在任意 SMB、WebDAV、SFTP、NFS 或 FTP 服务器文件夹中，在 Windows、macOS 与 Linux 多台设备间自动同步观看记录、收藏、媒体服务器与软件设置。
+- **账号与云同步**：支持本机多账户切换与跨设备云同步，可将同步文件存在任意 SMB、WebDAV、SFTP、NFS 或 FTP 服务器文件夹中，在 Windows、macOS、Linux 与 iOS 多台设备间自动同步观看记录、收藏、媒体服务器与软件设置。
 - **AI 接入**：开启后复制提示词发给 Claude Code、Codex、Cursor 等工具，即可让 AI 搜片、播放、切音轨字幕、刮削片库或查记录。
 - **独立播放器模式**：不建片库也能直接当作本地独立播放器使用。关联视频或音频文件后双击、拖放即可直接拉起独立播放窗口，不弹出媒体库主界面，还支持同时多开多个播放窗口。
 - **开箱即用**：内置 mpv、libplacebo 与 MediaInfo，装好即可播放 4K HDR、双层杜比与蓝光原盘，不用自己折腾配置文件和脚本；首次启动自带引导向导，专业扩展在应用内按需一键下载。
@@ -211,6 +211,33 @@
 
 ---
 
+## 各版本区别
+
+资料库、网络共享、媒体服务器、刮削、字幕、弹幕、下载和云同步各平台都有，下面只列不同的地方。
+
+| | Windows | macOS | Linux | iOS |
+| --- | --- | --- | --- | --- |
+| 安装包 | 安装版、便携版 | dmg（Apple 芯片、Intel） | deb、AppImage | 未签名 IPA，需自行签名 |
+| 系统要求 | 64 位 Windows 10 及以上 | macOS 14 及以上 | glibc 2.35 及以上，x86-64 | iOS 26 及以上，iPhone 与 iPad |
+| 更新 | 安装版自动更新，便携版只提示 | 自动更新 | AppImage 自动更新，deb 只提示 | 手动下载安装新版 |
+| HDR 输出 | 支持 | 支持 | 需 KDE Plasma 6 或 GNOME 48 以上的 Wayland 桌面 | 支持 |
+| 杜比视界 | Profile 4 / 5 / 7 / 8，FEL 双层合成 | 同 Windows | 同 Windows | Profile 5 / 7 / 8，FEL 按 8.1 播放 |
+| 可调色调映射 | 支持 | 支持 | 支持 | 由系统处理 |
+| Anime4K | 支持 | 支持 | 支持 | – |
+| HDR 分析 | 支持 | 支持 | 支持 | – |
+| RTX 超分 / RTX HDR、Intel 超分 | 支持 | – | – | – |
+| NVIDIA AI 插帧 | RTX 40 / 50 系 | – | – | – |
+| 音频直通 | AC3、E-AC3、DTS、DTS-HD、TrueHD | AC3、E-AC3、DTS | AC3、E-AC3、DTS、DTS-HD、TrueHD | –，E-AC3 全景声由系统输出 |
+| 蓝光菜单 | 支持 | 支持 | 支持 | – |
+| 网盘 | 支持 | 支持 | 支持 | – |
+| 字幕自动对轴 | 支持 | 支持 | 支持 | – |
+| 音量均衡、A-B 循环 | 支持 | 支持 | 支持 | – |
+| 自定义快捷键 | 支持 | 支持 | 支持 | – |
+| AI 接入 | 支持 | 支持 | 支持 | – |
+| 抽片（随机抽一部影片） | – | – | – | 首页下拉 |
+
+---
+
 ## 安装与更新
 
 ### Windows 安装
@@ -231,6 +258,10 @@
 
 - **Ubuntu 22.04、Debian 12、Linux Mint 21 及更高版本**：下载 `MyPlayerGO-<版本>-linux-x64.deb`，用 `sudo apt install ./MyPlayerGO-<版本>-linux-x64.deb` 安装，依赖会自动装好。
 - **Fedora、Arch、openSUSE Tumbleweed 等**：下载 `MyPlayerGO-<版本>-linux-x64.AppImage`，在文件属性里允许执行后双击打开。系统需装有 WebKitGTK 4.1（Fedora：`webkit2gtk4.1`，Arch：`webkit2gtk-4.1`），缺少时会有提示。
+
+### iOS 安装
+
+从[官网](https://myplayergo.whitebr1ck.com/#download)或 [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) 下载 `MyPlayerGO-iOS-<版本>-unsigned.ipa`，需要 iOS 26 或更高版本。安装包未签名，请用自己的 Apple ID 通过侧载工具签名安装；免费 Apple ID 签名 7 天后要重新签一次。
 
 ### 在线更新
 
@@ -257,22 +288,18 @@
 
 ## 更新日志
 
-### v0.0.28
+### v0.1.0
 
 **新功能**
-- **播放器** 音量均衡，对白更清楚，音效不突然变大，在音轨菜单里开启
-- **播放器** A-B 循环（快捷键 B）和定时关闭，在倍速菜单里
-- **弹幕** 支持本地 ASS 弹幕，影片旁边的同名弹幕文件自动加载
-- **刮削** TMDB 和 Bangumi 可换成镜像地址
-- **刮削** 右键影片可取消匹配
+- **iOS** 首个版本，支持 iPhone 和 iPad，需要 iOS 26；安装包未签名，需自行签名安装，免费 Apple ID 签名 7 天后要重签
+- **iOS 播放** 支持 SMB、WebDAV、NFS、SFTP、FTP 与 Jellyfin、Emby、Plex，以及杜比视界、HDR10+、ASS 字幕、弹幕和下载
+- **iOS 抽片** 首页下拉，随机抽一部影片
+- **Linux** 首个版本，提供 deb 和 AppImage，功能与 Windows 版基本一致，支持 Wayland 下的 HDR 输出
+- iOS 和 Linux 目前是测试版，遇到问题欢迎反馈
 
 **改进与修复**
-- **播放器** 记住上次的音量
-- **播放器** 菜单里的按钮显示名称提示，自动连播改为开关
-- **刮削** TMDB 连不上时自动换用官方备用地址
-- **媒体服务器** 每台电脑以独立设备登录 Emby 和 Jellyfin
-- **界面** 修复强调色选中圈错位
-- **macOS** 修复触控板轻划音量变化过大
+- **弹幕** 全屏显示片名时，附近的弹幕自动淡出
+- **媒体服务器** 修复同时多次登录 Jellyfin，互相挤掉登录
 
 ---
 

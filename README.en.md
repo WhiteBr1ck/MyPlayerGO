@@ -58,7 +58,7 @@
 - **Intro & Credits Skip**: Reads media server markers and chapter names to detect intros, recaps, credits, and previews, with one-click skip, auto-skip, and auto-play next episode.
 - **Offline Downloads**: Download files, matching external subtitles, whole seasons, or entire folders (including Blu-ray discs) from SMB, WebDAV, NFS, SFTP, FTP, Jellyfin, Emby, and Plex, with resume, speed limits, and concurrency control. Downloaded titles play from disk while keeping original library progress, with optional pause-while-playing and delete-after-watching.
 - **Live TV (IPTV)**: Remote or local M3U / M3U8 playlists and XMLTV EPG guides with channel groups, favorites, watch history, live Now / Up Next bars, custom User-Agent, and scheduled refresh.
-- **Accounts & Cloud Sync**: Local multi-profile switching and cross-device cloud sync stored in any SMB, WebDAV, SFTP, NFS, or FTP folder to sync watch history, favorites, servers, and settings across Windows, macOS, and Linux devices.
+- **Accounts & Cloud Sync**: Local multi-profile switching and cross-device cloud sync stored in any SMB, WebDAV, SFTP, NFS, or FTP folder to sync watch history, favorites, servers, and settings across Windows, macOS, Linux, and iOS devices.
 - **AI Integration**: Turn it on and paste the generated prompt into Claude Code, Codex, Cursor, or any script to search your library, play titles, switch audio/subtitle tracks, scrape metadata, or query watch stats.
 - **Standalone Player Mode**: Works cleanly without building a library. Associate video or audio files to double-click or drag-and-drop directly into a standalone player window without opening the library shell, with optional multi-window playback.
 - **Ready Out of the Box**: Bundles mpv, libplacebo, and MediaInfo so 4K HDR, dual-layer Dolby Vision, and Blu-ray discs play immediately with zero config files or scripts. Includes a first-run setup guide and one-click in-app extensions.
@@ -211,6 +211,33 @@ The API listens on localhost only, never exposes server passwords or secrets by 
 
 ---
 
+## Differences Between Versions
+
+The library, network shares, media servers, scraping, subtitles, danmaku, downloads, and cloud sync are on every platform. This table lists only what differs.
+
+| | Windows | macOS | Linux | iOS |
+| --- | --- | --- | --- | --- |
+| Packages | Installer, portable | dmg (Apple silicon, Intel) | deb, AppImage | Unsigned IPA, to sign yourself |
+| Requires | 64-bit Windows 10 or later | macOS 14 or later | glibc 2.35 or later, x86-64 | iOS 26 or later, iPhone and iPad |
+| Updates | Installer: automatic; portable: announced | Automatic | AppImage: automatic; deb: announced | Download and install new versions yourself |
+| HDR output | Yes | Yes | On Wayland with KDE Plasma 6 or GNOME 48 and later | Yes |
+| Dolby Vision | Profiles 4 / 5 / 7 / 8, dual-layer FEL | As on Windows | As on Windows | Profiles 5 / 7 / 8, FEL played as 8.1 |
+| Adjustable tone mapping | Yes | Yes | Yes | Done by the system |
+| Anime4K | Yes | Yes | Yes | – |
+| HDR analysis | Yes | Yes | Yes | – |
+| RTX Super Resolution / RTX HDR, Intel super resolution | Yes | – | – | – |
+| NVIDIA AI frame interpolation | RTX 40 / 50 series | – | – | – |
+| Audio passthrough | AC3, E-AC3, DTS, DTS-HD, TrueHD | AC3, E-AC3, DTS | AC3, E-AC3, DTS, DTS-HD, TrueHD | –, E-AC3 Atmos goes out through the system |
+| Blu-ray menus | Yes | Yes | Yes | – |
+| Cloud drives | Yes | Yes | Yes | – |
+| Automatic subtitle sync | Yes | Yes | Yes | – |
+| Volume leveling, A-B loop | Yes | Yes | Yes | – |
+| Custom shortcuts | Yes | Yes | Yes | – |
+| AI integration | Yes | Yes | Yes | – |
+| Film draw (a random film) | – | – | – | Pull the home page down |
+
+---
+
 ## Installation and Updates
 
 ### Windows
@@ -235,6 +262,10 @@ Download from the [website](https://myplayergo.whitebr1ck.com/en/#download) or [
 
 - **Ubuntu 22.04, Debian 12, Linux Mint 21, and later**: get `MyPlayerGO-<version>-linux-x64.deb` and install it with `sudo apt install ./MyPlayerGO-<version>-linux-x64.deb`, which brings what it needs.
 - **Fedora, Arch, openSUSE Tumbleweed, and others**: get `MyPlayerGO-<version>-linux-x64.AppImage`, allow it to run in the file's properties, and open it. It needs WebKitGTK 4.1 from the system (`webkit2gtk4.1` on Fedora, `webkit2gtk-4.1` on Arch) and says so when it's missing.
+
+### iOS
+
+Download `MyPlayerGO-iOS-<version>-unsigned.ipa` from the [website](https://myplayergo.whitebr1ck.com/#download) or [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases). It needs iOS 26 or later. The package is unsigned: sign and install it with your own Apple ID and a sideloading tool, and again every 7 days with a free Apple ID.
 
 ### Updates
 
@@ -261,22 +292,18 @@ The full guides are in the **[documentation](https://myplayergo.whitebr1ck.com/e
 
 ## Changelog
 
-### v0.0.28
+### v0.1.0
 
 **Features**
-- **Player** Volume leveling: clearer dialogue, no sudden loud effects; turn it on in the audio menu
-- **Player** A-B loop (key B) and a sleep timer, in the speed menu
-- **Danmaku** ASS comment files, and files named after the film load by themselves
-- **Metadata** Mirror addresses for TMDB and Bangumi
-- **Metadata** Right-click a film to remove its match
+- **iOS** First version, for iPhone and iPad on iOS 26; the package is unsigned, so you sign it yourself, and again every 7 days with a free Apple ID
+- **iOS playback** SMB, WebDAV, NFS, SFTP, FTP, Jellyfin, Emby and Plex, with Dolby Vision, HDR10+, ASS subtitles, danmaku and downloads
+- **iOS film draw** Pull the home page down to draw a random film
+- **Linux** First version, as a deb and an AppImage, with nearly all functions of the Windows version and HDR output on Wayland
+- iOS and Linux are test versions for now; reports are welcome
 
 **Improvements & Fixes**
-- **Player** The volume is remembered
-- **Player** Buttons in the menus show their names, and autoplay is a switch
-- **Metadata** Switches to TMDB's official second address when the first can't be reached
-- **Media servers** Each computer signs in to Emby and Jellyfin as its own device
-- **Interface** Fixed the misplaced ring around the selected accent color
-- **macOS** Fixed a light trackpad swipe changing the volume too much
+- **Danmaku** Comments fade out around the title while it shows in full screen
+- **Media servers** Fixed several sign-ins to Jellyfin at once ending one another
 
 ---
 
