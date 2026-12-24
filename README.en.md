@@ -5,7 +5,7 @@
   </picture>
   <h1>MyPlayerGO</h1>
   <p><strong>An out-of-the-box desktop player and poster-wall media library, built with MyGO and mpv.</strong></p>
-  <p>Local / SMB / WebDAV / NFS / SFTP / FTP / Jellyfin / Emby / Plex<br />Dual-Layer Dolby Vision · Blu-ray Menus · HDR Tone Mapping · Live HDR Analysis · Multi-Source Scraping · Offline Downloads · IPTV · Cloud Sync · AI API</p>
+  <p>Local / SMB / WebDAV / NFS / SFTP / FTP / Jellyfin / Emby / Plex<br />Dual-Layer Dolby Vision, Blu-ray Menus, HDR Tone Mapping, Live HDR Analysis, Multi-Source Scraping, Offline Downloads, IPTV, Cloud Sync, AI API</p>
 
   <p>
     <a href="https://github.com/WhiteBr1ck/MyPlayerGO/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/MyPlayerGO?label=Release&color=2563eb" height="20" alt="Release" /></a>
@@ -13,8 +13,11 @@
     <img src="https://img.shields.io/badge/Core-mpv%20%2B%20libplacebo-0f172a" height="20" alt="mpv + libplacebo" />
     <a href="https://github.com/WhiteBr1ck/MyPlayerGO/issues/28"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%26%20iOS%20(WIP)-475569" height="20" alt="Windows | macOS | Linux & iOS (WIP)" /></a>
     <a href="https://t.me/myplayergo"><img src="https://img.shields.io/badge/Telegram-%40myplayergo-26A5E4?logo=telegram&logoColor=white" height="20" alt="Telegram Group" /></a>
+    <a href="https://awesomemygo.dev/apps/myplayergo"><img src="https://awesomemygo.dev/badge.svg" height="20" alt="Listed on Awesome MyGo" /></a>
+    <a href="https://afdian.com/a/whitebr1ck"><img src="https://img.shields.io/badge/Afdian-Sponsor-946ce6" height="20" alt="Sponsor on Afdian" /></a>
   </p>
 
+  <p><strong><a href="https://myplayergo.whitebr1ck.com/en/">Website</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/en/docs/install">Documentation</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/en/#download">Download</a></strong></p>
   <p><a href="README.md">简体中文</a> | <strong>English</strong></p>
   <p>
     <a href="#features">Features</a> |
@@ -23,7 +26,7 @@
     <a href="#extensions">Extensions</a> |
     <a href="#ai-integration-off-by-default">AI API</a> |
     <a href="#installation-and-updates">Install</a> |
-    <a href="#configuration">Configuration</a> |
+    <a href="#documentation">Documentation</a> |
     <a href="#changelog">Changelog</a>
   </p>
 </div>
@@ -43,11 +46,14 @@
   - **Audio Formats**: Lossless and Hi-Res audio (FLAC, ALAC, WAV, AIFF, APE, WavPack, DSD DSF/DFF) plus MP3, AAC, Opus, Ogg, and WMA.
 - **Network Protocols**: Local folders, SMB, WebDAV, NFS (built-in NFSv3 client—works on Windows Home with no OS setup), SFTP (password or private key), FTP / FTPS, and Jellyfin, Emby, and Plex media servers (with multi-version selection and progress sync).
 - **Cloud Drives**: With the Cloud Drives extension, sign in to Quark, 115, Baidu, Aliyun Drive, Tianyi, 123, and UC, then browse, scrape, and play like a network share; More Drives adds OneDrive, China Mobile Cloud, Thunder, and others. Sign-ins stay on this computer and are never synced.
-- **Poster Wall & Scraping**: Automatic artwork and metadata from TMDB, Bangumi, TVmaze, iTunes, and local NFO files (including romaji anime matching on TMDB), with manual rematch and lock. Global search supports Pinyin, Simplified/Traditional Chinese, typo tolerance, year, `SxxExx`, and online TMDB lookup.
+- **Poster Wall & Scraping**: Automatic artwork and metadata from TMDB, Bangumi, TVmaze, iTunes, and local NFO files (including romaji anime matching on TMDB), with manual rematch, lock, and match removal, and mirror addresses for TMDB and Bangumi. Global search supports Pinyin, Simplified/Traditional Chinese, typo tolerance, year, `SxxExx`, and online TMDB lookup.
 - **Picture Enhancement**: Tunable HDR tone mapping; live HDR luminance stats with nit readouts right beside peak/min markers, CIE 1976 chromaticity scatter plot, luminance waveform, luminance false color, and gamut false color; optional Anime4K, SDR-to-HDR, NVIDIA RTX Video Super Resolution / RTX HDR, and NVIDIA AI interpolation.
 - **Subtitles**: Internal and external ASS, SSA, SRT, VTT, PGS (SUP), and SUB+IDX, with automatic loading of sidecar subtitles next to videos on SMB, WebDAV, NFS, SFTP, and FTP shares; dual subtitles, style overrides, horizontal/vertical scaling, bitmap subtitle position protection, and HDR subtitle dimming. Load local `.ttf / .otf / .ttc / .otc` font folders directly for ASS rendering without installing fonts to the OS. Find subtitles online (Xunlei, ASSRT, OpenSubtitles) from a title's page or in the player, and sync subtitles that are off with one click (extension).
-- **Live Comments (Danmaku)**: Matched automatically from your own danmu_api-compatible server, or loaded from a local XML file, with style, area, blocked words, and delay settings.
+- **Live Comments (Danmaku)**: Matched automatically from your own danmu_api-compatible server; XML or ASS files named after the film load by themselves, others can be picked, with style, area, blocked words, and delay settings.
 - **Playlist**: Open a file and see the other videos in its folder, the episodes of the season, or the songs of the album, one click away. Previous / next shortcuts, automatic next (off by default), and play-next queueing; music adds shuffle and repeat.
+- **Volume Leveling**: Clearer dialogue without sudden loud effects, in two strengths; music is left alone.
+- **A-B Loop & Sleep Timer**: Repeat a chosen stretch; close the player at a set time or once the film ends.
+- **Custom shortcuts**: Every player action can get its own key, wheel direction, or middle or side mouse button.
 - **Resume & Watched Marks**: Every title resumes where you left off. Finished films and episodes carry a watched mark on posters and lists, can be marked by hand, and stay in step with Jellyfin, Emby, and Plex.
 - **Intro & Credits Skip**: Reads media server markers and chapter names to detect intros, recaps, credits, and previews, with one-click skip, auto-skip, and auto-play next episode.
 - **Offline Downloads**: Download files, matching external subtitles, whole seasons, or entire folders (including Blu-ray discs) from SMB, WebDAV, NFS, SFTP, FTP, Jellyfin, Emby, and Plex, with resume, speed limits, and concurrency control. Downloaded titles play from disk while keeping original library progress, with optional pause-while-playing and delete-after-watching.
@@ -175,6 +181,7 @@
 | HDR Analysis | Pro | ~0.2 MB | Real-time luminance stats (with peak/min nit readouts), CIE 1976 gamut plot, waveform scope, luminance false color, and gamut false color |
 | Cloud Drives | Interaction | ~60 MB | Sign in to Quark, 115, Baidu, Aliyun, Tianyi, 123, UC and other drives and play from them (holds the official OpenList, which runs on this computer only) |
 | Auto-sync Subtitles | Interaction | ~11 MB | Corrects text subtitle timing from the dialogue, for local and network films (powered by LAPSE) |
+| Subtitle Translation | Interaction | ~1 KB | Translates text subtitles into another language, with the original alongside if you like; uses Microsoft Translator or your own AI API |
 | NVIDIA AI Interpolation | Quality | ~8 MB | Frame interpolation on RTX 40 / 50 cards, Windows only; about 179 MB more comes from NVIDIA after accepting its license |
 
 > Extensions install on demand from **Settings › Extensions**. Installed extensions update automatically in the background when a new version is out (waiting until playback ends if a video is playing), and auto-updates can be turned off in Settings.
@@ -206,17 +213,15 @@ The API listens on localhost only, never exposes server passwords or secrets by 
 
 ## Installation and Updates
 
-> Platform support: Available for **Windows 10 / 11 (64-bit)** and **macOS (Apple silicon and Intel)**. Windows builds use the system WebView2 runtime (built into Windows 11).
-
 ### Windows
 
-Download `MyPlayerGO-<version>-windows-x64-setup.exe` from [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) and finish the three-step installer (Options, Installing, Done). It installs per-user by default with no admin prompt, offers optional video/audio file associations, and launches a short first-run setup guide for appearance, account, and media servers.
+Download `MyPlayerGO-<version>-windows-x64-setup.exe` from the [website](https://myplayergo.whitebr1ck.com/en/#download) or [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) and finish the three-step installer (Options, Installing, Done). It installs per-user by default with no admin prompt, offers optional video/audio file associations, and launches a short first-run setup guide for appearance, account, and media servers.
 
 Prefer not to install? Get the portable `MyPlayerGO-<version>-windows-x64-portable.zip`: extract it to any writable folder (not Program Files) and open `MyPlayerGO.exe`. Settings and history stay in the `data` folder beside it. The portable version announces new versions but doesn't update itself: quit it and extract the new archive over the old folder, and `data` is left alone. It can't run at the same time as an installed copy.
 
 ### macOS
 
-Download `MyPlayerGO-<version>-macos-arm64.dmg` (Apple silicon) or `MyPlayerGO-<version>-macos-x64.dmg` (Intel) from [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) and drag **MyPlayerGO.app** into **Applications**.
+Download `MyPlayerGO-<version>-macos-arm64.dmg` (Apple silicon) or `MyPlayerGO-<version>-macos-x64.dmg` (Intel) from the [website](https://myplayergo.whitebr1ck.com/en/#download) or [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) and drag **MyPlayerGO.app** into **Applications**. macOS 14 or later is required.
 
 > macOS builds are not Apple-notarized yet: if first launch is blocked, open **System Settings › Privacy & Security** and click **Open Anyway**. If macOS reports the app as damaged, run:
 > ```bash
@@ -231,104 +236,49 @@ Download `MyPlayerGO-<version>-macos-arm64.dmg` (Apple silicon) or `MyPlayerGO-<
 
 ---
 
-## Configuration
+## Documentation
 
-All settings are organized into 10 live-updating categories with cross-category search and per-section reset.
+The full guides are in the **[documentation](https://myplayergo.whitebr1ck.com/en/docs/install)**.
 
-<details>
-<summary><strong>View all settings and data directories</strong></summary>
-
-### Appearance
-
-| Option | Default | Notes |
-| --- | --- | --- |
-| Theme | Light | Light, Dark, or Follow System |
-| Accent Color | Graphite | Built-in presets or custom hex color |
-| Home Layout | Library | Choose between Welcome, Library, and Media Hub |
-| Language | Simplified Chinese | Simplified Chinese and English |
-| Window Material / Motion | Solid / Full | Independent of OS settings; blur can be turned off to save GPU work |
-
-### General & Downloads
-
-| Option | Default | Notes |
-| --- | --- | --- |
-| Minimize to Tray on Close | On | Keeps the app running in the system tray when closed |
-| Multiple Player Windows | Off | Opens a new standalone window when playing another title from the library |
-| Screenshot Mode | Clipboard | Copy to clipboard, Save As dialog, or save to a folder (with optional copy) |
-| Download Directory | `Videos\MyPlayerGO` / `~/Movies/MyPlayerGO` | Custom path supported (accepts `~`); downloaded files stay local and are not cloud-synced |
-| Concurrent Downloads / Speed Limit | `2` / Unlimited | 1–3 concurrent jobs; limit to Unlimited or 2 / 5 / 10 / 20 MB/s |
-| Pause While Playing / Delete After Watching | On / Off | Yields bandwidth during streaming; optionally cleans up finished local copies |
-
-### Playback, Subtitles & HDR
-
-| Option | Default | Notes |
-| --- | --- | --- |
-| Hardware Decoding | `d3d11va` / `videotoolbox` | Enabled by default on Windows and macOS for 4K and dual-layer Dolby Vision playback |
-| Remember Progress / On Finish | On / Pause | Stay on last frame, close window, or loop at end of playback |
-| Play Next Automatically / After a Song | Off / Next song | Goes on with the next video in the playlist; songs play the next one or stop |
-| Hide Controls in Full Screen | `3 s` | Never, after 1 / 2 / 3 / 5 seconds, or only while the pointer is at the top or bottom edge |
-| Seek Forward / Back Step | `10 s` / `10 s` | Custom step duration and optional keyframe seeking |
-| Preferred Audio / Subtitles | Original / zh-Hans→zh-Hant→en | Matches track languages in order and auto-loads external subtitles |
-| Subtitle Styling & HDR Dimming | Bottom / On | Dual subtitles, ASS overrides, bitmap position protection, and HDR glare reduction |
-| Online Subtitle Sources | All | ASSRT and OpenSubtitles need your own key; sources without one are skipped |
-| Subtitle Font Folders | Empty | Add local font directories for direct ASS font matching |
-| HDR Tone Mapping | Standard | 4 looks, peak brightness, gamut mode, and live split comparison |
-| Blu-ray Menus / Direct Handoff | Off / On | Requires Blu-ray Menu extension; hands back to direct playback after menu selection to keep enhancement layers |
-| Skip Intro / Credits | Prompt | Detects server markers and chapter titles; prompt, auto-skip, or auto-next |
-| Scrub Thumbnails / Net Speed | Auto / Off | Thumbnails default to local files only to avoid extra network traffic |
-
-### Library, Search, Accounts & AI
-
-| Option | Default | Notes |
-| --- | --- | --- |
-| Cache Size / Prefetch Threads | `512 MB` / `8` | Controls network streaming buffer size and concurrency |
-| Metadata Scraping | On (Auto) | Matches via TMDB → Bangumi → TVmaze → iTunes; optional custom TMDB key and NFO writing |
-| Global Search & Exclusions | On | Exclude directory keywords or disable online search / search history |
-| Accounts & Cloud Sync | Off (Local Profile) | Multi-account switching, cloud sync via any SMB / WebDAV / SFTP / NFS / FTP folder, and optional encrypted credential sync |
-| AI Integration | Off | Localhost HTTP API on port 47800 by default, with port override, read-only mode, and token reset |
-
-### Data Directories
-
-| Path / Variable | Description |
+| Topic | Pages |
 | --- | --- |
-| `%LOCALAPPDATA%\Programs\MyPlayerGO\` | Default Windows per-user install location |
-| `%APPDATA%\MyPlayerGO\` | Default Windows data directory (settings, history, servers, metadata cache, tickets, extensions); movable to another drive in **Settings › About** |
-| `~/Library/Application Support/MyPlayerGO/` | Default macOS data directory |
-| `<portable dir>\data\` | Default Windows portable data directory; `cache\` beside it holds the interface's cache and can be deleted |
-| `Videos\MyPlayerGO\` / `~/Movies/MyPlayerGO/` | Default Windows / macOS offline downloads folder |
-| `MPG_DATA_DIR` | Environment variable to override the data directory |
-
-</details>
+| Getting started | [Install](https://myplayergo.whitebr1ck.com/en/docs/install), [First launch](https://myplayergo.whitebr1ck.com/en/docs/first-launch), [Setup](https://myplayergo.whitebr1ck.com/en/docs/setup), [Interface](https://myplayergo.whitebr1ck.com/en/docs/interface) |
+| Adding media | [Local files](https://myplayergo.whitebr1ck.com/en/docs/local), [NAS and network shares](https://myplayergo.whitebr1ck.com/en/docs/network), [Jellyfin / Emby / Plex](https://myplayergo.whitebr1ck.com/en/docs/media-servers), [Cloud drives](https://myplayergo.whitebr1ck.com/en/docs/drives), [Live TV](https://myplayergo.whitebr1ck.com/en/docs/iptv) |
+| Library | [Poster wall and scraping](https://myplayergo.whitebr1ck.com/en/docs/library), [Search](https://myplayergo.whitebr1ck.com/en/docs/search), [History](https://myplayergo.whitebr1ck.com/en/docs/history), [Cinema tickets](https://myplayergo.whitebr1ck.com/en/docs/tickets) |
+| Playback | [Shortcuts](https://myplayergo.whitebr1ck.com/en/docs/shortcuts), [HDR and Dolby Vision](https://myplayergo.whitebr1ck.com/en/docs/hdr), [Subtitles](https://myplayergo.whitebr1ck.com/en/docs/subtitles), [Audio](https://myplayergo.whitebr1ck.com/en/docs/audio), [Danmaku](https://myplayergo.whitebr1ck.com/en/docs/danmaku), [Blu-ray menus](https://myplayergo.whitebr1ck.com/en/docs/bluray), [Playlist](https://myplayergo.whitebr1ck.com/en/docs/playlist) |
+| Extensions and sync | [Extensions](https://myplayergo.whitebr1ck.com/en/docs/extensions), [Offline downloads](https://myplayergo.whitebr1ck.com/en/docs/downloads), [Cloud sync](https://myplayergo.whitebr1ck.com/en/docs/sync), [AI integration](https://myplayergo.whitebr1ck.com/en/docs/ai) |
+| Reference | [Settings and defaults](https://myplayergo.whitebr1ck.com/en/docs/settings), [Data directories](https://myplayergo.whitebr1ck.com/en/docs/data), [FAQ](https://myplayergo.whitebr1ck.com/en/docs/faq) |
 
 ---
 
 ## Changelog
 
-### v0.0.25
+### v0.0.28
 
 **Features**
-- **Playlist** Lists the videos in the folder, the season's episodes or the album's songs (Q), with autoplay (off by default) and play next; shuffle and repeat for music
-- **Portable version** A Windows portable package: extract and run, with data kept in the program folder
-- **Auto-sync subtitles** A new extension that corrects subtitle timing from the dialogue, for local and network films (contributed by CudtMFrag)
+- **Player** Volume leveling: clearer dialogue, no sudden loud effects; turn it on in the audio menu
+- **Player** A-B loop (key B) and a sleep timer, in the speed menu
+- **Danmaku** ASS comment files, and files named after the film load by themselves
+- **Metadata** Mirror addresses for TMDB and Bangumi
+- **Metadata** Right-click a film to remove its match
 
 **Improvements & Fixes**
-- **Library** Long lists return faster, posters no longer fade in again, and scroll positions are kept
-- **Library** Lists no longer shrink to the first page after playback
-- **Library** Backspace, Alt+← and the mouse's back button work on every page and close dialogs first
-- **Appearance** Fixed a dark flash when going back in the light theme, and unreadable window buttons after changing the accent color
-- **Player** The right side of the progress bar switches between time left and total length
-- **Player** Time digits also roll on progress bar clicks and keyframe jumps
-- **Player** Fixed the next file staying paused at the start after a song had ended
-- **Media servers** Fixed playback from Emby and Jellyfin behind some reverse proxies; failures now show the status code
-- **Updates** The Windows version checks for and downloads updates through the system proxy
+- **Player** The volume is remembered
+- **Player** Buttons in the menus show their names, and autoplay is a switch
+- **Metadata** Switches to TMDB's official second address when the first can't be reached
+- **Media servers** Each computer signs in to Emby and Jellyfin as its own device
+- **Interface** Fixed the misplaced ring around the selected accent color
+- **macOS** Fixed a light trackpad swipe changing the volume too much
 
 ---
 
 ## License and Links
 
+- **Website & Documentation**: [myplayergo.whitebr1ck.com](https://myplayergo.whitebr1ck.com/en/)
 - **License**: [GPL-3.0-or-later](LICENSE)
 - **Third-Party Notices**: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)
 - **FAQ & Discussions**: [GitHub Discussions](https://github.com/WhiteBr1ck/MyPlayerGO/discussions) ([FAQ](https://github.com/WhiteBr1ck/MyPlayerGO/discussions/27))
 - **Feedback & Issues**: [GitHub Issues](https://github.com/WhiteBr1ck/MyPlayerGO/issues) (please include OS version, app version, and reproduction steps)
 - **Telegram Group**: [t.me/myplayergo](https://t.me/myplayergo)
+- **Sponsor**: [Afdian](https://afdian.com/a/whitebr1ck)
 - **Community**: [LINUX DO](https://linux.do/)

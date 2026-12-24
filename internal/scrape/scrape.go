@@ -18,17 +18,19 @@ import (
 )
 
 type Config struct {
-	TMDBKey     string       // v3 API key (32 hex) or v4 read token (starts "eyJ"; sent as Bearer); "" = BuiltinTMDBKey
-	TMDBBase    string       // default "https://api.themoviedb.org/3"
-	ImageBase   string       // default "https://image.tmdb.org/t/p"
-	Language    string       // default "zh-CN"
-	Region      string       // ISO 3166-1 country for release titles/dates ("CN"); "" = none
-	Providers   []string     // enabled sources, most trusted first; nil = DefaultProviders
-	BangumiBase string       // default "https://api.bgm.tv"
-	TVmazeBase  string       // default "https://api.tvmaze.com"
-	ITunesBase  string       // default "https://itunes.apple.com"
-	Client      *http.Client // nil = a client with 15s timeout
-	NFOOnline   bool         // fill what an NFO lacks from the network (off: an NFO is used as it is)
+	TMDBKey     string   // v3 API key (32 hex) or v4 read token (starts "eyJ"; sent as Bearer); "" = BuiltinTMDBKey
+	TMDBBase    string   // default "https://api.themoviedb.org/3"
+	ImageBase   string   // default "https://image.tmdb.org/t/p"
+	Language    string   // default "zh-CN"
+	Region      string   // ISO 3166-1 country for release titles/dates ("CN"); "" = none
+	Providers   []string // enabled sources, most trusted first; nil = DefaultProviders
+	BangumiBase string   // default "https://api.bgm.tv"
+	// BangumiImageBase serves Bangumi's pictures instead of lain.bgm.tv ("" = that).
+	BangumiImageBase string
+	TVmazeBase       string       // default "https://api.tvmaze.com"
+	ITunesBase       string       // default "https://itunes.apple.com"
+	Client           *http.Client // nil = a client with 15s timeout
+	NFOOnline        bool         // fill what an NFO lacks from the network (off: an NFO is used as it is)
 }
 
 type Person struct{ Name, Role, Profile string } // Profile: cached image file name or ""
@@ -119,13 +121,13 @@ type flightCall struct {
 }
 
 // UseClient makes hc fetch the data and pictures, before the first lookup.
-func (sc *Scraper) UseClient(hc *http.Client) { sc.hc = hc }
+func (sc *Scraper) UseClient(hc *http.Client) { sc.hc = withFallback(hc) }
 
 func New(store *Store, cfg func() Config) *Scraper {
 	sc := &Scraper{
 		store:     store,
 		cfg:       cfg,
-		hc:        &http.Client{Timeout: 15 * time.Second},
+		hc:        withFallback(&http.Client{Timeout: 15 * time.Second}),
 		now:       time.Now,
 		transient: map[string]transientFail{},
 		flight:    map[string]*flightCall{},
@@ -147,7 +149,7 @@ func (sc *Scraper) config() Config {
 		c = sc.cfg()
 	}
 	c.TMDBKey = strings.TrimSpace(c.TMDBKey)
-	if c.TMDBKey == "" {
+	if c.TMDBKey == "" && officialTMDB(c.TMDBBase) {
 		c.TMDBKey = strings.TrimSpace(BuiltinTMDBKey)
 	}
 	c.Providers = normProviders(c.Providers)

@@ -4,7 +4,7 @@ import { desktopBridge, errorMessage, getDesktopPlatform, isLinux, isMacOS } fro
 import { REMOTE_FS, playablePath, readablePath } from '../lib/servers';
 import { copyText, type MenuEntry } from './ui/ContextMenu';
 import type { MediaItem, MountServer, SidebarPin } from '../types/app';
-import { metaOf, openMatchPicker, rescrapeItems, resetMatch, scrapable } from '../lib/meta';
+import { cancelMatch, metaOf, openMatchPicker, rescrapeItems, resetMatch, scrapable } from '../lib/meta';
 import { canDownload, requestForFolder, requestFromItem } from '../lib/downloads';
 import { useDownloadActions } from './DownloadControls';
 import { playerRunning, toPlaylistItem } from '../lib/playlist';
@@ -58,6 +58,7 @@ export function useItemMenus() {
             .then(() => showToast(m?.custom ? t('menus.rescrapeCustomNote') : t('menus.rescrapeStarted')))
             .catch((e) => showToast(errorMessage(e))),
       },
+      ...(m ? [{ label: t('menus.cancelMatch'), icon: 'x' as const, onSelect: () => void cancelMatch(item).then(() => showToast(t('menus.matchCancelled'))).catch((e) => showToast(errorMessage(e))) }] : []),
       { label: t('menus.customInfo'), icon: 'pencil', onSelect: () => openMatchPicker(item, { custom: true }) },
       ...(own
         ? [

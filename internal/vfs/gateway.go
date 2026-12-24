@@ -212,9 +212,9 @@ func (g *Gateway) handleImageProxy(w http.ResponseWriter, r *http.Request) {
 	if q.Get("owner") == "user" {
 		// A user's avatar.
 		target = fmt.Sprintf("%s/Users/%s/Images/Primary?maxWidth=%s&quality=90", mbBase(srv), parts[1], width)
-		if tag := q.Get("tag"); tag != "" {
-			target += "&tag=" + url.QueryEscape(tag)
-		}
+	}
+	if tag := q.Get("tag"); tag != "" {
+		target += "&tag=" + url.QueryEscape(tag)
 	}
 	req, err := http.NewRequestWithContext(r.Context(), "GET", target, nil)
 	if err != nil {

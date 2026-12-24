@@ -39,7 +39,7 @@ import type {
   MetaView,
   ScrapeStatus,
   MSQuery,
-  MSUser,
+  MSUser, MSViewCount,
   PlexAccount,
   PlexPin,
   PlexServer,
@@ -295,6 +295,16 @@ export interface PlayerPrefs {
   hideChrome?: FullscreenHide;
   /** The app's theme resolved to light or dark (the music screen follows it). */
   theme?: 'light' | 'dark';
+  /** 快捷键: the user's player shortcut bindings. */
+  playerKeys?: Record<string, string[]>;
+}
+
+/** Where the film data comes from ('' = the source's own address). */
+export interface MetaMirrors {
+  tmdbApi: string;
+  tmdbImage: string;
+  bangumiApi: string;
+  bangumiImage: string;
 }
 
 /** How much a media server holds. */
@@ -362,7 +372,11 @@ export const desktopBridge = {
   onlineSubForget: (f: OnlineSubFilm) => rpc<void>('OnlineSubForget', f),
   mediaServerDetail: (serverId: string, itemId: string) => rpc<ItemDetail>('MediaServerDetail', serverId, itemId),
   // Jellyfin / Emby
+  /** The home page's first part; lib/msHome asks for the rest. */
   msHome: (serverId: string) => rpc<MSHome>('MSHome', serverId),
+  msContinue: (serverId: string) => rpc<Pick<MSHome, 'resume' | 'nextUp'>>('MSContinue', serverId),
+  msLatest: (serverId: string, ids: string[]) => rpc<MSItem[][]>('MSLatest', serverId, ids),
+  msViewCounts: (serverId: string, views: MSViewCount[]) => rpc<MSViewCount[]>('MSViewCounts', serverId, views),
   msUser: (serverId: string) => rpc<MSUser>('MSUser', serverId),
   msItems: (serverId: string, q: MSQuery) => rpc<MSPage>('MSItems', serverId, { parentId: '', types: [], sortBy: 'name', sortOrder: 'asc', filters: [], genres: [], personIds: [], studioIds: [], tags: [], years: [], search: '', start: 0, limit: 120, recursive: false, ...q }),
   msItem: (serverId: string, id: string) => rpc<MSItem>('MSItem', serverId, id),
@@ -394,6 +408,12 @@ export const desktopBridge = {
   metaApply: (key: string, source: string, kind: string, id: number, season: number, episode: number) => rpc<MetaView>('MetaApply', key, source || 'tmdb', kind, id, season, episode),
   metaProviders: () => rpc<MetaProvider[]>('MetaProviders'),
   metaForget: (key: string) => rpc<void>('MetaForget', key),
+  metaCancel: (key: string) => rpc<void>('MetaCancel', key),
+  /** Checks and keeps the addresses; the errors by field (then none is kept). */
+  metaSetMirrors: (m: MetaMirrors) => rpc<Partial<MetaMirrors>>('MetaSetMirrors', m),
+  mpvSetLeveling: (mode: string) => rpc<void>('MpvSetLeveling', mode),
+  playerLoopAB: (from: number, to: number) => rpc<void>('PlayerLoopAB', from, to),
+  playerSleep: (minutes: number) => rpc<void>('PlayerSleep', minutes),
   metaTestKey: (key: string) => rpc<void>('MetaTestKey', key),
   metaCacheInfo: () => rpc<{ bytes: number; files: number }>('MetaCacheInfo'),
   metaClear: () => rpc<void>('MetaClear'),

@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { IconButton } from '../ui/Primitives';
 import { Glyph, IconStyleContext } from '../icons/Icon';
 import type { TipRect } from '../ui/Tooltip';
-import { FlatSlider } from './Scrubber';
+import { FlatSlider, fmtTime } from './Scrubber';
 import { trackMeta, trackName } from './tracks';
 import { useViewport, type CardKind } from './popupLayer';
 import type { PlayerController } from './usePlayer';
@@ -13,6 +13,7 @@ import { DanmakuCard } from './DanmakuCard';
 import { PlaylistCard } from './PlaylistCard';
 import { SubTranslatePanel } from './SubTranslatePanel';
 import { SubSyncPanel } from './SubSyncPanel';
+import { SUBSYNC_ID, SUBTRANS_ID, useExtensions } from './playerExt';
 import { OnlineSubsPanel } from './OnlineSubsPanel';
 import { AspectPanel, AudioOutputPanel, ChaptersPanel, ChoiceRow, InfoPanel, PicturePanel, SubtitleStylePanel } from './PlayerPanels';
 import { useT, type MessageKey } from '../../i18n';
@@ -111,6 +112,80 @@ export const PlayerCard: React.FC<{
 
 /* ---------- Speed ---------- */
 
+/** One of a few, as pills in a trough. */
+const Pills = <T extends string | number>({ label, value, options, onChange, wide }: { label: string; wide?: boolean; value: T; options: { value: T; label: React.ReactNode }[]; onChange: (v: T) => void }) => (
+  <div className={`flex shrink-0 rounded-full p-[3px] ${wide ? 'w-full' : ''}`} style={{ background: 'rgba(255,255,255,0.07)' }} role="radiogroup" aria-label={label}>
+    {options.map((o) => {
+      const on = o.value === value;
+      return (
+        <button
+          key={String(o.value)}
+          type="button"
+          role="radio"
+          aria-checked={on}
+          onClick={() => !on && onChange(o.value)}
+          className={`ease-ui flex h-7 items-center justify-center rounded-full text-[12px] font-medium whitespace-nowrap ${wide ? 'flex-1 px-1' : 'px-2.5'}`}
+          style={{ background: on ? 'var(--accent)' : 'transparent', color: on ? 'var(--accent-fg)' : 'rgba(255,255,255,0.75)', fontVariantNumeric: 'tabular-nums' }}
+        >
+          {o.label}
+        </button>
+      );
+    })}
+  </div>
+);
+
+const CardLine: React.FC<{ label: string; note?: string; children: React.ReactNode }> = ({ label, note, children }) => (
+  <div className="mt-3 flex min-h-[34px] items-center justify-between gap-3 px-0.5">
+    <span className="t-xs min-w-0 font-semibold tracking-[0.03em] text-white/50">
+      {label}
+      {note && <span className="t-num mt-0.5 block truncate font-medium text-white/80">{note}</span>}
+    </span>
+    {children}
+  </div>
+);
+
+const SLEEP_MINUTES = [15, 30, 60];
+
+/** A-B 循环 and 定时关闭. */
+const LoopAndSleep: React.FC<{ ctl: PlayerController }> = ({ ctl }) => {
+  const tr = useT();
+  const s = ctl.snap;
+  const step = s.loopA < 0 ? tr('player.loop.setFrom') : s.loopB < 0 ? tr('player.loop.setTo') : tr('player.loop.clear');
+  const note = s.loopA < 0 ? undefined : `${fmtTime(s.loopA)} – ${s.loopB < 0 ? '' : fmtTime(s.loopB)}`;
+  // The choice isn't kept by the player, only when it stops.
+  const [minutes, setMinutes] = useState(0);
+  const at = s.sleepAt ?? 0;
+  const value = s.sleepEnd ? -1 : at ? minutes || SLEEP_MINUTES.find((m) => (at - Date.now()) / 60_000 <= m) || 60 : 0;
+  const clock = at ? new Date(at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false }) : '';
+  return (
+    <>
+      {!s.live && s.duration > 0 && (
+        <CardLine label={tr('player.loop.title')} note={note}>
+          <button type="button" onClick={() => ctl.loopStep()} className="ease-ui h-[34px] rounded-full px-3.5 text-[12px] font-medium" style={{ background: s.loopA >= 0 ? 'var(--accent)' : 'rgba(255,255,255,0.07)', color: s.loopA >= 0 ? 'var(--accent-fg)' : 'rgba(255,255,255,0.85)' }}>
+            {step}
+          </button>
+        </CardLine>
+      )}
+      <div className="mt-3 space-y-2 px-0.5">
+        <div className="t-xs flex items-center justify-between font-semibold tracking-[0.03em] text-white/50">
+          {tr('player.sleep.title')}
+          {at > 0 && <span className="t-num font-medium text-white/80">{tr('player.sleep.at', { time: clock })}</span>}
+        </div>
+        <Pills
+          wide
+          label={tr('player.sleep.title')}
+          value={value}
+          onChange={(m) => {
+            setMinutes(Math.max(0, m));
+            ctl.setSleep(m);
+          }}
+          options={[{ value: 0, label: tr('common.off') }, ...SLEEP_MINUTES.map((m) => ({ value: m, label: tr('player.sleep.minutes', { min: m }) })), ...(s.live ? [] : [{ value: -1, label: tr('player.sleep.end') }])]}
+        />
+      </div>
+    </>
+  );
+};
+
 const SpeedCard: React.FC<{ ctl: PlayerController }> = ({ ctl }) => {
   const tr = useT();
   const speed = ctl.snap.speed || 1;
@@ -174,6 +249,7 @@ const SpeedCard: React.FC<{ ctl: PlayerController }> = ({ ctl }) => {
           })}
         </div>
       </div>
+      {ctl.kind === 'mpv' && <LoopAndSleep ctl={ctl} />}
       <div className="mt-2.5 flex items-center justify-end px-0.5">
         <button
           type="button"
@@ -221,6 +297,9 @@ const TrackCard: React.FC<{ ctl: PlayerController; kind: 'sub' | 'audio'; maxH: 
   const [translate, setTranslate] = useState(false);
   const [sync, setSync] = useState(false);
   const [online, setOnline] = useState(false);
+  // The extensions' entries are there once they are installed and on.
+  const { list: exts } = useExtensions();
+  const has = (id: string) => Boolean(exts?.some((x) => x.id === id && x.installed && x.enabled));
   const s = ctl.snap;
   const tracks: MpvTrack[] = s.tracks.filter((t) => t.type === kind);
   const current = kind === 'sub' ? s.subId : s.audioId;
@@ -265,6 +344,24 @@ const TrackCard: React.FC<{ ctl: PlayerController; kind: 'sub' | 'audio'; maxH: 
         ))}
         {tracks.length === 0 && <div className="t-xs px-3 py-3 text-white/45">{isSub ? tr('player.tracksCard.noEmbeddedSub') : tr('player.tracksCard.noAudio')}</div>}
       </div>
+      {!isSub && ctl.kind === 'mpv' && !s.audio && (
+        <div className="flex shrink-0 items-center justify-between gap-3 px-4 pt-2" data-off={s.audioPassthrough || undefined}>
+          <span className="min-w-0">
+            <span className="t-base block font-medium text-white">{tr('player.leveling.title')}</span>
+            <span className="t-xs block text-white/45">{tr(s.audioPassthrough ? 'player.leveling.passthrough' : 'player.leveling.hint')}</span>
+          </span>
+          <Pills
+            label={tr('player.leveling.title')}
+            value={s.leveling}
+            onChange={ctl.setLeveling}
+            options={[
+              { value: '', label: tr('common.off') },
+              { value: 'on', label: tr('player.leveling.on') },
+              { value: 'strong', label: tr('player.leveling.strong') },
+            ]}
+          />
+        </div>
+      )}
       {isSub && ctl.kind === 'mpv' && !s.live && !s.discMenuMode && (
         <div className="shrink-0 px-1.5 pt-1">
           <button type="button" className="card-row" onClick={() => setOnline(true)}>
@@ -275,7 +372,7 @@ const TrackCard: React.FC<{ ctl: PlayerController; kind: 'sub' | 'audio'; maxH: 
           </button>
         </div>
       )}
-      {isSub && ctl.kind === 'mpv' && !s.live && !s.discMenuMode && tracks.some((t) => !t.image) && (
+      {isSub && has(SUBSYNC_ID) && ctl.kind === 'mpv' && !s.live && !s.discMenuMode && tracks.some((t) => !t.image) && (
         <div className="shrink-0 px-1.5">
           <button type="button" className="card-row" onClick={() => setSync(true)}>
             <span className="t-base min-w-0 flex-1 truncate font-medium text-white">{tr('subSync.title')}</span>
@@ -285,7 +382,7 @@ const TrackCard: React.FC<{ ctl: PlayerController; kind: 'sub' | 'audio'; maxH: 
           </button>
         </div>
       )}
-      {isSub && ctl.kind === 'mpv' && tracks.some((t) => !t.image) && (
+      {isSub && has(SUBTRANS_ID) && ctl.kind === 'mpv' && tracks.some((t) => !t.image) && (
         <div className="shrink-0 px-1.5">
           <button type="button" className="card-row" onClick={() => setTranslate(true)}>
             <span className="t-base min-w-0 flex-1 truncate font-medium text-white">{tr('subTrans.title')}</span>

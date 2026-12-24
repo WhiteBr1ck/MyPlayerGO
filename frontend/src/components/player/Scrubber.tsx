@@ -384,6 +384,9 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
           <div ref={bufRef} className="scrub-buf" />
           <div ref={hoverRef} className="scrub-hover" />
           <div ref={fillRef} className="scrub-fill" />
+          {duration > 0 && ctl.snap.loopA >= 0 && (
+            <span className="scrub-loop" style={{ left: `${(ctl.snap.loopA / duration) * 100}%`, right: ctl.snap.loopB >= 0 ? `${(1 - ctl.snap.loopB / duration) * 100}%` : undefined, width: ctl.snap.loopB >= 0 ? undefined : 2 }} />
+          )}
           {duration > 0 &&
             chapters.map((c) => <span key={c.time} className="scrub-gap" style={{ left: `${(c.time / duration) * 100}%` }} />)}
         </div>

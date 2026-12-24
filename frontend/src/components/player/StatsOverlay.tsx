@@ -69,7 +69,7 @@ const Section: React.FC<{ title: string; children: React.ReactNode }> = ({ title
   </div>
 );
 
-export const StatsOverlay: React.FC<{ open: boolean; top: number; left: number; onRect?: (r: DOMRect | null) => void }> = ({ open, top, left, onRect }) => {
+export const StatsOverlay: React.FC<{ open: boolean; top: number; left: number; kbd?: string; onRect?: (r: DOMRect | null) => void }> = ({ open, top, left, kbd, onRect }) => {
   const tr = useT();
   const locale = useLocale();
   const [s, setS] = useState<Stats>({});
@@ -192,7 +192,7 @@ export const StatsOverlay: React.FC<{ open: boolean; top: number; left: number; 
     <div ref={box} className="stats-overlay pointer-events-auto fixed z-[60] w-[356px] select-text" style={{ top, left }} role="status" aria-label={tr('player.stats.title')}>
       <div className="flex items-center justify-between pb-2">
         <span className="text-[12px] font-semibold text-white">{tr('player.stats.title')}</span>
-        <button type="button" data-stats-close="" aria-label={tr('common.close')} data-tip={tr('common.close')} data-tip-kbd="Shift I" onClick={() => setStatsOpen(false)} className="ease-ui -mr-1 flex h-6 w-6 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white">
+        <button type="button" data-stats-close="" aria-label={tr('common.close')} data-tip={tr('common.close')} data-tip-kbd={kbd} onClick={() => setStatsOpen(false)} className="ease-ui -mr-1 flex h-6 w-6 items-center justify-center rounded-full text-white/60 hover:bg-white/10 hover:text-white">
           <Glyph name="x" size={12} strokeWidth={2} />
         </button>
       </div>

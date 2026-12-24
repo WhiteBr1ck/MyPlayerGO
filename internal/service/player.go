@@ -60,6 +60,8 @@ type playerShell struct {
 	showVideo       bool
 	lastSaved       time.Time
 	doneSaved       string // the file noted as watched, once it played far enough
+	// What the media server was told of the file playing (reports.go).
+	told playTold
 	// popup is how the overlay window serves the windowed player as its
 	// popup layer over the picture: "off", "passive" (shows tooltips and
 	// the scrub preview, lets the mouse through) or "interactive" (a card).
@@ -522,6 +524,7 @@ func (a *AppAPI) onPlayerClosed(w *mygo.Window) {
 		a.mpv.Stop()
 		// Stop doesn't report an exit: tell the downloads playback is over.
 		a.downloadsObserve(mpv.LiveSnapshot{})
+		a.dmObserve(mpv.LiveSnapshot{}) // the same film again starts anew
 		a.closeThumbBar()
 		a.playlistClosed()
 		a.emitNowPlaying(mpv.LiveSnapshot{})
@@ -810,6 +813,8 @@ func (a *AppAPI) onMpvState(s mpv.LiveSnapshot, fast bool) {
 		}
 	}
 
+	a.reportPauseChange(s)
+
 	ps.mu.Lock()
 	due := s.Playing && s.TimePos > 5 && time.Since(ps.lastSaved) > 15*time.Second
 	// Watched far enough: noted at once, not when the player closes.
@@ -899,7 +904,7 @@ func (a *AppAPI) recordHistory(req mpv.PlayRequest, pos, dur float64, broadcast 
 	}
 	if req.ReportItemID != "" {
 		if srv, ok := a.serverByID(req.ServerID); ok {
-			go func() { _ = vfs.ReportPlayback(srv, req.ReportItemID, pos, broadcast) }()
+			a.reportPosition(srv, req.ReportItemID, pos, broadcast)
 		}
 	}
 }
@@ -953,10 +958,12 @@ func (a *AppAPI) playMedia(req mpv.PlayRequest, list []PlaylistItem, listed bool
 		return mpv.LiveSnapshot{}, err
 	}
 	req = resolved
+	stream := req.Path
 	if req, err = a.resolveStrm(req); err != nil {
 		return mpv.LiveSnapshot{}, err
 	}
-	req.SubFiles = append(a.onlineSubFiles(req), a.sideSubtitles(req)...)
+	own := a.onlineSubFiles(req)
+	req.SubFiles = append(own, a.sideSubtitles(req)...)
 	if vfs.IsAudioFile(req.DisplayPath) && (req.Title == "" || req.Title == fileOf(req.DisplayPath)) {
 		req.Title = vfs.AudioTitle(fileOf(req.DisplayPath))
 	} else if req.Title == "" || req.Title == filepath.Base(req.DisplayPath) {
@@ -980,6 +987,7 @@ func (a *AppAPI) playMedia(req mpv.PlayRequest, list []PlaylistItem, listed bool
 	}
 	if err == nil {
 		go a.fillServerLogo(req)
+		go a.addServerSubs(req, stream, len(own) > 0)
 		if !listed {
 			a.playlistFor(req, list)
 		}
@@ -1337,6 +1345,8 @@ type PlayerPrefsState struct {
 	// Theme is the app's theme resolved to "light" or "dark" (系统 read from
 	// Windows): the music screen follows it.
 	Theme string `json:"theme"`
+	// PlayerKeys are the user's player shortcut bindings (setting PlayerKeys).
+	PlayerKeys map[string][]string `json:"playerKeys,omitempty"`
 }
 
 // resolvedTheme turns the theme setting into "light" or "dark".
@@ -1356,7 +1366,7 @@ var PlayerPrefsEvent = mygo.NewEvent[PlayerPrefsState]("myplayergo:player-prefs"
 // PlayerPrefs returns the player pages' settings.
 func (a *AppAPI) PlayerPrefs() PlayerPrefsState {
 	s := a.store.Snapshot().Settings
-	return PlayerPrefsState{ShowNetSpeed: s.ShowNetSpeed, ScreenshotButton: s.ScreenshotButton, SeekForwardSec: seekStep(s.SeekForwardSec), SeekBackSec: seekStep(s.SeekBackSec), KeyframeSeek: false, HdrSplash: !s.HideHdrSplash, Language: i18n.Normalize(s.Language), BlurOff: s.BlurOff, HideChrome: hideChrome(s.FullscreenHideChrome), Theme: resolvedTheme(s.Theme)}
+	return PlayerPrefsState{ShowNetSpeed: s.ShowNetSpeed, ScreenshotButton: s.ScreenshotButton, SeekForwardSec: seekStep(s.SeekForwardSec), SeekBackSec: seekStep(s.SeekBackSec), KeyframeSeek: false, HdrSplash: !s.HideHdrSplash, Language: i18n.Normalize(s.Language), BlurOff: s.BlurOff, HideChrome: hideChrome(s.FullscreenHideChrome), Theme: resolvedTheme(s.Theme), PlayerKeys: s.PlayerKeys}
 }
 
 // hideChrome is a known 全屏时隐藏播放器界面 choice, or the default.

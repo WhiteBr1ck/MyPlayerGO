@@ -144,6 +144,22 @@ func plexOnDeck(srv store.MountServer) []pxMeta {
 	return nil
 }
 
+// plexContinue is On Deck, split into what was started and what comes next.
+func plexContinue(srv store.MountServer, gw string, favs map[string]bool) (resume, next []MSItem) {
+	for _, m := range plexOnDeck(srv) {
+		if m.RatingKey == "" {
+			continue
+		}
+		it := plexToMS(srv, gw, m, favs)
+		if m.ViewOffset > 0 {
+			resume = append(resume, it)
+		} else if m.Type == "episode" {
+			next = append(next, it)
+		}
+	}
+	return resume, next
+}
+
 func plexHome(srv store.MountServer, gw string) (MSHome, error) {
 	home := MSHome{ServerID: srv.ID, ServerName: srv.Name, Product: "Plex"}
 	secs, err := plexSectionList(srv)
@@ -171,18 +187,7 @@ func plexHome(srv store.MountServer, gw string) (MSHome, error) {
 		mu.Unlock()
 	})
 	run(func() {
-		var resume, next []MSItem
-		for _, m := range plexOnDeck(srv) {
-			if m.RatingKey == "" {
-				continue
-			}
-			it := plexToMS(srv, gw, m, favs)
-			if m.ViewOffset > 0 {
-				resume = append(resume, it)
-			} else if m.Type == "episode" {
-				next = append(next, it)
-			}
-		}
+		resume, next := plexContinue(srv, gw, favs)
 		mu.Lock()
 		home.Resume, home.NextUp = resume, next
 		mu.Unlock()
@@ -265,6 +270,7 @@ func plexHome(srv store.MountServer, gw string) (MSHome, error) {
 	if home.Latest == nil {
 		home.Latest = []MSShelf{}
 	}
+	home.Pending = []string{}
 	return home, nil
 }
 
@@ -1085,7 +1091,7 @@ func plexPerson(srv store.MountServer, id string) (MSPerson, error) {
 
 // plexReport tells the server where playback is (the resume point) and, at
 // the end, that the item was watched.
-func plexReport(srv store.MountServer, id string, positionSec float64, stopped bool) error {
+func plexReport(srv store.MountServer, id string, positionSec float64, ps PlayState) error {
 	m, err := plexMeta(srv, id, "")
 	if err != nil {
 		return err
@@ -1095,7 +1101,10 @@ func plexReport(srv store.MountServer, id string, positionSec float64, stopped b
 		dur = int64(m.Media[0].Duration)
 	}
 	state := "playing"
-	if stopped {
+	switch ps {
+	case PlayPaused:
+		state = "paused"
+	case PlayStopped:
 		state = "stopped"
 	}
 	q := url.Values{}
@@ -1110,7 +1119,7 @@ func plexReport(srv store.MountServer, id string, positionSec float64, stopped b
 	if err := plexDo(srv, http.MethodGet, plexBase(srv)+"/:/timeline?"+q.Encode(), nil); err != nil {
 		return err
 	}
-	if stopped && dur > 0 && positionSec*1000 >= float64(dur)*0.9 {
+	if ps == PlayStopped && dur > 0 && positionSec*1000 >= float64(dur)*0.9 {
 		return plexSetPlayed(srv, id, true)
 	}
 	return nil

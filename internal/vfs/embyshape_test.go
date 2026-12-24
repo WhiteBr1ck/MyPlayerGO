@@ -49,10 +49,10 @@ func TestDetailNumericIDsAndEpisodeLogo(t *testing.T) {
 			t.Errorf("logo %q", d.LogoURL)
 		}
 	}
-	if got := logoItem("Movie", "1", "tag", "2", "t"); got != "1" {
+	if got, tag := logoItem("Movie", "1", "tag", "2", "t"); got != "1" || tag != "tag" {
 		t.Errorf("a film's own logo: %q", got)
 	}
-	if got := logoItem("Episode", "1", "tag", "", ""); got != "1" {
+	if got, _ := logoItem("Episode", "1", "tag", "", ""); got != "1" {
 		t.Errorf("an episode's own logo without a show's: %q", got)
 	}
 }

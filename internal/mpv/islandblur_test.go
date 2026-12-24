@@ -47,4 +47,13 @@ func TestIslandBlurPadsIgnoreFloats(t *testing.T) {
 	if got := opt("ibS1"); got > 0.40 {
 		t.Errorf("floats alone: ibS1 = %v, want at most the card's top 0.40", got)
 	}
+
+	// The Mac's page blurs by itself: no blur here, but room for the bars.
+	_ = c.sendIslandBlur(IslandBlur{Mode: "show", Rects: append(append([]float64{}, bar...), title...), Level: 0}, osdDims{})
+	if got := opt("ibOn"); got != 0 {
+		t.Errorf("room only: ibOn = %v, want 0", got)
+	}
+	if b, t2 := opt("haPadB"), opt("haPadT"); b < 0.119 || b > 0.121 || t2 < 0.079 || t2 > 0.081 {
+		t.Errorf("room only: haPadB %v, haPadT %v, want 0.12 and 0.08", b, t2)
+	}
 }

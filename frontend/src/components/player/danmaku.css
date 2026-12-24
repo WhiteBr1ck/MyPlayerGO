@@ -10,6 +10,24 @@
   font-weight: 600;
   color: #fff;
 }
+/* The full-screen title's corner: transparent where both gradients are. */
+@property --dm-in {
+  syntax: '<number>';
+  inherits: false;
+  initial-value: 1;
+}
+.dm-layer[data-corner] {
+  --dm-0: rgba(0, 0, 0, var(--dm-in));
+  -webkit-mask-image: linear-gradient(to right, var(--dm-0) var(--dm-w), #000 calc(var(--dm-w) + 90px)), linear-gradient(to bottom, var(--dm-0) var(--dm-h), #000 calc(var(--dm-h) + 26px));
+  mask-image: linear-gradient(to right, var(--dm-0) var(--dm-w), #000 calc(var(--dm-w) + 90px)), linear-gradient(to bottom, var(--dm-0) var(--dm-h), #000 calc(var(--dm-h) + 26px));
+  -webkit-mask-composite: source-over;
+  mask-composite: add;
+  transition: --dm-in 300ms var(--ease-out);
+}
+.dm-layer[data-corner='clear'] { --dm-in: 0; }
+@starting-style {
+  .dm-layer[data-corner='clear'] { --dm-in: 1; }
+}
 .dm {
   position: absolute;
   left: 0;

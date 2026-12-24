@@ -14,7 +14,7 @@ import { ServerLogo } from '../components/ServerLogo';
 import { MSStack } from '../components/ms/msCore';
 import { MSHero, MSRow, renderMSRoute } from '../components/ms/MSPages';
 import { MSLibraryCard, MSPosterCard, MSThumbCard } from '../components/ms/MSCards';
-import { homeCache } from './MediaServerView';
+import { useMSHomes } from '../lib/msHome';
 import { formatDuration } from '../data/mockData';
 import { prettyTitle, serverType } from '../lib/servers';
 import { metaKey, metaToDetail, useMetaList, withMeta } from '../lib/meta';
@@ -516,36 +516,9 @@ const LibraryHome: React.FC<{ onOpenAddServer: () => void }> = ({ onOpenAddServe
 
 function useAllHomes(): { homes: MSHome[]; loading: boolean; servers: number } {
   const { servers, history, isDesktop } = useApp();
-  const ms = useMemo(() => servers.filter((s) => s.protocol === 'Jellyfin' || s.protocol === 'Emby' || s.protocol === 'Plex'), [servers]);
-  const [homes, setHomes] = useState<MSHome[]>(() => ms.map((s) => homeCache.get(s.id)).filter(Boolean) as MSHome[]);
-  const [loading, setLoading] = useState(false);
-  const after = history[0]?.playedAt ?? 0;
-  const ids = ms.map((s) => s.id).join(',');
-  useEffect(() => {
-    if (!isDesktop || !ms.length) return;
-    let alive = true;
-    setLoading(true);
-    void Promise.all(
-      ms.map((s) =>
-        desktopBridge
-          .msHome(s.id)
-          .then((h) => {
-            homeCache.set(s.id, h);
-            return h;
-          })
-          .catch(() => homeCache.get(s.id) ?? null),
-      ),
-    ).then((list) => {
-      if (!alive) return;
-      setHomes(list.filter(Boolean) as MSHome[]);
-      setLoading(false);
-    });
-    return () => {
-      alive = false;
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ids, after, isDesktop]);
-  return { homes, loading, servers: ms.length };
+  const ids = servers.filter((s) => s.protocol === 'Jellyfin' || s.protocol === 'Emby' || s.protocol === 'Plex').map((s) => s.id);
+  const { homes, loading } = useMSHomes(ids, history[0]?.playedAt ?? 0, isDesktop);
+  return { homes, loading, servers: ids.length };
 }
 
 /** Takes turns from each list (featured from several servers). */

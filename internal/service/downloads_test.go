@@ -75,6 +75,10 @@ func (s *dlTestServer) serve(w http.ResponseWriter, r *http.Request) {
 		s.propfind(w, r)
 		return
 	}
+	if strings.HasPrefix(p, "/Users/") { // signing in, and the subtitles next to an item: not a download
+		http.NotFound(w, r)
+		return
+	}
 	if p == "/art.jpg" {
 		w.Header().Set("Content-Type", "image/jpeg")
 		_, _ = w.Write([]byte("jpegdata"))

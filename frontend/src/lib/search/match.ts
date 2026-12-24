@@ -162,16 +162,46 @@ export interface Query {
   episode: number;
 }
 
+const YEAR = /^(19|20)\d{2}$/;
+const lastYear = (toks: string[]) => toks.reduce((at, tok, i) => (YEAR.test(tok) ? i : at), -1);
+
+/** What to ask a media server or TMDB for: words, and the year apart (0 for
+ * none). A year on its own is a title ("1917"); a season or an episode on its
+ * own is nothing to ask for. */
+export function remoteQuery(raw: string): { words: string; year: number } {
+  const toks = raw.trim().split(/\s+/);
+  const at = lastYear(toks);
+  const year = at >= 0 ? parseInt(toks[at], 10) : 0;
+  if (at >= 0 && toks.length === 1) return { words: toks[0], year: 0 };
+  const words = toks
+    .filter((_, i) => i !== at)
+    .join(' ')
+    .replace(/(^|\s)(s\d{1,2}\s?e(p\s?)?\d{1,4}|\d{1,2}x\d{2,3}|s\d{1,2}|e(p)?\d{1,4}|season\s?\d{1,2}|episode\s?\d{1,4})(?=\s|$)/gi, ' ')
+    .replace(/第\s*[\d零〇一二两三四五六七八九十百]+\s*[季集话話]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return { words, year };
+}
+
+/** Whether a remote result agrees with the query's year and season/episode
+ * (the servers search by words only). The year may be part of the title. */
+export function remoteFits(r: { year?: number; titles?: (string | null | undefined)[]; season?: number; episode?: number; isEpisode?: boolean }, q: Query): boolean {
+  if (q.year && r.year && r.year !== q.year && !r.titles?.some((x) => x?.includes(String(q.year)))) return false;
+  if ((q.season || q.episode) && !r.isEpisode) return false;
+  if (q.season && r.season !== q.season) return false;
+  if (q.episode && r.episode !== q.episode) return false;
+  return true;
+}
+
 export function parseQuery(raw: string): Query {
   const se = findSE(fold(raw));
-  let year = 0;
   const terms: Term[] = [];
-  for (const tok of se.rest.split(' ')) {
-    if (!tok) continue;
-    if (!year && /^(19|20)\d{2}$/.test(tok)) {
-      year = parseInt(tok, 10);
-      continue;
-    }
+  const toks = se.rest.split(' ');
+  // Of two years the last is the year: the other is a title ("1917 2019").
+  const yearAt = lastYear(toks);
+  const year = yearAt >= 0 ? parseInt(toks[yearAt], 10) : 0;
+  for (const [i, tok] of toks.entries()) {
+    if (!tok || i === yearAt) continue;
     terms.push({ text: tok, letters: /^[a-z][a-z0-9]*$/.test(tok), fuzzy: /^[a-z]{4,}$/.test(tok) });
   }
   return { raw, terms, year, season: se.season, episode: se.episode };

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { primaryKbd } from '../../lib/shortcuts';
 import { Badge, IconButton, Segmented, Slider, Switch } from '../ui/Primitives';
 import { Glyph, Icon, type IconName } from '../icons/Icon';
 import { fmtNetSpeed, fmtTime } from './Scrubber';
@@ -914,7 +915,7 @@ export const InfoPanel: React.FC<{ ctl: PlayerController; maxH: number }> = ({ c
           type="button"
           onClick={() => setStatsOpen(!statsOn)}
           aria-pressed={statsOn}
-          data-tip-kbd="Shift I"
+          data-tip-kbd={primaryKbd(ctl.prefs.playerKeys, 'statsOverlay')}
           className="ease-ui rounded-full px-2.5 py-1 text-[12px] font-medium hover:bg-white/10"
           style={{ background: statsOn ? 'var(--accent)' : 'rgba(255,255,255,0.08)', color: statsOn ? 'var(--accent-fg)' : 'rgba(255,255,255,0.8)' }}
         >

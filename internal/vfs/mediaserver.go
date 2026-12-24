@@ -83,6 +83,26 @@ type MSHome struct {
 	Latest     []MSShelf `json:"latest"`
 	Featured   []MSItem  `json:"featured"`
 	Favorites  []MSItem  `json:"favorites"`
+	// Pending are the libraries whose newest items are still to be asked for
+	// (MediaServerLatest); NeedCounts says the libraries' sizes are
+	// (MediaServerViewCounts).
+	Pending    []string `json:"pending"`
+	NeedCounts bool     `json:"needCounts,omitempty"`
+}
+
+// MSContinue is what goes on: started, and the next episodes.
+type MSContinue struct {
+	Resume []MSItem `json:"resume"`
+	NextUp []MSItem `json:"nextUp"`
+}
+
+// MSViewCount is how much one library holds. OK: the server answered.
+type MSViewCount struct {
+	ID       string `json:"id"`
+	Type     string `json:"type"` // the library's CollectionType (asked with)
+	Items    int    `json:"items"`
+	Episodes int    `json:"episodes"`
+	OK       bool   `json:"ok"`
 }
 
 // MSQuery asks a media server for items.
@@ -156,28 +176,28 @@ func msConvert(srv store.MountServer, gw string, s mbSession, r msRaw) MSItem {
 		m.EpisodeLabel = fmt.Sprintf("S%02dE%02d", it.ParentIndex, it.IndexNumber)
 	}
 	if it.ImageTags.Primary != "" {
-		m.PosterURL = mbImage(srv, gw, s, it.ID, "Primary")
+		m.PosterURL = mbImage(srv, gw, s, it.ID, "Primary", it.ImageTags.Primary)
 	} else if r.SeriesPrimary != "" && r.SeriesID != "" {
-		m.PosterURL = mbImage(srv, gw, s, r.SeriesID, "Primary")
+		m.PosterURL = mbImage(srv, gw, s, r.SeriesID, "Primary", r.SeriesPrimary)
 	}
 	switch {
 	case len(it.BackdropImageTags) > 0:
-		m.BackdropURL = mbImage(srv, gw, s, it.ID, "Backdrop")
+		m.BackdropURL = mbImage(srv, gw, s, it.ID, "Backdrop", it.BackdropImageTags[0])
 	case len(it.ParentBackdropImageTags) > 0 && it.ParentBackdropItemID != "":
-		m.BackdropURL = mbImage(srv, gw, s, it.ParentBackdropItemID, "Backdrop")
+		m.BackdropURL = mbImage(srv, gw, s, it.ParentBackdropItemID, "Backdrop", it.ParentBackdropImageTags[0])
 	}
 	switch {
 	case it.Type == "Episode" && it.ImageTags.Primary != "":
-		m.ThumbURL = mbImage(srv, gw, s, it.ID, "Primary") + "&w=720"
+		m.ThumbURL = mbImage(srv, gw, s, it.ID, "Primary", it.ImageTags.Primary) + "&w=720"
 	case it.ImageTags.Thumb != "":
-		m.ThumbURL = mbImage(srv, gw, s, it.ID, "Thumb") + "&w=720"
+		m.ThumbURL = mbImage(srv, gw, s, it.ID, "Thumb", it.ImageTags.Thumb) + "&w=720"
 	case r.ParentThumbID != "" && r.ParentThumbTag != "":
-		m.ThumbURL = mbImage(srv, gw, s, r.ParentThumbID, "Thumb") + "&w=720"
+		m.ThumbURL = mbImage(srv, gw, s, r.ParentThumbID, "Thumb", r.ParentThumbTag) + "&w=720"
 	case m.BackdropURL != "":
 		m.ThumbURL = m.BackdropURL + "&w=720"
 	}
-	if id := logoItem(it.Type, it.ID, it.ImageTags.Logo, r.ParentLogoID, r.ParentLogoTag); id != "" {
-		m.LogoURL = mbImage(srv, gw, s, id, "Logo")
+	if id, tag := logoItem(it.Type, it.ID, it.ImageTags.Logo, r.ParentLogoID, r.ParentLogoTag); id != "" {
+		m.LogoURL = mbImage(srv, gw, s, id, "Logo", tag)
 	}
 	if it.playable() {
 		media := mbToMedia(srv, gw, s, it)
@@ -272,8 +292,73 @@ func msFeatured(srv store.MountServer, gw string, s mbSession, common url.Values
 	return out
 }
 
-// MediaServerHome gathers a media server's home page, asking for its rows
-// at the same time.
+// homeShelves is how many libraries' newest items come with the home page's
+// first part; msAtOnce is how many requests a server gets at the same time (a
+// hundred at once, two or three for each library, choke a large one).
+const (
+	homeShelves = 4
+	msAtOnce    = 6
+)
+
+// eachAtOnce runs fn for 0..n-1, msAtOnce of them at a time.
+func eachAtOnce(n int, fn func(i int)) {
+	var wg sync.WaitGroup
+	slots := make(chan struct{}, msAtOnce)
+	for i := 0; i < n; i++ {
+		slots <- struct{}{}
+		wg.Add(1)
+		go func() {
+			defer func() { <-slots; wg.Done() }()
+			fn(i)
+		}()
+	}
+	wg.Wait()
+}
+
+func msCommon() url.Values {
+	q := url.Values{}
+	q.Set("Fields", msListFields)
+	q.Set("EnableImageTypes", "Primary,Backdrop,Thumb,Logo")
+	q.Set("ImageTypeLimit", "1")
+	return q
+}
+
+func msResume(srv store.MountServer, gw string, s mbSession) ([]MSItem, error) {
+	q := msCommon()
+	q.Set("Limit", "24")
+	q.Set("MediaTypes", "Video")
+	q.Set("Recursive", "true")
+	items, _, err := msList(srv, gw, s, fmt.Sprintf("%s/Users/%s/Items/Resume?%s", mbBase(srv), s.userID, q.Encode()))
+	return nonNil(items), err
+}
+
+func msNextUp(srv store.MountServer, gw string, s mbSession) ([]MSItem, error) {
+	q := msCommon()
+	q.Set("UserId", s.userID)
+	q.Set("Limit", "24")
+	items, _, err := msList(srv, gw, s, fmt.Sprintf("%s/Shows/NextUp?%s", mbBase(srv), q.Encode()))
+	return nonNil(items), err
+}
+
+// msLatest is a library's newest items.
+func msLatest(srv store.MountServer, gw string, s mbSession, id string) []MSItem {
+	q := msCommon()
+	q.Set("ParentId", id)
+	q.Set("Limit", "20")
+	var raw []msRaw
+	if mbGetJSON(srv, s, fmt.Sprintf("%s/Users/%s/Items/Latest?%s", mbBase(srv), s.userID, q.Encode()), &raw) != nil {
+		return []MSItem{}
+	}
+	items := make([]MSItem, 0, len(raw))
+	for _, r := range raw {
+		items = append(items, msConvert(srv, gw, s, r))
+	}
+	return items
+}
+
+// MediaServerHome gathers the first part of a media server's home page: its
+// libraries, the rows at the top and the newest items of the first libraries.
+// The rest (Pending, NeedCounts) is asked for once the page shows.
 func MediaServerHome(srv store.MountServer, gw string) (MSHome, error) {
 	if srv.Protocol == "Plex" {
 		return plexHome(srv, gw)
@@ -281,21 +366,26 @@ func MediaServerHome(srv store.MountServer, gw string) (MSHome, error) {
 	home := MSHome{ServerID: srv.ID, ServerName: srv.Name, Product: srv.Protocol}
 	err := mbCall(srv, func(s mbSession) error {
 		base := mbBase(srv)
-		uid := s.userID
-		views, _, err := msList(srv, gw, s, fmt.Sprintf("%s/Users/%s/Views", base, uid))
+		views, _, err := msList(srv, gw, s, fmt.Sprintf("%s/Users/%s/Views", base, s.userID))
 		if err != nil {
 			return err
 		}
-		home.Views = views
-		home.User = msUser(srv, gw, s)
+		home.Views, home.Pending, home.Latest = views, nil, nil
+		home.NeedCounts = len(views) > 0
+		var first []MSItem
+		for _, v := range views {
+			switch v.CollectionType {
+			case "movies", "tvshows", "homevideos", "musicvideos", "mixed", "":
+				if len(first) < homeShelves {
+					first = append(first, v)
+				} else {
+					home.Pending = append(home.Pending, v.ID)
+				}
+			}
+		}
 
+		// Each fills its own field. The rows at the top don't wait for a slot.
 		var wg sync.WaitGroup
-		var mu sync.Mutex
-		common := url.Values{}
-		common.Set("Fields", msListFields)
-		common.Set("EnableImageTypes", "Primary,Backdrop,Thumb,Logo")
-		common.Set("ImageTypeLimit", "1")
-
 		run := func(fn func()) {
 			wg.Add(1)
 			go func() {
@@ -303,104 +393,23 @@ func MediaServerHome(srv store.MountServer, gw string) (MSHome, error) {
 				fn()
 			}()
 		}
+		run(func() { home.User = msUser(srv, gw, s) })
+		run(func() { home.Resume, _ = msResume(srv, gw, s) })
+		run(func() { home.NextUp, _ = msNextUp(srv, gw, s) })
+		run(func() { home.Featured = msFeatured(srv, gw, s, msCommon()) })
 		run(func() {
-			q := cloneValues(common)
-			q.Set("Limit", "24")
-			q.Set("MediaTypes", "Video")
-			q.Set("Recursive", "true")
-			items, _, _ := msList(srv, gw, s, fmt.Sprintf("%s/Users/%s/Items/Resume?%s", base, uid, q.Encode()))
-			mu.Lock()
-			home.Resume = items
-			mu.Unlock()
-		})
-		run(func() {
-			q := cloneValues(common)
-			q.Set("UserId", uid)
-			q.Set("Limit", "24")
-			items, _, _ := msList(srv, gw, s, fmt.Sprintf("%s/Shows/NextUp?%s", base, q.Encode()))
-			mu.Lock()
-			home.NextUp = items
-			mu.Unlock()
-		})
-		run(func() {
-			items := msFeatured(srv, gw, s, common)
-			mu.Lock()
-			home.Featured = items
-			mu.Unlock()
-		})
-		run(func() {
-			q := cloneValues(common)
+			q := msCommon()
 			q.Set("Filters", "IsFavorite")
 			q.Set("Recursive", "true")
 			q.Set("IncludeItemTypes", "Movie,Series,Episode")
 			q.Set("SortBy", "DatePlayed,SortName")
 			q.Set("SortOrder", "Descending")
 			q.Set("Limit", "24")
-			items, _, _ := msList(srv, gw, s, fmt.Sprintf("%s/Users/%s/Items?%s", base, uid, q.Encode()))
-			mu.Lock()
-			home.Favorites = items
-			mu.Unlock()
+			home.Favorites, _, _ = msList(srv, gw, s, fmt.Sprintf("%s/Users/%s/Items?%s", base, s.userID, q.Encode()))
 		})
-		// How much each library holds: films, or series and their episodes.
-		count := func(parent, types string) int {
-			q := url.Values{}
-			q.Set("ParentId", parent)
-			q.Set("Recursive", "true")
-			q.Set("IncludeItemTypes", types)
-			q.Set("Limit", "0")
-			var resp struct {
-				Total int `json:"TotalRecordCount"`
-			}
-			if mbGetJSON(srv, s, fmt.Sprintf("%s/Users/%s/Items?%s", base, uid, q.Encode()), &resp) != nil {
-				return 0
-			}
-			return resp.Total
-		}
-		for i := range home.Views {
-			i := i
-			v := home.Views[i]
-			run(func() {
-				switch v.CollectionType {
-				case "movies":
-					n := count(v.ID, "Movie")
-					mu.Lock()
-					home.Views[i].ItemCount = n
-					mu.Unlock()
-				case "tvshows":
-					n, e := count(v.ID, "Series"), count(v.ID, "Episode")
-					mu.Lock()
-					home.Views[i].ItemCount, home.Views[i].EpisodeCount = n, e
-					mu.Unlock()
-				case "homevideos", "musicvideos", "mixed", "":
-					n := count(v.ID, "Movie,Series,Video,MusicVideo")
-					mu.Lock()
-					home.Views[i].ItemCount = n
-					mu.Unlock()
-				}
-			})
-		}
-		shelves := make([]MSShelf, len(views))
-		for i, v := range views {
-			switch v.CollectionType {
-			case "movies", "tvshows", "homevideos", "musicvideos", "mixed", "":
-			default:
-				continue
-			}
-			i, v := i, v
-			run(func() {
-				q := cloneValues(common)
-				q.Set("ParentId", v.ID)
-				q.Set("Limit", "20")
-				var raw []msRaw
-				if mbGetJSON(srv, s, fmt.Sprintf("%s/Users/%s/Items/Latest?%s", base, uid, q.Encode()), &raw) != nil {
-					return
-				}
-				items := make([]MSItem, 0, len(raw))
-				for _, r := range raw {
-					items = append(items, msConvert(srv, gw, s, r))
-				}
-				shelves[i] = MSShelf{View: v, Items: items}
-			})
+		shelves := make([]MSShelf, len(first))
+		for i, v := range first {
+			run(func() { shelves[i] = MSShelf{View: v, Items: msLatest(srv, gw, s, v.ID)} })
 		}
 		wg.Wait()
 		for _, sh := range shelves {
@@ -418,7 +427,78 @@ func MediaServerHome(srv store.MountServer, gw string) (MSHome, error) {
 	if home.Latest == nil {
 		home.Latest = []MSShelf{}
 	}
+	if home.Pending == nil {
+		home.Pending = []string{}
+	}
 	return home, err
+}
+
+// MediaServerContinue is the two rows of the home page that change when
+// something was played.
+func MediaServerContinue(srv store.MountServer, gw string) (MSContinue, error) {
+	if srv.Protocol == "Plex" {
+		resume, next := plexContinue(srv, gw, plexFavSet(srv))
+		return MSContinue{Resume: nonNil(resume), NextUp: nonNil(next)}, nil
+	}
+	var out MSContinue
+	err := mbCall(srv, func(s mbSession) error {
+		var e1, e2 error
+		var wg sync.WaitGroup
+		wg.Add(2)
+		go func() { defer wg.Done(); out.Resume, e1 = msResume(srv, gw, s) }()
+		go func() { defer wg.Done(); out.NextUp, e2 = msNextUp(srv, gw, s) }()
+		wg.Wait()
+		if e1 != nil {
+			return e1
+		}
+		return e2
+	})
+	return out, err
+}
+
+// MediaServerLatest is the newest items of the libraries ids, in their order.
+func MediaServerLatest(srv store.MountServer, gw string, ids []string) ([][]MSItem, error) {
+	out := make([][]MSItem, len(ids))
+	err := mbCall(srv, func(s mbSession) error {
+		eachAtOnce(len(ids), func(i int) { out[i] = msLatest(srv, gw, s, ids[i]) })
+		return nil
+	})
+	return out, err
+}
+
+// MediaServerViewCounts is how much each library holds: films, or series and
+// their episodes. views name the libraries (ID and Type).
+func MediaServerViewCounts(srv store.MountServer, views []MSViewCount) ([]MSViewCount, error) {
+	out := append([]MSViewCount{}, views...)
+	err := mbCall(srv, func(s mbSession) error {
+		count := func(parent, types string) (int, bool) {
+			q := url.Values{}
+			q.Set("ParentId", parent)
+			q.Set("Recursive", "true")
+			q.Set("IncludeItemTypes", types)
+			q.Set("Limit", "0")
+			var resp struct {
+				Total int `json:"TotalRecordCount"`
+			}
+			err := mbGetJSON(srv, s, fmt.Sprintf("%s/Users/%s/Items?%s", mbBase(srv), s.userID, q.Encode()), &resp)
+			return resp.Total, err == nil
+		}
+		eachAtOnce(len(out), func(i int) {
+			v := &out[i]
+			switch v.Type {
+			case "movies":
+				v.Items, v.OK = count(v.ID, "Movie")
+			case "tvshows":
+				if v.Items, v.OK = count(v.ID, "Series"); v.OK {
+					v.Episodes, v.OK = count(v.ID, "Episode")
+				}
+			case "homevideos", "musicvideos", "mixed", "":
+				v.Items, v.OK = count(v.ID, "Movie,Series,Video,MusicVideo")
+			}
+		})
+		return nil
+	})
+	return out, err
 }
 
 func nonNil(v []MSItem) []MSItem {

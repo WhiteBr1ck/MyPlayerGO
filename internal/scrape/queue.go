@@ -91,7 +91,7 @@ func (sc *Scraper) Add(jobs []Job) int {
 		if _, running := q.active[j.Key]; running && !j.Force {
 			continue
 		}
-		if _, cached := sc.store.Get(j.Key); cached && !j.Force {
+		if _, cached := sc.store.Get(j.Key); cached && !j.Force || sc.store.Blocked(j.Key) {
 			continue
 		}
 		it := &queued{Job: j, gen: q.gen, since: now}

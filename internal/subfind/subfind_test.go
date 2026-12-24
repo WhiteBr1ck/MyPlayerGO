@@ -153,3 +153,21 @@ func TestOpenSubtitles(t *testing.T) {
 		t.Errorf("a refused key: %v", err)
 	}
 }
+
+func TestDamaged(t *testing.T) {
+	line := "Dialogue: 0,0:00:01.00,0:00:02.00,Default,,0,0,0,,中文\n"
+	for name, c := range map[string]struct {
+		b    string
+		want bool
+	}{
+		"fine":                   {strings.Repeat(line, 50), true},
+		"one odd character":      {line + "\uFFFD" + strings.Repeat(line, 50), true},
+		"UTF-16 saved as UTF-8":  {"\uFFFD\uFFFD[\x00S\x00" + line, false},
+		"Big5 saved as UTF-8":    {strings.Repeat("Dialogue: 0,\uFFFD\uFFFD\uFFFD\n", 50), false},
+		"UTF-16 as it should be": {"\xff\xfeD\x00i\x00a\x00l\x00o\x00g\x00u\x00e\x00:\x00", true},
+	} {
+		if got := isSubtitle([]byte(c.b)); got != c.want {
+			t.Errorf("%s: %v", name, got)
+		}
+	}
+}

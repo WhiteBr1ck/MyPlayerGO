@@ -11,7 +11,7 @@ import type { MediaItem, MetaCandidate, MountServer, MSItem } from '../../types/
 import { cjkVersion, loadCjk, onCjk } from './cjk';
 import { search } from './store';
 import { buildActions, buildChannels, buildFiles, buildLibrary, epCode, orderGroups, scopeHas, type ActionDef, type Doc, type Group, type GroupId, type Hit, type LibraryDocs, type Result } from './engine';
-import { fold, parseQuery, prepare, score, type Query } from './match';
+import { fold, parseQuery, prepare, remoteFits, remoteQuery, score, type Query } from './match';
 import { mockFileIndex, mockMetas, mockMSItems, mockOnline } from './mock';
 import { SCOPES, useFileIndex, useMetaAll, type FileIndex, type Scope, type SMeta } from './sources';
 
@@ -157,26 +157,6 @@ function onlineHit(c: MetaCandidate, q: Query): Hit {
   };
 }
 
-/** Whether a remote result agrees with the query's year and season/episode
- * (the servers search by words only). */
-function remoteFits(year: number | undefined, season: number | undefined, episode: number | undefined, isEpisode: boolean, q: Query): boolean {
-  if (q.year && year && year !== q.year) return false;
-  if ((q.season || q.episode) && !isEpisode) return false;
-  if (q.season && season !== q.season) return false;
-  if (q.episode && episode !== q.episode) return false;
-  return true;
-}
-
-/** The query text for remote searches: without the year (passed apart). */
-function remoteText(raw: string): string {
-  return raw
-    .replace(/(^|\s)(19|20)\d{2}(?=\s|$)/, ' ')
-    .replace(/(^|\s)(s\d{1,2}\s?e(p\s?)?\d{1,4}|\d{1,2}x\d{2,3}|s\d{1,2}|e(p)?\d{1,4}|season\s?\d{1,2}|episode\s?\d{1,4})(?=\s|$)/gi, ' ')
-    .replace(/第\s*[\d零〇一二两三四五六七八九十百]+\s*[季集话話]/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
-}
-
 export interface Remote {
   servers: Hit[];
   online: Hit[];
@@ -201,8 +181,9 @@ export function useRemoteSearch(raw: string, wantServers: boolean, wantOnlineAsk
   const q = useMemo(() => parseQuery(text), [text]);
 
   useEffect(() => {
-    // Nothing to ask for (empty, or only a year or an episode number).
-    if (!remoteText(text)) {
+    // Nothing to ask for (empty, or only an episode number).
+    const { words, year } = remoteQuery(text);
+    if (!words) {
       setMs({});
       setOnline({ q: '', items: [], loading: false, error: '' });
       return;
@@ -221,7 +202,7 @@ export function useRemoteSearch(raw: string, wantServers: boolean, wantOnlineAsk
         timers.push(
           window.setTimeout(() => {
             const run = isDesktop
-              ? desktopBridge.msItems(s.id, { search: remoteText(text), recursive: true, types: ['Movie', 'Series', 'Episode', 'BoxSet'], limit: 16 }).then((p) => p.items)
+              ? desktopBridge.msItems(s.id, { search: words, recursive: true, types: ['Movie', 'Series', 'Episode', 'BoxSet'], limit: 16 }).then((p) => p.items)
               : new Promise<MSItem[]>((ok) => window.setTimeout(() => ok(mockMSItems(s, text)), 380));
             void run
               .then((items) => {
@@ -243,10 +224,10 @@ export function useRemoteSearch(raw: string, wantServers: boolean, wantOnlineAsk
         setOnline((o) => ({ q: text, items: o.items, loading: true, error: '' }));
         timers.push(
           window.setTimeout(() => {
-            const pq = parseQuery(text);
-            const words = remoteText(text);
+            const ask = (what: string, y: number) => desktopBridge.metaSearch(what, y, '', 'tmdb').catch(() => desktopBridge.metaSearch(what, y, '', ''));
             const run = isDesktop
-              ? desktopBridge.metaSearch(words, pq.year, '', 'tmdb').catch(() => desktopBridge.metaSearch(words, pq.year, '', ''))
+              ? // Nothing from that year: the number may be part of the title.
+                ask(words, year).then((items) => (items.length || !year ? items : ask(text, 0)))
               : new Promise<MetaCandidate[]>((ok) => window.setTimeout(() => ok(mockOnline(text)), 450));
             void run
               .then((items) => {
@@ -287,10 +268,10 @@ export function useRemoteSearch(raw: string, wantServers: boolean, wantOnlineAsk
         if (!st || st.q !== text) continue;
         if (st.loading) loadingServers.push(s.name);
         if (st.error) errors.push(t('search.err.server', { name: s.name }));
-        for (const it of st.items) if (remoteFits(it.year, it.parentIndex, it.index, it.type === 'Episode', q)) serverHits.push(msHit(it, s, q));
+        for (const it of st.items) if (remoteFits({ year: it.year, titles: [it.name, it.originalTitle, it.seriesName], season: it.parentIndex, episode: it.index, isEpisode: it.type === 'Episode' }, q)) serverHits.push(msHit(it, s, q));
       }
     serverHits.sort((a, b) => b.score - a.score);
-    const onlineHits = wantOnline && online.q === text ? online.items.filter((c) => remoteFits(c.year, 0, 0, false, q) && !have.has(`${c.source || 'tmdb'}|${c.kind}|${c.id}`) && !(c.year && (have.has(`t|${fold(c.title)}|${c.year}`) || (c.originalTitle && have.has(`t|${fold(c.originalTitle)}|${c.year}`))))).map((c) => onlineHit(c, q)) : [];
+    const onlineHits = wantOnline && online.q === text ? online.items.filter((c) => remoteFits({ year: c.year, titles: [c.title, c.originalTitle] }, q) && !have.has(`${c.source || 'tmdb'}|${c.kind}|${c.id}`) && !(c.year && (have.has(`t|${fold(c.title)}|${c.year}`) || (c.originalTitle && have.has(`t|${fold(c.originalTitle)}|${c.year}`))))).map((c) => onlineHit(c, q)) : [];
     if (wantOnline && online.q === text && online.error) errors.push(t('search.err.online'));
     return { servers: serverHits, online: onlineHits, loadingServers, loadingOnline: wantOnline && online.loading, errors };
   }, [ms, online, msServers, text, q, wantServers, wantOnline, have]);

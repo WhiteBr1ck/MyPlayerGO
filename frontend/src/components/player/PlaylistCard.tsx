@@ -5,7 +5,7 @@ import { useMeta } from '../../lib/meta';
 import { usePlaylist, type PlaylistItem } from '../../lib/playlist';
 import type { MediaItem } from '../../types/app';
 import { Glyph, Icon } from '../icons/Icon';
-import { IconButton } from '../ui/Primitives';
+import { IconButton, Switch } from '../ui/Primitives';
 import { fmtTime } from './Scrubber';
 import './playlist.css';
 
@@ -184,8 +184,12 @@ export const PlaylistCard: React.FC<{ maxH: number; playing: boolean }> = ({ max
           <div className="t-base truncate font-semibold text-white">{st.title || tr('player.playlist.title')}</div>
           {place && <div className="truncate text-[11.5px] text-white/55">{place}</div>}
         </div>
-        <IconButton icon="skip-back" label={tr('player.playlist.prev')} size="sm" disabled={!st.hasPrev} onClick={() => step(-1)} />
-        <IconButton icon="skip-forward" label={tr('player.playlist.next')} size="sm" disabled={!st.hasNext} onClick={() => step(1)} />
+        {(st.hasPrev || st.hasNext) && (
+          <>
+            <IconButton icon="skip-back" label={tr('player.playlist.prev')} size="sm" disabled={!st.hasPrev} onClick={() => step(-1)} />
+            <IconButton icon="skip-forward" label={tr('player.playlist.next')} size="sm" disabled={!st.hasNext} onClick={() => step(1)} />
+          </>
+        )}
         {audio ? (
           <>
             <IconButton icon="shuffle" label={tr('player.playlist.shuffle')} size="sm" on={st.shuffle} onClick={() => mode('shuffle', !st.shuffle)} />
@@ -198,7 +202,10 @@ export const PlaylistCard: React.FC<{ maxH: number; playing: boolean }> = ({ max
             />
           </>
         ) : (
-          <IconButton icon="fast-forward" label={tr(st.auto ? 'player.playlist.autoOn' : 'player.playlist.autoOff')} size="sm" on={st.auto} onClick={() => mode('auto', !st.auto)} />
+          <span className="ml-1.5 flex shrink-0 items-center gap-2 pr-1.5" data-tip={tr('player.playlist.autoHint')}>
+            <span className="t-xs text-white/70">{tr('player.playlist.auto')}</span>
+            <Switch darkSurface checked={st.auto} onChange={(on) => mode('auto', on)} ariaLabel={tr('player.playlist.auto')} />
+          </span>
         )}
       </div>
       <div ref={scroller} className="scroll-area relative min-h-0 flex-1 px-1.5 pb-2" style={{ scrollbarGutter: 'auto' }} onScroll={look}>

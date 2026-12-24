@@ -1,6 +1,6 @@
 import { installCjk } from '../cjk';
 import * as tables from '../cjkData';
-import { editDistance, findSE, fold, highlight, newScoreCtx, parseQuery, prepare, score, type DocInput } from '../match';
+import { editDistance, findSE, fold, highlight, newScoreCtx, parseQuery, prepare, remoteFits, remoteQuery, score, type DocInput } from '../match';
 
 /* The search matcher's tests: `node src/lib/search/test/run.mjs` (frontend/). */
 
@@ -64,6 +64,15 @@ export function run(): number {
   check('year term with title', hits('沙丘 2024', dune2));
   check('year term mismatch', !hits('沙丘 2021', dune2));
   check('year only', hits('2024', dune2));
+  check('a title that is a year, with its year', hits('1917 2019', title('1917', { year: 2019 })) && !hits('1917 2020', title('1917', { year: 2019 })));
+  eq('remote: a year is a title', remoteQuery(' 1917 '), { words: '1917', year: 0 });
+  eq('remote: title and year', remoteQuery('沙丘 2021'), { words: '沙丘', year: 2021 });
+  eq('remote: a year with its year', remoteQuery('1917 2019'), { words: '1917', year: 2019 });
+  eq('remote: only an episode', remoteQuery('S01E02'), { words: '', year: 0 });
+  eq('remote: show and episode', remoteQuery('Dark s02e03'), { words: 'Dark', year: 0 });
+  check('remote fits: bare year', remoteFits({ year: 2019, titles: ['1917'] }, parseQuery('1917')));
+  check('remote fits: number in the title', remoteFits({ year: 2017, titles: ['Blade Runner 2049'] }, parseQuery('blade runner 2049')));
+  check('remote fits: other year', !remoteFits({ year: 1984, titles: ['Dune'] }, parseQuery('dune 2021')));
   check('year in a file name', hits('dune 2021', { fields: [{ text: 'Dune.2021.2160p.mkv', w: 1 }] }));
   check('title that is a number stays text', hits('2049', title('银翼杀手2049', { year: 2017 })));
 

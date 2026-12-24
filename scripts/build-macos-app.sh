@@ -204,6 +204,19 @@ for fp in macho_files:
                 f"{rel}: hard (non-weak) forbidden undefined symbol: {line.strip()}"
             )
 
+# Libraries built or unpacked below the home folder carry its path, and with it
+# the account name, into a public download.
+home = os.path.expanduser("~").rstrip("/").encode()
+if home.startswith(b"/Users/") and home != b"/Users/runner":
+    for root, _, files in os.walk(app_dir):
+        for fn in sorted(files):
+            fp = os.path.join(root, fn)
+            if os.path.islink(fp):
+                continue
+            with open(fp, "rb") as f:
+                if home in f.read():
+                    errors.append(f"{os.path.relpath(fp, app_dir)}: contains the path of the home folder; build its libraries below /tmp")
+
 print(f"Checked {len(macho_files)} Mach-O files (arch={want_arch}, LSMinimumSystemVersion={min_ver_str}, highest minos={highest_minos_str or 'unknown'}):")
 for ver in sorted(minos_buckets, key=lambda v: parse_ver(v) if re.match(r"^[0-9.]+$", v) else (999,)):
     fs = minos_buckets[ver]

@@ -7,9 +7,15 @@ import { useEffect, useRef } from 'react';
  */
 const layers: { back: () => void }[] = [];
 
+let held = false;
+/** While held, the keys go to whoever records them (设置 › 快捷键). */
+export const holdBack = (on: boolean) => {
+  held = on;
+};
+
 function goBack(e: Event) {
   const top = layers[layers.length - 1];
-  if (!top) return;
+  if (!top || held) return;
   e.preventDefault();
   e.stopImmediatePropagation();
   top.back();

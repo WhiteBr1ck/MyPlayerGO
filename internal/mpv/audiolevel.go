@@ -18,7 +18,15 @@ const levelLabel = "@mpglevel"
 
 const levelFilter = levelLabel + ":lavfi=[astats=metadata=1:reset=3:measure_perchannel=none:measure_overall=RMS_level+Peak_level]"
 
-func levelArg() string { return "--af=" + levelFilter }
+// audioFilters is the option a player starts with: the meter's filter and,
+// with leveled, 音量均衡. One list: libmpv (macOS) knows no --af-append.
+func audioFilters(leveled string) string {
+	arg := "--af=" + levelFilter
+	if leveled != "" {
+		arg += "," + levelingFilter(leveled)
+	}
+	return arg
+}
 
 // setLevelFilter adds or removes the meter's filter (passthrough on: off).
 func (c *Controller) setLevelFilter(on bool) {

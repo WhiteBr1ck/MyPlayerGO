@@ -21,13 +21,13 @@ var resetScopes = map[string][]string{
 		"seekForwardSec", "seekBackSec", "seekShortSec", "seekLongSec", "keyframeSeek",
 		"skipAutoIntro", "skipAutoOutro", "skipNext",
 		"hwdecMode", "rememberProgress", "hideHdrSplash", "ticketPromptOff", "multiInstance", "endAction", "autoNext", "musicEnd", "musicShuffle", "musicRepeat", "scrubPreview", "showNetSpeed", "fullscreenHideChrome",
-		"subFindOff", "danmakuOff", "danmaku",
+		"subFindOff", "danmakuOff", "danmaku", "audioLeveling", "playerVolume",
 		"screenshotButton", "screenshotMode", "screenshotFolder", "screenshotCopy",
 	},
 	"fonts": {"fallbackFont"},
 	"library": {
 		"frameThumbs", "cacheSizeMb", "prefetchThreads",
-		"scrapeEnabled", "scrapeAuto", "scrapeNfoOnline", "showScrapedTitle", "scrapeProviders", "scrapeLanguage", "scrapeRegion", "scraperSource", "writeNfo",
+		"scrapeEnabled", "scrapeAuto", "scrapeNfoOnline", "showScrapedTitle", "scrapeProviders", "scrapeLanguage", "scrapeRegion", "tmdbApiUrl", "tmdbImageUrl", "bangumiApiUrl", "bangumiImageUrl", "scraperSource", "writeNfo",
 		"searchIndexOff", "searchExclude", "searchOnlineOff", "searchHistoryOff",
 		"downloadDir", "downloadConcurrency", "downloadLimitMBps", "downloadKeepWhilePlaying", "downloadDeleteWatched",
 	},
@@ -38,7 +38,7 @@ var resetScopes = map[string][]string{
 // pasted), the file association (registered with Windows), the account
 // switch, the Java folder the user picked, dismissed hints, and whether
 // this PC has been through the first-launch 引导.
-var ResetKept = []string{"tmdbKey", "danmakuServer", "assrtKey", "openSubKey", "subTransBaseUrl", "subTransModel", "subTransKey", "fileAssociation", "accountEnabled", "javaHomePath", "hiddenTips", "onboarding"}
+var ResetKept = []string{"tmdbKey", "danmakuServer", "assrtKey", "openSubKey", "playerKeys", "subTransBaseUrl", "subTransModel", "subTransKey", "fileAssociation", "accountEnabled", "javaHomePath", "hiddenTips", "onboarding"}
 
 // ResetScopes lists the scopes ResetSettings takes, "subtitle" and "hdr"
 // (the player's subtitle style and HDR mapping) and "all" included.

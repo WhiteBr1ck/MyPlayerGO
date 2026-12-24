@@ -19,12 +19,26 @@ import (
 
 // Jellyfin and Emby share the MediaBrowser API.
 
-var mbAuthHeader = func() string {
-	if runtime.GOOS == "darwin" {
-		return `MediaBrowser Client="MyPlayerGO", Device="macOS", DeviceId="myplayergo-macos", Version="1.0.0"`
+var mbAuthHeader = mbDevice("")
+
+// SetDevice tells the servers this computer from the user's others by id: a
+// server keeps one session for a device, and two computers signed in as the
+// same one end each other's. To be called before the first request.
+func SetDevice(id string) { mbAuthHeader = mbDevice(id) }
+
+func mbDevice(id string) string {
+	name, dev := "Windows", "myplayergo-windows"
+	switch runtime.GOOS {
+	case "darwin":
+		name, dev = "macOS", "myplayergo-macos"
+	case "linux":
+		name, dev = "Linux", "myplayergo-linux"
 	}
-	return `MediaBrowser Client="MyPlayerGO", Device="Windows", DeviceId="myplayergo-windows", Version="1.0.0"`
-}()
+	if id != "" {
+		dev += "-" + id
+	}
+	return fmt.Sprintf(`MediaBrowser Client="MyPlayerGO", Device="%s", DeviceId="%s", Version="1.0.0"`, name, dev)
+}
 
 type mbSession struct {
 	token  string
@@ -67,6 +81,9 @@ func mbPublicInfo(srv store.MountServer) (MediaServerInfo, error) {
 	if resp.StatusCode == 404 {
 		return info, &UserError{Message: i18n.T("vfs.err.notProtocolServer", srv.Protocol), Detail: "HTTP 404"}
 	}
+	if resp.StatusCode == 403 {
+		return info, refusedErr(resp)
+	}
 	if resp.StatusCode >= 400 {
 		return info, httpStatusErr(resp.StatusCode, srv.Protocol)
 	}
@@ -76,12 +93,45 @@ func mbPublicInfo(srv store.MountServer) (MediaServerInfo, error) {
 	return info, nil
 }
 
+// mbSignIns holds a lock for each account. A server ends a device's session
+// when the device signs in again, so requests that need one at the same time
+// wait for a single sign-in: each for itself, they ended one another's.
+var mbSignIns sync.Map // mbKey -> *sync.Mutex
+
+// mbAuth is the account's session, signed in if there is none; force signs in
+// again.
 func mbAuth(srv store.MountServer, force bool) (mbSession, error) {
+	began := time.Now()
+	return mbSignIn(srv, func(s mbSession) bool {
+		return !force && time.Since(s.at) < 12*time.Hour || s.at.After(began)
+	})
+}
+
+// mbAuthAfter is a session after the server refused the token refused: a new
+// one, unless someone else has signed in since.
+func mbAuthAfter(srv store.MountServer, refused string) (mbSession, error) {
+	return mbSignIn(srv, func(s mbSession) bool {
+		return s.token != refused && time.Since(s.at) < 12*time.Hour
+	})
+}
+
+// mbSignIn signs in, unless there is a session that good takes.
+func mbSignIn(srv store.MountServer, good func(mbSession) bool) (mbSession, error) {
 	key := mbKey(srv)
-	mbSessions.Lock()
-	s, ok := mbSessions.m[key]
-	mbSessions.Unlock()
-	if ok && !force && time.Since(s.at) < 12*time.Hour {
+	cached := func() (mbSession, bool) {
+		mbSessions.Lock()
+		defer mbSessions.Unlock()
+		s, ok := mbSessions.m[key]
+		return s, ok && good(s)
+	}
+	s, ok := cached()
+	if ok {
+		return s, nil
+	}
+	l, _ := mbSignIns.LoadOrStore(key, &sync.Mutex{})
+	l.(*sync.Mutex).Lock()
+	defer l.(*sync.Mutex).Unlock()
+	if s, ok = cached(); ok {
 		return s, nil
 	}
 	base := mbBase(srv)
@@ -119,8 +169,8 @@ func mbAuth(srv store.MountServer, force bool) (mbSession, error) {
 			return mbSession{}, Humanize(err, EndpointOf(srv).Port)
 		}
 		defer resp.Body.Close()
-		if resp.StatusCode == 401 || resp.StatusCode == 403 {
-			return mbSession{}, &UserError{Message: i18n.T("vfs.err.badCredentials"), Detail: fmt.Sprintf("HTTP %d", resp.StatusCode)}
+		if resp.StatusCode == 403 {
+			return mbSession{}, refusedErr(resp)
 		}
 		if resp.StatusCode >= 400 {
 			return mbSession{}, httpStatusErr(resp.StatusCode, srv.Protocol)
@@ -159,6 +209,9 @@ func mbGetJSONCtx(ctx context.Context, srv store.MountServer, s mbSession, endpo
 		return Humanize(err, EndpointOf(srv).Port)
 	}
 	defer resp.Body.Close()
+	if resp.StatusCode == 403 {
+		return &UserError{Message: i18n.T("vfs.err.accessDenied"), Detail: statusSaid(resp)}
+	}
 	if resp.StatusCode >= 400 {
 		return httpStatusErr(resp.StatusCode, srv.Protocol)
 	}
@@ -174,7 +227,7 @@ func mbCall(srv store.MountServer, fn func(s mbSession) error) error {
 	}
 	err = fn(s)
 	if ue, ok := err.(*UserError); ok && strings.Contains(ue.Detail, "401") {
-		if s, err = mbAuth(srv, true); err != nil {
+		if s, err = mbAuthAfter(srv, s.token); err != nil {
 			return err
 		}
 		return fn(s)
@@ -285,18 +338,18 @@ func mbToMedia(srv store.MountServer, gatewayBase string, s mbSession, it mbItem
 		m.BitrateMbps = br
 	}
 	if it.ImageTags.Primary != "" {
-		m.PosterURL = mbPoster(srv, gatewayBase, s, it.ID)
+		m.PosterURL = mbPoster(srv, gatewayBase, s, it.ID, it.ImageTags.Primary)
 	}
 	switch {
 	case it.Type == "Episode" && it.ImageTags.Primary != "":
 		// An episode's own still (16:9) beats the series' backdrop.
-		m.BackdropURL = mbImage(srv, gatewayBase, s, it.ID, "Primary") + "&w=720"
+		m.BackdropURL = mbImage(srv, gatewayBase, s, it.ID, "Primary", it.ImageTags.Primary) + "&w=720"
 	case len(it.BackdropImageTags) > 0:
-		m.BackdropURL = mbImage(srv, gatewayBase, s, it.ID, "Backdrop")
+		m.BackdropURL = mbImage(srv, gatewayBase, s, it.ID, "Backdrop", it.BackdropImageTags[0])
 	case len(it.ParentBackdropImageTags) > 0 && it.ParentBackdropItemID != "":
-		m.BackdropURL = mbImage(srv, gatewayBase, s, it.ParentBackdropItemID, "Backdrop")
+		m.BackdropURL = mbImage(srv, gatewayBase, s, it.ParentBackdropItemID, "Backdrop", it.ParentBackdropImageTags[0])
 	case it.ImageTags.Thumb != "":
-		m.BackdropURL = mbImage(srv, gatewayBase, s, it.ID, "Thumb")
+		m.BackdropURL = mbImage(srv, gatewayBase, s, it.ID, "Thumb", it.ImageTags.Thumb)
 	}
 	if t, err := time.Parse(time.RFC3339Nano, it.DateCreated); err == nil {
 		m.ModTime = t.UnixMilli()
@@ -306,13 +359,19 @@ func mbToMedia(srv store.MountServer, gatewayBase string, s mbSession, it mbItem
 	return m
 }
 
-// mbImage is one of an item's images through the gateway's image proxy.
-func mbImage(srv store.MountServer, gatewayBase string, s mbSession, id, kind string) string {
-	return mbPoster(srv, gatewayBase, s, id) + "&type=" + url.QueryEscape(kind)
+// mbImage is one of an item's images through the gateway's image proxy. The
+// tag names the picture's version: servers answer faster with it, and a new
+// picture gets a new address.
+func mbImage(srv store.MountServer, gatewayBase string, s mbSession, id, kind, tag string) string {
+	return mbPoster(srv, gatewayBase, s, id, tag) + "&type=" + url.QueryEscape(kind)
 }
 
-func mbPoster(srv store.MountServer, gatewayBase string, s mbSession, id string) string {
-	return fmt.Sprintf("%s/proxy/image/%s/%s?token=%s", gatewayBase, url.PathEscape(srv.ID), url.PathEscape(id), url.QueryEscape(s.token))
+func mbPoster(srv store.MountServer, gatewayBase string, s mbSession, id, tag string) string {
+	u := fmt.Sprintf("%s/proxy/image/%s/%s?token=%s", gatewayBase, url.PathEscape(srv.ID), url.PathEscape(id), url.QueryEscape(s.token))
+	if tag != "" {
+		u += "&tag=" + url.QueryEscape(tag)
+	}
+	return u
 }
 
 // listMediaServer browses "/" (libraries) and "/<id>/<id>…" (folders,
@@ -358,7 +417,7 @@ func listMediaServer(srv store.MountServer, gatewayBase, p string) ([]Entry, []C
 				mbNames.Store(it.ID, it.Name)
 				e := Entry{Name: it.Name, Path: "/" + it.ID, Kind: "library", ChildCount: it.ChildCount}
 				if it.ImageTags.Primary != "" {
-					e.PosterURL = mbPoster(srv, gatewayBase, s, it.ID)
+					e.PosterURL = mbPoster(srv, gatewayBase, s, it.ID, it.ImageTags.Primary)
 				}
 				out = append(out, e)
 			}
@@ -393,7 +452,7 @@ func listMediaServer(srv store.MountServer, gatewayBase, p string) ([]Entry, []C
 			}
 			e := Entry{Name: it.Name, Path: child, Kind: kind, Year: it.ProductionYear, ChildCount: it.ChildCount}
 			if it.ImageTags.Primary != "" {
-				e.PosterURL = mbPoster(srv, gatewayBase, s, it.ID)
+				e.PosterURL = mbPoster(srv, gatewayBase, s, it.ID, it.ImageTags.Primary)
 			}
 			out = append(out, e)
 		}
@@ -514,23 +573,38 @@ func RefreshMediaServerToken(srv store.MountServer) (string, error) {
 	return s.token, err
 }
 
-// ReportPlayback tells Jellyfin/Emby where playback stopped, so the
-// server's resume point and "watched" state follow MyPlayerGO.
-func ReportPlayback(srv store.MountServer, itemID string, positionSec float64, stopped bool) error {
+// PlayState is what a playback report tells a media server.
+type PlayState string
+
+const (
+	PlayProgress PlayState = "timeupdate"
+	PlayPaused   PlayState = "pause"
+	PlayResumed  PlayState = "unpause"
+	PlayStopped  PlayState = "stopped"
+)
+
+// ReportPlayback tells a media server where playback is and whether it is
+// paused or over, so the server's resume point, "watched" state and list of
+// what is playing follow MyPlayerGO.
+func ReportPlayback(srv store.MountServer, itemID string, positionSec float64, state PlayState) error {
 	if srv.Protocol == "Plex" {
-		return plexReport(srv, itemID, positionSec, stopped)
+		return plexReport(srv, itemID, positionSec, state)
 	}
 	return mbCall(srv, func(s mbSession) error {
 		endpoint := "/Sessions/Playing/Progress"
-		if stopped {
-			endpoint = "/Sessions/Playing/Stopped"
-		}
-		payload, _ := json.Marshal(map[string]any{
+		body := map[string]any{
 			"ItemId":        itemID,
 			"PositionTicks": int64(positionSec * 10_000_000),
 			"CanSeek":       true,
 			"PlayMethod":    "DirectStream",
-		})
+		}
+		if state == PlayStopped {
+			endpoint = "/Sessions/Playing/Stopped"
+		} else {
+			body["IsPaused"] = state == PlayPaused
+			body["EventName"] = string(state)
+		}
+		payload, _ := json.Marshal(body)
 		req, err := http.NewRequest("POST", mbBase(srv)+endpoint, bytes.NewReader(payload))
 		if err != nil {
 			return err

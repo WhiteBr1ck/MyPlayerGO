@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -82,16 +83,25 @@ type DiscTitleItem struct {
 
 // LiveSnapshot is everything the player UI shows about the running mpv.
 type LiveSnapshot struct {
-	Running          bool          `json:"running"`
-	Loading          bool          `json:"loading"`
-	Title            string        `json:"title"`
-	Path             string        `json:"path"`
-	MediaID          string        `json:"mediaId"`
-	ServerID         string        `json:"serverId"`
-	Playing          bool          `json:"playing"`
-	TimePos          float64       `json:"timePos"`
-	Duration         float64       `json:"duration"`
-	Volume           float64       `json:"volume"`
+	Running  bool    `json:"running"`
+	Loading  bool    `json:"loading"`
+	Title    string  `json:"title"`
+	Path     string  `json:"path"`
+	MediaID  string  `json:"mediaId"`
+	ServerID string  `json:"serverId"`
+	Playing  bool    `json:"playing"`
+	TimePos  float64 `json:"timePos"`
+	Duration float64 `json:"duration"`
+	Volume   float64 `json:"volume"`
+	// Leveling is 音量均衡 as set ("", "on", "strong").
+	Leveling string `json:"leveling"`
+	// LoopA and LoopB are the A-B loop's points in seconds, -1 for none.
+	LoopA float64 `json:"loopA"`
+	LoopB float64 `json:"loopB"`
+	// SleepAt is when playback stops by itself (unix ms, 0 never); SleepEnd:
+	// once this file ends.
+	SleepAt          int64         `json:"sleepAt,omitempty"`
+	SleepEnd         bool          `json:"sleepEnd,omitempty"`
 	Muted            bool          `json:"muted"`
 	Speed            float64       `json:"speed"`
 	AudioID          int           `json:"audioId"`
@@ -309,6 +319,10 @@ type Controller struct {
 	haSent       string
 	splitCompare bool
 	passthrough  bool
+	leveled      string // the 音量均衡 mpv has
+	levelMode    string // and the one set
+	sleepAt      int64
+	sleepEnd     bool
 	aspectMode   string
 	// islandBlur is whether the island blur shader is loaded (full screen);
 	// blurMu keeps its updates in order (they come from page events).
@@ -664,6 +678,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 	if req.BlurayMenu {
 		loopOpt = "no"
 	}
+	leveled := levelingFor(st.Settings, req)
 	args := []string{
 		"--vo=gpu-next",
 	}
@@ -689,10 +704,11 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 		fmt.Sprintf("--demuxer-max-bytes=%dMiB", max(64, st.Settings.CacheSizeMb)),
 		"--cache=yes",
 		"--volume-max=150",
+		fmt.Sprintf("--volume=%d", startVolume(st.Settings)),
 		// A music file's cover is drawn by the player page (on the
 		// turntable), not decoded by mpv as a still picture.
 		"--audio-display=no",
-		levelArg(),
+		audioFilters(leveled),
 	)
 	args = append(args, subtitleArgs(st.DefaultSubtitleStyle, st.Settings.FallbackFont)...)
 	// A disc's menu: a still screen (a language choice) ends its title, and
@@ -856,6 +872,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 	c.haSent = ""
 	c.splitCompare = st.DefaultHdrMap.SplitCompare
 	c.passthrough = false
+	c.leveled, c.levelMode = leveled, st.Settings.AudioLeveling
 	c.aspectMode = "fit"
 	c.islandBlur = false
 	c.subStyle = st.DefaultSubtitleStyle
@@ -884,7 +901,9 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 		Path:           req.Path,
 		MediaID:        req.MediaID,
 		ServerID:       req.ServerID,
-		Volume:         100,
+		Volume:         float64(startVolume(st.Settings)),
+		LoopA:          -1,
+		LoopB:          -1,
 		Speed:          1,
 		HasBlurayMenu:  req.HasBlurayMenu,
 		DiscMenuMode:   req.BlurayMenu,
@@ -1058,6 +1077,7 @@ func (c *Controller) loadInto(req PlayRequest) error {
 	// Reverse play and EL disable are per-file states: the next file starts playing forward.
 	_, _ = cc.call(time.Second, "set_property", "play-direction", "forward")
 	_, _ = cc.call(time.Second, "vf", "remove", "@mpgel")
+	_ = c.SetLoopAB(-1, -1)
 	c.mu.Lock()
 	oldCh := c.chaptersTempFile
 	c.chaptersTempFile = req.ChaptersFile
@@ -1108,6 +1128,7 @@ func (c *Controller) loadInto(req PlayRequest) error {
 	c.dirty = true
 	cb := c.OnFileEnded
 	c.mu.Unlock()
+	c.ApplyLeveling() // a song takes none, the next film again
 	c.sniffDovi(req)
 	if cb != nil && prev.Path != "" && prev.Path != req.Path {
 		cb(last, dur, prev, "replaced")
@@ -1191,6 +1212,8 @@ func (c *Controller) snapshotLocked() LiveSnapshot {
 	s.AnalysisOverlays = c.analysisOv
 	s.SplitCompare = c.splitCompare
 	s.AudioPassthrough = c.passthrough
+	s.Leveling = c.levelMode
+	s.SleepAt, s.SleepEnd = c.sleepAt, c.sleepEnd
 	s.DoviELDisabled = c.doviELDisabled
 	s.AspectMode = c.aspectMode
 	if s.AspectMode == "" {
@@ -1832,7 +1855,64 @@ func (c *Controller) RemoveSubtitlesIn(dir string) {
 	}
 }
 
-func (c *Controller) AddSubtitle(subPath string) error {
+// nextSub is the subtitle to show once skip is gone: the one highest in the
+// preferred languages, a file next to the film before a track in it, forced
+// ones last. 0 for none.
+func nextSub(tracks []TrackInfo, skip int, langs []string) int {
+	best, rank := 0, 0
+	for _, t := range tracks {
+		if t.Type != "sub" || t.ID == skip {
+			continue
+		}
+		r := SubLangRank(langs, t.Lang, t.Title) * 4
+		if !t.External {
+			r++
+		}
+		if t.Forced {
+			r += 2
+		}
+		if best == 0 || r < rank {
+			best, rank = t.ID, r
+		}
+	}
+	return best
+}
+
+// RemoveSubtitleFile takes away the subtitles loaded from file; were they
+// shown, others are.
+func (c *Controller) RemoveSubtitleFile(file string) {
+	id, next := 0, -1
+	langs := c.store.Snapshot().Settings.SubLangs
+	// mpv tells of a file's tracks a moment after it opened it.
+	for i := 0; i < 15 && id == 0; i++ {
+		if i > 0 {
+			time.Sleep(200 * time.Millisecond)
+		}
+		c.mu.Lock()
+		for _, t := range c.snap.Tracks {
+			if t.Type == "sub" && t.External && strings.EqualFold(filepath.Clean(filepath.FromSlash(t.ExternalFile)), filepath.Clean(file)) {
+				id = t.ID
+				if t.Selected || c.snap.SubID == t.ID {
+					next = nextSub(c.snap.Tracks, t.ID, langs)
+				}
+			}
+		}
+		c.mu.Unlock()
+	}
+	if id == 0 {
+		return
+	}
+	if next >= 0 {
+		_ = c.SetTrack("sub", next) // "auto" chooses only as a file opens
+	}
+	_ = c.send("sub-remove", id)
+}
+
+func (c *Controller) AddSubtitle(subPath string) error { return c.AddSubtitleAs(subPath, "", true) }
+
+// AddSubtitleAs loads a subtitle file in a language ("" unknown), and shows
+// it with show.
+func (c *Controller) AddSubtitleAs(subPath, lang string, show bool) error {
 	ext := strings.ToLower(filepath.Ext(subPath))
 	if ext == ".ass" || ext == ".ssa" {
 		if dir, matches := c.fonts.StageForVideo(subPath); len(matches) > 0 {
@@ -1845,7 +1925,43 @@ func (c *Controller) AddSubtitle(subPath string) error {
 			}
 		}
 	}
-	return c.send("sub-add", subPath, "select")
+	args := []any{"sub-add", subPath, "auto"}
+	if show {
+		args[2] = "select"
+	}
+	if lang != "" {
+		args = append(args, filepath.Base(subPath), lang)
+	}
+	return c.send(args...)
+}
+
+// SubLangRank is how high a subtitle stands in the preferred languages, 0
+// first, by its language tag or by the marks in its name (".sc.ass"); one
+// that is in none of them comes last.
+func SubLangRank(langs []string, tag, name string) int {
+	tag = strings.ToLower(tag)
+	marks := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return strings.ContainsRune(". _[]()&,", r) })
+	has := func(w ...string) bool {
+		return slices.ContainsFunc(marks, func(m string) bool { return slices.Contains(w, m) })
+	}
+	hant := has("tc", "cht", "big5", "zh-hant", "zh-tw", "zh-hk") || strings.ContainsAny(name, "繁")
+	hans := has("sc", "chs", "gb", "zh-hans", "zh-cn") || strings.ContainsAny(name, "简簡")
+	for i, l := range langs {
+		switch {
+		case l == "orig":
+			return len(langs)
+		case l == "zh-Hans" && hant && !hans, l == "zh-Hant" && hans && !hant:
+			continue
+		case l == "zh-Hans" && hans, l == "zh-Hant" && hant:
+			return i
+		}
+		for _, t := range strings.Split(strings.ToLower(langTags[l]), ",") {
+			if t != "" && (t == tag || has(t)) {
+				return i
+			}
+		}
+	}
+	return len(langs)
 }
 
 // selectedSubIsASS reports whether the selected subtitle track is styled
@@ -1869,6 +1985,7 @@ func (c *Controller) SetAudioOptions(device string, passthrough bool, delayMs in
 	}
 	if passthrough {
 		c.setLevelFilter(false)
+		c.ApplyLeveling()
 		codecs := "ac3,eac3,dts,dts-hd,truehd"
 		if runtime.GOOS == "darwin" {
 			codecs = "ac3,eac3,dts"
@@ -1877,6 +1994,7 @@ func (c *Controller) SetAudioOptions(device string, passthrough bool, delayMs in
 	} else {
 		_ = c.send("set_property", "audio-spdif", "")
 		c.setLevelFilter(true)
+		c.ApplyLeveling()
 	}
 	return c.send("set_property", "audio-delay", float64(delayMs)/1000.0)
 }

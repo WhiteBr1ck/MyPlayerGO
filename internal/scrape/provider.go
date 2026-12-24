@@ -87,7 +87,7 @@ func (sc *Scraper) Providers() []ProviderInfo {
 		p.Name = i18n.T("scrape.provider." + p.ID + ".name")
 		p.Desc = i18n.T("scrape.provider." + p.ID + ".desc")
 		p.Ready = !p.NeedsKey || c.TMDBKey != ""
-		p.BuiltinKey = p.ID == "tmdb" && strings.TrimSpace(BuiltinTMDBKey) != ""
+		p.BuiltinKey = p.ID == "tmdb" && HasBuiltinKey() && officialTMDB(c.TMDBBase)
 		out[i] = p
 	}
 	return out
@@ -109,7 +109,7 @@ func (sc *Scraper) provider(c Config, id string) (provider, error) {
 		}
 		return &tmdb{cfg: c, hc: hc, st: sc.store}, nil
 	case "bangumi":
-		return &bangumi{base: c.BangumiBase, hc: hc, st: sc.store, lim: sc.limiter(id)}, nil
+		return &bangumi{base: c.BangumiBase, images: c.BangumiImageBase, hc: hc, st: sc.store, lim: sc.limiter(id)}, nil
 	case "tvmaze":
 		return &tvmaze{base: c.TVmazeBase, hc: hc, st: sc.store, lim: sc.limiter(id)}, nil
 	case "itunes":

@@ -148,10 +148,10 @@ func TestLivePlex(t *testing.T) {
 
 	// Progress and watched state go back to the server (Plex keeps no
 	// resume point under a minute).
-	if err := ReportPlayback(srv, film.ID, 90, false); err != nil {
+	if err := ReportPlayback(srv, film.ID, 90, PlayProgress); err != nil {
 		t.Fatal(err)
 	}
-	if err := ReportPlayback(srv, film.ID, 120, true); err != nil {
+	if err := ReportPlayback(srv, film.ID, 120, PlayStopped); err != nil {
 		t.Fatal(err)
 	}
 	time.Sleep(time.Second)

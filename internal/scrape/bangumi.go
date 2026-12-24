@@ -12,14 +12,24 @@ import (
 // bangumi reads Bangumi 番组计划 (api.bgm.tv): anime (type 2) and live-action
 // drama and film (type 6), with Chinese names. No key; a User-Agent is required.
 type bangumi struct {
-	base string
-	hc   *http.Client
-	st   *Store
-	lim  *limiter
+	base   string
+	images string // a mirror of the pictures' host, "" for none
+	hc     *http.Client
+	st     *Store
+	lim    *limiter
 }
 
 func (b *bangumi) id() string       { return "bangumi" }
 func (b *bangumi) honorsYear() bool { return false }
+
+// image is a picture's address on the mirror.
+func (b *bangumi) image(u string) string {
+	p, err := url.Parse(u)
+	if b.images == "" || err != nil || p.Host != "lain.bgm.tv" {
+		return u
+	}
+	return strings.TrimRight(b.images, "/") + p.RequestURI()
+}
 
 type bgmImages struct {
 	Large  string `json:"large"`
@@ -116,7 +126,7 @@ func (b *bangumi) search(ctx context.Context, kind, query string, year int) ([]*
 		cd.Source, cd.ID, cd.Kind = "bangumi", s.ID, s.kind()
 		cd.Title, cd.OriginalTitle, cd.Year = s.title(), s.Name, yearOf(s.Date)
 		cd.Overview = plainText(s.Summary)
-		cd.PosterURL = firstNonEmpty(s.Images.Small, s.Images.Common, s.Images.Large)
+		cd.PosterURL = b.image(firstNonEmpty(s.Images.Small, s.Images.Common, s.Images.Large))
 		out = append(out, cd)
 	}
 	return out, nil
@@ -143,7 +153,7 @@ func (b *bangumi) details(ctx context.Context, kind string, id int) (Meta, error
 	if m.OriginalTitle == m.Title {
 		m.OriginalTitle = ""
 	}
-	tasks := []imgTask{urlTask(firstNonEmpty(s.Images.Medium, s.Images.Large, s.Images.Common), "bgm",
+	tasks := []imgTask{urlTask(b.image(firstNonEmpty(s.Images.Medium, s.Images.Large, s.Images.Common)), "bgm",
 		func(n string) { m.Poster = n })}
 
 	// Cast is a nicety: a failure here doesn't fail the item.
@@ -164,7 +174,7 @@ func (b *bangumi) details(ctx context.Context, kind string, id int) (Meta, error
 			m.Cast = append(m.Cast, p)
 			if i < castPhotos {
 				j := len(m.Cast) - 1
-				tasks = append(tasks, urlTask(pic, "bgmp", func(n string) { m.Cast[j].Profile = n }))
+				tasks = append(tasks, urlTask(b.image(pic), "bgmp", func(n string) { m.Cast[j].Profile = n }))
 			}
 		}
 	}

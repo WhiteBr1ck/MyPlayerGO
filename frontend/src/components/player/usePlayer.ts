@@ -4,7 +4,8 @@ import { setStatsOpen, statsOpen } from './popupLayer';
 import { NO_OVERLAYS, saveOverlays } from './hdrAnalysis';
 import { DEFAULT_HDR_MAP, DEFAULT_SUBTITLE_STYLE, MOCK_MUSIC } from '../../data/mockData';
 import { isAudioPath } from './MusicStage';
-import { normalizeLocale, setLocale } from '../../i18n';
+import { fmtTime } from './Scrubber';
+import { normalizeLocale, setLocale, t } from '../../i18n';
 import { applyBlurOff } from '../../lib/blurPref';
 import type {
   AnalysisMode,
@@ -170,6 +171,12 @@ export interface PlayerController {
   seekKeyframe: (dir: 1 | -1) => void;
   setVolume: (v: number) => void;
   toggleMute: () => void;
+  /** 音量均衡: "", "on" or "strong". */
+  setLeveling: (mode: string) => void;
+  /** The A-B loop's next step (start here, end here, off); returns what to say. */
+  loopStep: () => string;
+  /** Stops playback in minutes, at the file's end (-1) or never (0). */
+  setSleep: (minutes: number) => void;
   setSpeed: (s: number) => void;
   /** Plays backward or forward again. */
   setReverse: (on: boolean) => void;
@@ -227,6 +234,9 @@ export const EMPTY_SNAPSHOT: MpvLiveSnapshot = {
   subDelayMs: 0,
   audioDevice: '',
   audioPassthrough: false,
+  leveling: '',
+  loopA: -1,
+  loopB: -1,
   audioDevices: [],
   tracks: [],
   chapters: [],
@@ -401,6 +411,22 @@ export function useMpvPlayer(): PlayerController {
         optimisticSet({ muted: !snap.muted });
         void desktopBridge.mpvSetVolume(snap.volume, !snap.muted).catch(() => {});
       },
+      setLeveling: (leveling) => {
+        optimisticSet({ leveling });
+        void desktopBridge.mpvSetLeveling(leveling).catch(() => {});
+      },
+      loopStep: () => {
+        const now = clock.now();
+        const { loopA, loopB } = snap;
+        const next = loopA < 0 ? { loopA: now, loopB: -1 } : loopB < 0 && now > loopA + 0.5 ? { loopA, loopB: now } : { loopA: -1, loopB: -1 };
+        optimisticSet(next);
+        void desktopBridge.playerLoopAB(next.loopA, next.loopB).catch(() => {});
+        return next.loopA < 0 ? t('player.loop.off') : next.loopB < 0 ? t('player.loop.from', { time: fmtTime(next.loopA) }) : t('player.loop.on', { from: fmtTime(next.loopA), to: fmtTime(next.loopB) });
+      },
+      setSleep: (minutes) => {
+        optimisticSet({ sleepAt: minutes > 0 ? Date.now() + minutes * 60_000 : 0, sleepEnd: minutes < 0 });
+        void desktopBridge.playerSleep(minutes).catch(() => {});
+      },
       setSpeed: (s) => {
         optimisticSet({ speed: s });
         void desktopBridge.mpvSetSpeed(s).catch(() => {});
@@ -570,6 +596,9 @@ export function useSimPlayer(d: SimDeps): PlayerController {
     subDelayMs: d.subStyle.delayMs,
     audioDevice: player.audioDevice,
     audioPassthrough: player.audioPassthrough,
+    leveling: '',
+    loopA: -1,
+    loopB: -1,
     audioDevices: player.audioDevices,
     tracks,
     chapters: media.chapters.map((c) => ({ title: c.title, time: c.timeSec })),
@@ -615,6 +644,9 @@ export function useSimPlayer(d: SimDeps): PlayerController {
     seekKeyframe: (dir) => simSeek(clock.now() + dir * 2),
     setVolume: (v) => d.updatePlayer({ volume: Math.max(0, Math.min(150, Math.round(v))), muted: false }),
     toggleMute: () => d.updatePlayer({ muted: !player.muted }),
+    setLeveling: () => {},
+    loopStep: () => '',
+    setSleep: () => {},
     setSpeed: (s) => d.updatePlayer({ playbackRate: s }),
     setReverse: () => {},
     setTrack: (kind, id) => {

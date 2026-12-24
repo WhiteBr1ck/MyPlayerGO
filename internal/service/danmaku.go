@@ -68,6 +68,8 @@ type dmFilm struct {
 	episode int
 	name    string // the file's
 	dur     float64
+	// Where it lies ("" for a media server's).
+	server, addr string
 }
 
 // dmPick is what a film's (or show's) comments come from.
@@ -78,6 +80,8 @@ type dmPick struct {
 	EpisodeID int64  `json:"episodeId,omitempty"`
 	File      string `json:"file,omitempty"`
 	OffsetMs  int    `json:"offsetMs,omitempty"`
+	// Chosen by hand: a file next to the film doesn't come before it.
+	Chosen bool `json:"chosen,omitempty"`
 	At        int64  `json:"at"`
 }
 
@@ -239,6 +243,7 @@ func (a *AppAPI) dmIdentify(req mpv.PlayRequest, dur float64) dmFilm {
 			}
 		}
 	} else {
+		f.server, f.addr = req.ServerID, display
 		g := scrape.ParsePath(display)
 		f.title, f.year = g.Title, g.Year
 		if g.AltTitle != "" {
@@ -307,7 +312,7 @@ func (a *AppAPI) dmStart(again bool) {
 
 	picks := a.dmPicks()
 	p := picks[f.key]
-	if off || (!ok && p.File == "") {
+	if off || (!ok && p.File == "" && f.addr == "") {
 		cancel()
 		a.dmSet(gen, func(sv *dmService) { sv.st.Phase, sv.st.Error = "", "" })
 		return
@@ -324,6 +329,9 @@ func (a *AppAPI) dmStart(again bool) {
 			}
 			p = dmPick{OffsetMs: p.OffsetMs} // the file is gone
 		}
+		if !p.Chosen && a.dmFromSide(ctx, gen, f) {
+			return
+		}
 		if !ok {
 			a.dmSet(gen, func(sv *dmService) { sv.st.Phase = "" })
 			return
@@ -338,7 +346,9 @@ func (a *AppAPI) dmStart(again bool) {
 				}
 			}
 		}
+		chosen := p.Chosen
 		p, l, err := a.dmFetch(ctx, gen, cl, f, p, picks[f.show])
+		p.Chosen = chosen
 		switch {
 		case err != nil:
 			a.dmSet(gen, func(sv *dmService) { sv.st.Phase, sv.st.Error = "error", dmError(err) })
@@ -506,7 +516,11 @@ func (a *AppAPI) dmFromFile(gen int, file string) error {
 	if err != nil {
 		return err
 	}
-	l, err := danmaku.ParseXML(b)
+	return a.dmFromBytes(gen, filepath.Base(file), b)
+}
+
+func (a *AppAPI) dmFromBytes(gen int, name string, b []byte) error {
+	l, err := danmaku.Parse(b)
 	if err != nil {
 		return err
 	}
@@ -516,7 +530,7 @@ func (a *AppAPI) dmFromFile(gen int, file string) error {
 	a.dmSet(gen, func(sv *dmService) {
 		sv.list = l
 		sv.st.Phase, sv.st.Error = "ready", ""
-		sv.st.Anime, sv.st.Episode, sv.st.File = "", "", filepath.Base(file)
+		sv.st.Anime, sv.st.Episode, sv.st.File = "", "", name
 		sv.st.Count = len(l)
 		sv.st.Rev++
 	})
@@ -687,7 +701,7 @@ func (a *AppAPI) DanmakuPick(bangumi string, e danmaku.Episode) {
 	}
 	now := time.Now().UnixMilli()
 	a.dmSavePicks(func(m map[string]dmPick) {
-		m[f.key] = dmPick{Query: q, Anime: an.Title, Episode: e.Title, EpisodeID: e.ID, At: now}
+		m[f.key] = dmPick{Query: q, Anime: an.Title, Episode: e.Title, EpisodeID: e.ID, At: now, Chosen: true}
 		if f.show != "" {
 			m[f.show] = dmPick{Query: q, Anime: an.Title, At: now}
 		}
@@ -695,11 +709,11 @@ func (a *AppAPI) DanmakuPick(bangumi string, e danmaku.Episode) {
 	a.dmStart(true)
 }
 
-// DanmakuOpenFile has the user pick an XML file for the playing film.
+// DanmakuOpenFile has the user pick an XML or ASS file for the playing film.
 func (a *AppAPI) DanmakuOpenFile() error {
 	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 		Title:   i18n.T("dialog.openDanmaku.title"),
-		Filters: []mygo.FileFilter{{Name: i18n.T("dialog.openDanmaku.filter"), Extensions: []string{"xml"}}},
+		Filters: []mygo.FileFilter{{Name: i18n.T("dialog.openDanmaku.filter"), Extensions: []string{"xml", "ass"}}},
 	})
 	if err != nil || len(paths) == 0 {
 		return nil
