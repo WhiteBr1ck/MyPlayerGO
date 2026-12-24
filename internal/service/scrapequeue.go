@@ -109,11 +109,15 @@ func (a *AppAPI) MetaPreview(source, kind string, id int) (MetaView, error) {
 // MetaRescrape matches the files again (their user-edited data stays).
 // It returns how many were queued.
 func (a *AppAPI) MetaRescrape(reqs []MetaReq) int {
+	return a.metaRescrape(reqs, false)
+}
+
+func (a *AppAPI) metaRescrape(reqs []MetaReq, useName bool) int {
 	jobs := make([]scrape.Job, 0, len(reqs))
 	for _, r := range reqs {
 		if r.Key != "" {
 			a.meta().store.Unblock(r.Key)
-			jobs = append(jobs, scrape.Job{Key: r.Key, Name: r.Name, Force: true})
+			jobs = append(jobs, scrape.Job{Key: r.Key, Name: r.Name, Force: true, UseName: useName})
 		}
 	}
 	return a.meta().sc.Add(jobs)

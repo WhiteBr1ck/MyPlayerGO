@@ -338,7 +338,7 @@ type freshKey struct{}
 // the result. A cached key is returned without network; a key nothing
 // could match returns ErrNoMatch for 24h.
 func (sc *Scraper) Auto(ctx context.Context, key, fileName string) (Meta, error) {
-	return sc.auto(ctx, key, fileName, false)
+	return sc.auto(ctx, Job{Key: key, Name: fileName})
 }
 
 // guessFor parses a key's path ("<server>|<path>") with its folders, or
@@ -353,7 +353,8 @@ func guessFor(key, fileName string) Guess {
 // auto is Auto; force re-matches a cached key (re-scraping). A file the
 // user edited (Custom) is never touched; one matched by hand (Locked) is
 // refreshed from the same entry.
-func (sc *Scraper) auto(ctx context.Context, key, fileName string, force bool) (Meta, error) {
+func (sc *Scraper) auto(ctx context.Context, job Job) (Meta, error) {
+	key, fileName, force := job.Key, job.Name, job.Force
 	old, had := sc.store.Get(key)
 	if had && (old.Custom || !force) {
 		return old, nil
@@ -405,14 +406,33 @@ func (sc *Scraper) auto(ctx context.Context, key, fileName string, force bool) (
 		li.applyArt(&m)
 		return put(m)
 	}
+	if job.UseName {
+		g = ParseName(fileName)
+	}
 	sc.setPartial(key, &li, g)
 	if failed != nil {
 		return Meta{}, failed
 	}
+	// An explicit ID takes precedence over title matching, but never over
+	// local metadata, a manual match or the user's choice of providers.
+	c := sc.config()
+	if g.tmdbID > 0 && c.TMDBKey != "" && slices.Contains(c.Providers, "tmdb") {
+		m, err := sc.Fetch(ctx, "tmdb", g.Kind, g.tmdbID, g.Season, g.Episode)
+		if errors.Is(err, errNotFound) {
+			return Meta{}, sc.noMatch(key, had && force)
+		}
+		if err != nil {
+			sc.fail(key, err)
+			return Meta{}, err
+		}
+		li.overlayEpisode(&m)
+		li.applyArt(&m)
+		return put(m)
+	}
 	if !g.Matchable() {
 		return Meta{}, sc.noMatch(key, had && force)
 	}
-	ps, err := sc.sources(sc.config())
+	ps, err := sc.sources(c)
 	if err != nil {
 		return Meta{}, err
 	}

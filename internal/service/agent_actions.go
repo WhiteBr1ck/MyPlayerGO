@@ -1048,10 +1048,11 @@ func agentRematchAction(s *agentServer, p map[string]any) (any, error) {
 	}
 	_, path, _ := strings.Cut(key, "|")
 	name, _ := pStr(p, "name")
+	useName := name != ""
 	if name == "" {
 		name = filepath.Base(strings.ReplaceAll(path, "\\", "/"))
 	}
-	return map[string]any{"queued": s.a.MetaRescrape([]MetaReq{{Key: key, Name: name}})}, nil
+	return map[string]any{"queued": s.a.metaRescrape([]MetaReq{{Key: key, Name: name}}, useName)}, nil
 }
 
 func agentUnmatchedAction(s *agentServer, p map[string]any) (any, error) {

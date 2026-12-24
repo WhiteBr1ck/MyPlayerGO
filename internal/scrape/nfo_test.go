@@ -300,7 +300,7 @@ func TestCustomSurvivesRescrape(t *testing.T) {
 	if _, err := sc.SaveCustom(context.Background(), key, Custom{Title: " "}); err == nil {
 		t.Error("an empty title should be refused")
 	}
-	m, err = sc.auto(context.Background(), key, "你的名字.mkv", true)
+	m, err = sc.auto(context.Background(), Job{Key: key, Name: "你的名字.mkv", Force: true})
 	if err != nil || m.Title != "我的标题" || m.Year != 2017 || !m.Custom {
 		t.Fatalf("re-scrape replaced the user's data: %v %+v", err, m)
 	}
@@ -319,7 +319,7 @@ func TestRescrapeDropsWrongMatch(t *testing.T) {
 	sc := newOpenScraper(f, t.TempDir(), "bangumi")
 	key := "srv|/v/瓦.mp4"
 	sc.store.Put(key, Meta{Source: "bangumi", ID: 1, Kind: "tv", Title: "错误的匹配"})
-	if _, err := sc.auto(context.Background(), key, "瓦.mp4", true); !errors.Is(err, ErrNoMatch) {
+	if _, err := sc.auto(context.Background(), Job{Key: key, Name: "瓦.mp4", Force: true}); !errors.Is(err, ErrNoMatch) {
 		t.Fatalf("err %v", err)
 	}
 	if _, ok := sc.store.Get(key); ok {
@@ -371,5 +371,31 @@ func TestQueueStatusAndStop(t *testing.T) {
 	sc.Stop()
 	if st := sc.Status(); st.Total != st.Done && st.Running {
 		t.Errorf("after stop: %+v", st)
+	}
+}
+
+func TestRematchSearchName(t *testing.T) {
+	for _, useName := range []bool{false, true} {
+		f := newFakeOpen(t)
+		sc := newOpenScraper(f, t.TempDir(), "bangumi")
+		statuses := make(chan Status, 4)
+		sc.OnStatus = func(s Status) { statuses <- s }
+		const key = "srv|/a/瓦.mp4"
+		job := Job{Key: key, Name: "你的名字", Force: true, UseName: useName}
+		if n := sc.Add([]Job{job}); n != 1 {
+			t.Fatalf("queued %d", n)
+		}
+		deadline := time.After(10 * time.Second)
+		for sc.Status().Running {
+			select {
+			case <-statuses:
+			case <-deadline:
+				t.Fatalf("queue did not finish: %+v", sc.Status())
+			}
+		}
+		m, ok := sc.store.Get(key)
+		if ok != useName || (ok && m.Source != "bangumi") {
+			t.Fatalf("UseName=%t: match under original key = %t, status = %+v", useName, ok, sc.Status())
+		}
 	}
 }

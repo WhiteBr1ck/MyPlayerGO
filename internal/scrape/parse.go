@@ -24,7 +24,8 @@ type Guess struct {
 	// below MinConfidence it is not matched automatically.
 	Confidence int `json:"confidence"`
 	// Junk: a recording, test clip, camera file or hash name; never matched automatically.
-	Junk bool `json:"junk"`
+	Junk   bool `json:"junk"`
+	tmdbID int  // An explicit file or folder marker, for automatic matching only.
 }
 
 // MinConfidence is the least Confidence a name needs to be matched automatically.
@@ -138,11 +139,25 @@ func baseName(p string) string {
 	return name
 }
 
+var reTMDBMarker = regexp.MustCompile(`(?i)(?:\{tmdb(?:id)?\s*[-=:]\s*([0-9]+)\}|\[tmdb(?:id)?\s*[-=:]\s*([0-9]+)\])`)
+
+func tmdbMarker(name string) int {
+	if m := reTMDBMarker.FindStringSubmatch(name); m != nil {
+		if id, err := strconv.Atoi(firstNonEmpty(m[1], m[2])); err == nil {
+			return id
+		}
+	}
+	return 0
+}
+
 // ParseName guesses title, year and episode numbering from a video file name.
 func ParseName(fileName string) Guess {
 	name := foldWidth(baseName(fileName))
+	g := Guess{tmdbID: tmdbMarker(name)}
+	if g.tmdbID > 0 {
+		name = reTMDBMarker.ReplaceAllString(name, " ")
+	}
 	raw := name
-	g := Guess{}
 
 	movieMark := reMovieWord.MatchString(name) || reMovieCJK.MatchString(name)
 	fps := reFps.MatchString(name)
@@ -654,7 +669,7 @@ func seasonDir(name string) (int, bool) {
 	return 0, false
 }
 
-// splitPath returns the file name of p and up to three folder names above
+// splitPath returns the file name of p and the folder names above
 // it, nearest first. p is a Windows path, a UNC path, or a URL (smb://,
 // https:// for WebDAV) whose host is left out.
 func splitPath(p string) (file string, dirs []string) {
@@ -686,7 +701,7 @@ func splitPath(p string) (file string, dirs []string) {
 		}
 	}
 	file = parts[len(parts)-1]
-	for i := len(parts) - 2; i >= 0 && len(dirs) < 3; i-- {
+	for i := len(parts) - 2; i >= 0; i-- {
 		d := parts[i]
 		if len(d) == 2 && d[1] == ':' { // a drive
 			break
@@ -702,6 +717,15 @@ func splitPath(p string) (file string, dirs []string) {
 func ParsePath(fullPath string) Guess {
 	file, dirs := splitPath(fullPath)
 	g := ParseName(file)
+	// The file wins over its folders, and the nearest marked folder wins.
+	for _, dir := range dirs {
+		if g.tmdbID != 0 {
+			break
+		}
+		g.tmdbID = tmdbMarker(dir)
+	}
+	// Only the nearest three folders contribute to title guessing.
+	dirs = dirs[:min(3, len(dirs))]
 	if g.Junk || len(dirs) == 0 {
 		return g
 	}

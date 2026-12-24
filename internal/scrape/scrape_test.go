@@ -645,3 +645,37 @@ func TestFullBackdrop(t *testing.T) {
 		t.Errorf("no match, yet %q", n)
 	}
 }
+
+func TestAutoTMDBMarkers(t *testing.T) {
+	f := newFake(t, keyV3)
+	sc := newTestScraper(f, t.TempDir(), keyV3)
+	for _, tc := range []struct {
+		path        string
+		id, episode int
+	}{
+		{"Unlisted (2025) {tmdbid-100}.mkv", 100, 0},
+		{"Other [TMDB=313369].iso", 313369, 0},
+		{"Movie {tmdb-100}/Film [tmdbid-313369].mp4", 313369, 0},
+		{"https://media.example.com/Series%20%7Btmdbid-100088%7D/Season%201/S01E03.mkv", 100088, 3},
+		{"Drama/Unknown.S01E04.[tmdbid-100088].mkv", 100088, 4},
+	} {
+		m, err := sc.Auto(t.Context(), "srv|"+tc.path, "")
+		if err != nil || m.ID != tc.id || m.Episode != tc.episode {
+			t.Errorf("%s: got ID %d, episode %d, error %v", tc.path, m.ID, m.Episode, err)
+		}
+	}
+	for path := range f.hits {
+		if strings.HasPrefix(path, "/search/") {
+			t.Errorf("searched despite an explicit ID: %s", path)
+		}
+	}
+}
+
+func TestTMDBMarkerRespectsDisabledProvider(t *testing.T) {
+	f := newFakeOpen(t)
+	sc := newOpenScraper(f, t.TempDir(), "bangumi")
+	m, err := sc.Auto(t.Context(), "srv|/你的名字 {tmdb-100}.mkv", "")
+	if err != nil || m.Source != "bangumi" || m.ID != 160209 {
+		t.Fatalf("expected the enabled provider to match the clean title, got %s/%d, %v", m.Source, m.ID, err)
+	}
+}
