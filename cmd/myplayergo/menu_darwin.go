@@ -15,13 +15,14 @@ import (
 // (enabling Cmd+C/V/X/A/Z inside WKWebView text fields), and Window menus.
 func installAppMenu() {
 	minItem := &mygo.MenuItem{Role: mygo.RoleMinimize}
+	closeItem := &mygo.MenuItem{Role: mygo.RoleClose}
 	menu := mygo.NewMenu([]*mygo.MenuItem{
 		{Role: mygo.RoleAppMenu},
 		{Role: mygo.RoleEditMenu},
 		{
 			Role: mygo.RoleWindow,
 			Submenu: []*mygo.MenuItem{
-				{Role: mygo.RoleClose},
+				closeItem,
 				minItem,
 				{Role: mygo.RoleZoom},
 				{Role: mygo.RoleToggleFullScreen},
@@ -30,7 +31,8 @@ func installAppMenu() {
 			},
 		},
 	})
-	// Clear Cmd+M on Minimize so the player's Cmd+M (Blu-ray disc menu) reaches WKWebView.
+	// Clear Cmd+W / Cmd+M so the player's own close and Blu-ray menu shortcuts reach WKWebView.
+	closeItem.Accelerator = ""
 	minItem.Accelerator = ""
 	mygo.App.SetMenu(menu)
 }

@@ -8,6 +8,7 @@ import { BusySpinner, ScrubBubble } from './PopupLayerView';
 import { setStatsOpen, splashFormat, statsOpen, usePopupSender, useStatsOpen, type BusyState, type CardKind, type PopupMessage, type ScrubPreview } from './popupLayer';
 import { currentTime, useTicker, type PlayerController } from './usePlayer';
 import { desktopBridge, hasModKey, isMacOS, modKbd } from '../../lib/bridge';
+import { actionForEvent, actionForSpec, mouseSpec, primaryKbd, wheelPixels, wheelSpec } from '../../lib/shortcuts';
 import { featuresFromSnapshot } from '../../lib/features';
 import { useLogo } from '../../lib/logo';
 import { FeatureBadges } from '../FeatureBadges';
@@ -264,6 +265,12 @@ export const PlayerChrome: React.FC<{
   // 弹幕: drawn by the layer over the picture, which stays up for them.
   const dm = useDanmaku();
   const dmRef = useRef(dm);
+  // Wheel shortcuts accumulate pixel deltas so a trackpad's many small events
+  // (and their momentum tail) trigger one action per step, not per event.
+  const wheelAccum = useRef(0);
+  const wheelDir = useRef(0);
+  const wheelLastEvent = useRef(0);
+  const wheelLastStep = useRef(0);
   dmRef.current = dm;
   const dmOn = danmakuShows(dm, s.path);
   useEffect(() => {
@@ -762,6 +769,117 @@ export const PlayerChrome: React.FC<{
     [toggleCard],
   );
 
+  /* ---------- Shared action dispatch (keyboard and wheel bindings) ---------- */
+  const runAction = useCallback(
+    (act: string | undefined): boolean => {
+      if (!act) return false;
+      const c = ctlRef.current;
+      switch (act) {
+        case 'playPause': actions.togglePause(); return true;
+        case 'seekForward': actions.step(1); return true;
+        case 'seekBack': actions.step(-1); return true;
+        case 'seekForwardFast': actions.step(1, 3); return true;
+        case 'seekBackFast': actions.step(-1, 3); return true;
+        case 'volumeUp': actions.volumeBy(5); return true;
+        case 'volumeDown': actions.volumeBy(-5); return true;
+        case 'mute': actions.toggleMute(); return true;
+        case 'fullscreen': actions.fullscreen(); return true;
+        case 'speedUp': actions.speed(Math.min(3, Math.round((c.snap.speed + 0.25) * 100) / 100)); return true;
+        case 'speedDown': actions.speed(Math.max(0.25, Math.round((c.snap.speed - 0.25) * 100) / 100)); return true;
+        case 'speedReset':
+          if (c.snap.speed === 1) return false;
+          actions.speed(1);
+          return true;
+        case 'chapterNext': actions.chapter(1); return true;
+        case 'chapterPrev': actions.chapter(-1); return true;
+        case 'nextFile':
+          if (c.snap.live) return false;
+          void desktopBridge.playlistStep(1).catch(() => {});
+          return true;
+        case 'prevFile':
+          if (c.snap.live) return false;
+          void desktopBridge.playlistStep(-1).catch(() => {});
+          return true;
+        case 'screenshot': void actions.screenshot(); return true;
+        case 'panelSubtitle': toggleCardByKey('subtitle'); return true;
+        case 'panelAudio': toggleCardByKey('audio'); return true;
+        case 'panelDanmaku': {
+          if (c.snap.live || c.snap.audio) return false;
+          // Without a server there is nothing to switch: the card asks for one.
+          const d = dmRef.current;
+          if (d && (d.server || d.file)) {
+            flash(t(d.on ? 'danmaku.flashOff' : 'danmaku.flashOn'), 'message');
+            void desktopBridge.danmakuSetOn(!d.on).catch(() => {});
+          } else toggleCardByKey('danmaku');
+          return true;
+        }
+        case 'statsOverlay': setStatsOpen(!statsOpen()); return true;
+        case 'panelInfo': toggleCardByKey('info'); return true;
+        case 'panelChapters': toggleCardByKey(c.snap.live ? 'channels' : 'chapters'); return true;
+        case 'hdrAnalysis': {
+          const on = !analysisOn(c.snap);
+          // Without its extension (or with an outdated one) the card offers it instead.
+          const st = extState(extList(), HDR_ID);
+          const off = extList()?.find((x) => x.id === HDR_ID)?.enabled === false;
+          if (on && (st === 'missing' || st === 'outdated' || off)) toggleCardByKey('picture');
+          else {
+            setHdrAnalysis(c, on);
+            flash(on ? t('player.hdrAnalysisOn') : t('player.hdrAnalysisOff'));
+          }
+          return true;
+        }
+        case 'panelPicture': toggleCardByKey('picture'); return true;
+        case 'panelAspect': toggleCardByKey('aspect'); return true;
+        case 'panelPlaylist':
+          if (c.snap.live) return false;
+          toggleCardByKey('playlist');
+          return true;
+        case 'close': c.windowAction('close'); return true;
+        case 'jumpStart':
+          c.seek(0);
+          flash(t('detail.fromStart'), 'rewind');
+          return true;
+        case 'jumpEnd':
+          if (!(c.snap.duration > 0)) return false;
+          c.seek(c.snap.duration - 3);
+          return true;
+        default:
+          return false;
+      }
+    },
+    [actions, flash, t, toggleCardByKey],
+  );
+
+  /* ---------- Mouse buttons (middle / side buttons bound as shortcuts) ---------- */
+  useEffect(() => {
+    const runMouse = (e: MouseEvent) => {
+      const spec = mouseSpec(e);
+      if (!spec) return;
+      const el = e.target as HTMLElement | null;
+      if (el?.closest('input, select, textarea, button, [data-card]')) return;
+      const c = ctlRef.current;
+      if (c.snap.discMenuActive) return;
+      const act = actionForSpec(c.prefs.playerKeys, spec);
+      if (!act || !runAction(act)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      if (overlayLayout) poke();
+    };
+    const stopAux = (e: MouseEvent) => {
+      if (!mouseSpec(e)) return;
+      const act = actionForSpec(ctlRef.current.prefs.playerKeys, mouseSpec(e));
+      if (!act) return;
+      e.preventDefault();
+      e.stopPropagation();
+    };
+    window.addEventListener('mousedown', runMouse, true);
+    window.addEventListener('auxclick', stopAux, true);
+    return () => {
+      window.removeEventListener('mousedown', runMouse, true);
+      window.removeEventListener('auxclick', stopAux, true);
+    };
+  }, [runAction, overlayLayout, poke]);
+
   /* ---------- Keyboard ---------- */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -771,7 +889,10 @@ export const PlayerChrome: React.FC<{
       const c = ctlRef.current;
       const k = e.key;
       const mod = hasModKey(e);
-      if (isMacOS() && e.metaKey && !['m', 'M', 'p', 'P', 's', 'S', 'w', 'W'].includes(k)) return;
+      const act = actionForEvent(c.prefs.playerKeys, e);
+      // On macOS, Cmd is the platform's: only a bound shortcut (or the disc
+      // menu's Cmd+M / Cmd+P) gets through.
+      if (isMacOS() && e.metaKey && !act && !['m', 'M', 'p', 'P'].includes(k)) return;
       let handled = true;
       if (c.snap.discMenuActive && !card) {
         if (k === 'ArrowUp') c.discNav('up');
@@ -806,15 +927,9 @@ export const PlayerChrome: React.FC<{
         if (overlayLayout) poke();
         return;
       }
-      if (k === ' ' || k === 'k' || k === 'K' || k === 'MediaPlayPause') actions.togglePause();
-      else if (k === 'ArrowRight') actions.step(1, e.shiftKey ? 3 : 1);
-      else if (k === 'ArrowLeft') actions.step(-1, e.shiftKey ? 3 : 1);
-      else if (k === 'l' || k === 'L') actions.step(1);
-      else if ((k === 'q' || k === 'Q') && !mod && !c.snap.live) toggleCardByKey('playlist');
-      else if (k === 'j' || k === 'J') actions.step(-1);
-      else if (k === 'ArrowUp') actions.volumeBy(5);
-      else if (k === 'ArrowDown') actions.volumeBy(-5);
-      else if ((k === 'm' || k === 'M') && mod && (c.snap.discMenuMode || c.snap.hasBlurayMenu)) {
+      if (k === 'MediaPlayPause') actions.togglePause();
+      else if (runAction(act)) {
+        // a bound action ran
         if (c.snap.discMenuMode) {
           c.discNav('menu');
           flash(t('player.blurayMainMenu'), 'disc');
@@ -825,53 +940,12 @@ export const PlayerChrome: React.FC<{
       } else if ((k === 'p' || k === 'P') && mod && c.snap.discMenuMode) {
         c.discNav('popup');
         flash(t('player.popupMenu'), 'list');
-      } else if (k === 'm' || k === 'M') actions.toggleMute();
-      else if (k === 'f' || k === 'F' || (k === 'Enter' && e.altKey)) actions.fullscreen();
-      else if (k === 'Enter' && el.tagName !== 'BUTTON') actions.fullscreen();
+      } else if ((k === 'Enter' && e.altKey) || (k === 'Enter' && el.tagName !== 'BUTTON')) actions.fullscreen();
       else if (k === 'Escape') {
         if (card) setCard(null);
         else if (c.win.fullscreen) c.windowAction('exit-fullscreen');
         else handled = false;
-      } else if (k === ']') actions.speed(Math.min(3, Math.round((c.snap.speed + 0.25) * 100) / 100));
-      else if (k === '[') actions.speed(Math.max(0.25, Math.round((c.snap.speed - 0.25) * 100) / 100));
-      else if (k === 'Backspace' && c.snap.speed !== 1) actions.speed(1);
-      else if (e.shiftKey && !mod && !c.snap.live && (k === 'n' || k === 'N')) void desktopBridge.playlistStep(1).catch(() => {});
-      else if (e.shiftKey && !mod && !c.snap.live && (k === 'p' || k === 'P')) void desktopBridge.playlistStep(-1).catch(() => {});
-      else if (k === 'PageDown' || k === 'n' || k === 'N') actions.chapter(1);
-      else if (k === 'PageUp' || k === 'p' || k === 'P') actions.chapter(-1);
-      else if (k === 's' || k === 'S') {
-        if (mod) void actions.screenshot();
-        else toggleCardByKey('subtitle');
-      } else if (k === 'a' || k === 'A') toggleCardByKey('audio');
-      else if ((k === 'd' || k === 'D') && !mod && !c.snap.live && !c.snap.audio) {
-        // Without a server there is nothing to switch: the card asks for one.
-        const d = dmRef.current;
-        if (d && (d.server || d.file)) {
-          flash(t(d.on ? 'danmaku.flashOff' : 'danmaku.flashOn'), 'message');
-          void desktopBridge.danmakuSetOn(!d.on).catch(() => {});
-        } else toggleCardByKey('danmaku');
-      }
-      else if ((k === 'i' || k === 'I') && e.shiftKey) setStatsOpen(!statsOpen());
-      else if (k === 'i' || k === 'I') toggleCardByKey('info');
-      else if (k === 'c' || k === 'C') toggleCardByKey(c.snap.live ? 'channels' : 'chapters');
-      else if ((k === 'h' || k === 'H') && e.shiftKey) {
-        const on = !analysisOn(c.snap);
-        // Without its extension (or with an outdated one) the card offers it instead.
-        const st = extState(extList(), HDR_ID);
-        const off = extList()?.find((x) => x.id === HDR_ID)?.enabled === false;
-        if (on && (st === 'missing' || st === 'outdated' || off)) toggleCardByKey('picture');
-        else {
-          setHdrAnalysis(c, on);
-          flash(on ? t('player.hdrAnalysisOn') : t('player.hdrAnalysisOff'));
-        }
-      } else if (k === 'h' || k === 'H') toggleCardByKey('picture');
-      else if (k === 'r' || k === 'R') toggleCardByKey('aspect');
-      else if ((k === 'w' || k === 'W') && mod) c.windowAction('close');
-      else if (k === 'PrintScreen') void actions.screenshot();
-      else if (k === 'Home') {
-        c.seek(0);
-        flash(t('detail.fromStart'), 'rewind');
-      } else if (k === 'End' && c.snap.duration > 0) c.seek(c.snap.duration - 3);
+      } else if (k === 'PrintScreen') void actions.screenshot();
       else if (/^[0-9]$/.test(k) && !e.ctrlKey && !e.metaKey && c.snap.duration > 0) {
         c.seek((Number(k) / 10) * c.snap.duration);
         flash(t('player.jumpPct', { pct: `${k}0` }), 'fast-forward');
@@ -883,7 +957,7 @@ export const PlayerChrome: React.FC<{
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [actions, card, overlayLayout, poke, flash, toggleCardByKey]);
+  }, [actions, card, overlayLayout, poke, flash, toggleCardByKey, runAction]);
 
   /* ---------- Pointer over the picture (mpv's mouse) ---------- */
   // Double click: full screen and back. Right click: pause. A single click
@@ -974,6 +1048,29 @@ export const PlayerChrome: React.FC<{
     actions.togglePause();
   };
   const onPictureWheel = (e: React.WheelEvent) => {
+    // A wheel direction with a bound action (e.g. WheelUp → seek forward) runs
+    // that action; otherwise the wheel keeps its built-in volume step.
+    const act = actionForSpec(ctlRef.current.prefs.playerKeys, wheelSpec(e));
+    if (act) {
+      const px = wheelPixels(e);
+      if (!px) return;
+      const dir = px < 0 ? -1 : 1;
+      const now = performance.now();
+      // A pause or a direction change starts a fresh gesture.
+      if (now - wheelLastEvent.current > 250 || dir !== wheelDir.current) {
+        wheelAccum.current = 0;
+        wheelDir.current = dir;
+      }
+      wheelLastEvent.current = now;
+      wheelAccum.current += Math.abs(px);
+      // One step per ~50px scrolled, at most one step per 80ms; a long,
+      // continuous scroll keeps stepping for as long as it lasts.
+      if (wheelAccum.current < 50 || now - wheelLastStep.current < 80) return;
+      wheelAccum.current = 0;
+      wheelLastStep.current = now;
+      if (runAction(act) && overlayLayout) poke();
+      return;
+    }
     actions.volumeBy(e.deltaY < 0 ? 5 : -5);
   };
 
@@ -1118,11 +1215,11 @@ export const PlayerChrome: React.FC<{
         <div className="pointer-events-auto flex shrink-0 items-center gap-2" {...hover}>
           <div className={`pod ${overlayLayout ? 'glass' : ''}`}>
             {s.live && <IconButton icon="skip-back" label={tr('iptv.player.prevChannel')} kbd="PgUp" size="md" onClick={() => switchChannel(ctl, -1, flash)} />}
-            {!s.live && s.chapters.length > 1 && <IconButton icon="skip-back" label={tr('player.prevChapter')} kbd="PgUp" size="md" onClick={() => actions.chapter(-1)} />}
-            {!s.live && <IconButton icon="rewind" label={backLabel} kbd="J" size="md" onClick={() => actions.step(-1)} />}
-            <IconButton icon={s.playing ? 'pause' : 'play'} label={s.playing ? tr('common.pause') : tr('common.play')} kbd="Space" size="md" tone="accent" iconSize={18} onClick={actions.togglePause} />
-            {!s.live && <IconButton icon="fast-forward" label={fwdLabel} kbd="L" size="md" onClick={() => actions.step(1)} />}
-            {!s.live && s.chapters.length > 1 && <IconButton icon="skip-forward" label={tr('player.nextChapter')} kbd="PgDn" size="md" onClick={() => actions.chapter(1)} />}
+            {!s.live && s.chapters.length > 1 && <IconButton icon="skip-back" label={tr('player.prevChapter')} kbd={primaryKbd(ctl.prefs.playerKeys, 'chapterPrev')} size="md" onClick={() => actions.chapter(-1)} />}
+            {!s.live && <IconButton icon="rewind" label={backLabel} kbd={primaryKbd(ctl.prefs.playerKeys, 'seekBack')} size="md" onClick={() => actions.step(-1)} />}
+            <IconButton icon={s.playing ? 'pause' : 'play'} label={s.playing ? tr('common.pause') : tr('common.play')} kbd={primaryKbd(ctl.prefs.playerKeys, 'playPause')} size="md" tone="accent" iconSize={18} onClick={actions.togglePause} />
+            {!s.live && <IconButton icon="fast-forward" label={fwdLabel} kbd={primaryKbd(ctl.prefs.playerKeys, 'seekForward')} size="md" onClick={() => actions.step(1)} />}
+            {!s.live && s.chapters.length > 1 && <IconButton icon="skip-forward" label={tr('player.nextChapter')} kbd={primaryKbd(ctl.prefs.playerKeys, 'chapterNext')} size="md" onClick={() => actions.chapter(1)} />}
             {s.live && <IconButton icon="skip-forward" label={tr('iptv.player.nextChannel')} kbd="PgDn" size="md" onClick={() => switchChannel(ctl, 1, flash)} />}
           </div>
           <div
@@ -1132,7 +1229,7 @@ export const PlayerChrome: React.FC<{
               actions.volumeBy(e.deltaY < 0 ? 5 : -5);
             }}
           >
-            <IconButton icon={volIcon} label={s.muted ? tr('player.unmute') : tr('player.mute')} kbd="M" size="md" onClick={actions.toggleMute} />
+            <IconButton icon={volIcon} label={s.muted ? tr('player.unmute') : tr('player.mute')} kbd={primaryKbd(ctl.prefs.playerKeys, 'mute')} size="md" onClick={actions.toggleMute} />
             <FlatSlider
               ariaLabel={tr('player.volume')}
               tip={tr('player.volumePct', { pct: volume })}
@@ -1201,26 +1298,26 @@ export const PlayerChrome: React.FC<{
               )}
               {fmtSpeed(s.speed || 1)}
             </button>
-            <MenuButton kind="subtitle" icon="subtitles" label={tr('player.cards.subtitle')} kbd="S" open={card?.kind === 'subtitle'} onToggle={toggleCard} />
-            {!s.live && !s.audio && <MenuButton kind="danmaku" icon="message" label={tr('danmaku.title')} kbd="D" open={card?.kind === 'danmaku'} onToggle={toggleCard} lit={dmOn} />}
-            <MenuButton kind="audio" icon="audio-lines" label={tr('player.cards.audio')} kbd="A" open={card?.kind === 'audio'} onToggle={toggleCard} />
+            <MenuButton kind="subtitle" icon="subtitles" label={tr('player.cards.subtitle')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelSubtitle')} open={card?.kind === 'subtitle'} onToggle={toggleCard} />
+            {!s.live && !s.audio && <MenuButton kind="danmaku" icon="message" label={tr('danmaku.title')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelDanmaku')} open={card?.kind === 'danmaku'} onToggle={toggleCard} lit={dmOn} />}
+            <MenuButton kind="audio" icon="audio-lines" label={tr('player.cards.audio')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelAudio')} open={card?.kind === 'audio'} onToggle={toggleCard} />
           </div>
           <div className={`pod ${overlayLayout ? 'glass' : ''}`}>
-            <MenuButton kind="picture" icon="sliders" label={tr('player.cards.picture')} kbd="H" open={card?.kind === 'picture'} onToggle={toggleCard} />
-            <MenuButton kind="aspect" icon="scan" label={tr('player.cards.aspect')} kbd="R" open={card?.kind === 'aspect'} onToggle={toggleCard} />
+            <MenuButton kind="picture" icon="sliders" label={tr('player.cards.picture')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelPicture')} open={card?.kind === 'picture'} onToggle={toggleCard} />
+            <MenuButton kind="aspect" icon="scan" label={tr('player.cards.aspect')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelAspect')} open={card?.kind === 'aspect'} onToggle={toggleCard} />
             {s.live ? (
-              <MenuButton kind="channels" icon="list" label={tr('iptv.player.channels')} kbd="C" open={card?.kind === 'channels'} onToggle={toggleCard} />
+              <MenuButton kind="channels" icon="list" label={tr('iptv.player.channels')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelChapters')} open={card?.kind === 'channels'} onToggle={toggleCard} />
             ) : (
               <>
-                <MenuButton kind="playlist" icon="playlist" label={tr('player.playlist.title')} kbd="Q" open={card?.kind === 'playlist'} onToggle={toggleCard} />
-              <MenuButton kind="chapters" icon="bookmark" label={s.hasBlurayMenu || (s.discTitles?.length ?? 0) > 1 ? tr('player.titlesAndChapters') : tr('player.cards.chapters')} kbd="C" open={card?.kind === 'chapters'} onToggle={toggleCard} />
+                <MenuButton kind="playlist" icon="playlist" label={tr('player.playlist.title')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelPlaylist')} open={card?.kind === 'playlist'} onToggle={toggleCard} />
+                <MenuButton kind="chapters" icon="playlist" label={s.hasBlurayMenu || (s.discTitles?.length ?? 0) > 1 ? tr('player.titlesAndChapters') : tr('player.cards.chapters')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelChapters')} open={card?.kind === 'chapters'} onToggle={toggleCard} />
               </>
             )}
-            <MenuButton kind="info" icon="info" label={tr('player.cards.info')} kbd="I" open={card?.kind === 'info'} onToggle={toggleCard} />
+            <MenuButton kind="info" icon="info" label={tr('player.cards.info')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelInfo')} open={card?.kind === 'info'} onToggle={toggleCard} />
           </div>
           <div className={`pod ${overlayLayout ? 'glass' : ''}`}>
-            {ctl.prefs.screenshotButton && <IconButton icon="camera" label={tr('player.screenshot')} kbd={modKbd('S')} onClick={() => void actions.screenshot()} />}
-            <IconButton icon={fullscreen ? 'minimize' : 'maximize'} label={fullscreen ? tr('player.exitFullscreen') : tr('player.fullscreen')} kbd="F" onClick={actions.fullscreen} />
+            {ctl.prefs.screenshotButton && <IconButton icon="camera" label={tr('player.screenshot')} kbd={primaryKbd(ctl.prefs.playerKeys, 'screenshot')} onClick={() => void actions.screenshot()} />}
+            <IconButton icon={fullscreen ? 'minimize' : 'maximize'} label={fullscreen ? tr('player.exitFullscreen') : tr('player.fullscreen')} kbd={primaryKbd(ctl.prefs.playerKeys, 'fullscreen')} onClick={actions.fullscreen} />
           </div>
         </div>
       </div>
