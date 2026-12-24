@@ -419,6 +419,11 @@ type SoftwareSettings struct {
 	DanmakuServer string       `json:"danmakuServer,omitempty"`
 	DanmakuOff    bool         `json:"danmakuOff,omitempty"`
 	Danmaku       DanmakuStyle `json:"danmaku"`
+	// 快捷键 (player shortcuts): action name → the keys bound to it, each a
+	// spec such as "Space", "Shift+h" or "Mod+s" (Mod is Cmd on macOS, Ctrl
+	// elsewhere). An action missing here has its defaults; an empty list
+	// leaves it without a key.
+	PlayerKeys map[string][]string `json:"playerKeys,omitempty"`
 	// DiscMenuKeep keeps a disc in its menu while the feature plays. By
 	// default the feature, once chosen in the menu, is handed to direct
 	// playback (Dolby Vision's enhancement layer, the app's subtitles and

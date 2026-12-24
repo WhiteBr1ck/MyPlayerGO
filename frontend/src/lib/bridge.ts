@@ -279,6 +279,8 @@ export interface PlayerPrefs {
   hideChrome?: FullscreenHide;
   /** The app's theme resolved to light or dark (the music screen follows it). */
   theme?: 'light' | 'dark';
+  /** 快捷键: the user's player shortcut bindings. */
+  playerKeys?: Record<string, string[]>;
 }
 
 /** How much a media server holds. */

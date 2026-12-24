@@ -1306,6 +1306,8 @@ type PlayerPrefsState struct {
 	// Theme is the app's theme resolved to "light" or "dark" (系统 read from
 	// Windows): the music screen follows it.
 	Theme string `json:"theme"`
+	// PlayerKeys are the user's player shortcut bindings (setting PlayerKeys).
+	PlayerKeys map[string][]string `json:"playerKeys,omitempty"`
 }
 
 // resolvedTheme turns the theme setting into "light" or "dark".
@@ -1325,7 +1327,7 @@ var PlayerPrefsEvent = mygo.NewEvent[PlayerPrefsState]("myplayergo:player-prefs"
 // PlayerPrefs returns the player pages' settings.
 func (a *AppAPI) PlayerPrefs() PlayerPrefsState {
 	s := a.store.Snapshot().Settings
-	return PlayerPrefsState{ShowNetSpeed: s.ShowNetSpeed, ScreenshotButton: s.ScreenshotButton, SeekForwardSec: seekStep(s.SeekForwardSec), SeekBackSec: seekStep(s.SeekBackSec), KeyframeSeek: false, HdrSplash: !s.HideHdrSplash, Language: i18n.Normalize(s.Language), BlurOff: s.BlurOff, HideChrome: hideChrome(s.FullscreenHideChrome), Theme: resolvedTheme(s.Theme)}
+	return PlayerPrefsState{ShowNetSpeed: s.ShowNetSpeed, ScreenshotButton: s.ScreenshotButton, SeekForwardSec: seekStep(s.SeekForwardSec), SeekBackSec: seekStep(s.SeekBackSec), KeyframeSeek: false, HdrSplash: !s.HideHdrSplash, Language: i18n.Normalize(s.Language), BlurOff: s.BlurOff, HideChrome: hideChrome(s.FullscreenHideChrome), Theme: resolvedTheme(s.Theme), PlayerKeys: s.PlayerKeys}
 }
 
 // hideChrome is a known 全屏时隐藏播放器界面 choice, or the default.

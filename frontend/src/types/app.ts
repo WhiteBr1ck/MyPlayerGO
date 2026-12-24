@@ -896,6 +896,8 @@ export interface SoftwareSettings {
   /** 弹幕: the server's address (its token is part of it). */
   danmakuServer?: string;
   danmakuOff?: boolean;
+  /** 快捷键: action id → key specs the user bound (missing actions use the defaults). */
+  playerKeys?: Record<string, string[]>;
   /** 在线字幕: the user's keys. */
   assrtKey?: string;
   openSubKey?: string;

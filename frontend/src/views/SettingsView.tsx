@@ -13,6 +13,7 @@ import { Popover, Sheet } from '../components/ui/Overlay';
 import { GlidePill, useGlideActive, useGlideHover } from '../components/ui/Glide';
 import { AccentPicker } from '../components/AccentPicker';
 import { SkipSettings } from '../components/player/SkipSettings';
+import { ShortcutSettings } from '../components/ShortcutSettings';
 import { SearchExcludeList } from '../components/SearchExcludeList';
 import { Select } from '../components/ui/Select';
 import { AccountSettings } from '../components/AccountSettings';
@@ -154,64 +155,13 @@ const LangOrder: React.FC<{ value: string[]; onChange: (v: string[]) => void; al
   );
 };
 
-/** Every key and gesture, as the player and the library handle them. */
-function buildShortcuts(tr: ReturnType<typeof useT>): { group: string; rows: [string[], string][] }[] {
+/** 媒体库的全局按键: fixed, shown under the player's editable shortcuts. */
+function buildLibraryShortcuts(tr: ReturnType<typeof useT>): [string[], string][] {
   return [
-    {
-      group: tr('settings.shortcuts.groupPlayback'),
-      rows: [
-        [['Space', 'K'], tr('settings.shortcuts.playPause')],
-        [['←', '→'], tr('settings.shortcuts.seek')],
-        [['Shift ←', 'Shift →'], tr('settings.shortcuts.seek3x')],
-        [['J', 'L'], tr('settings.shortcuts.seek')],
-        [['Home'], tr('settings.shortcuts.fromStart')],
-        [['End'], tr('settings.shortcuts.toEnd')],
-        [['0 – 9'], tr('settings.shortcuts.jumpPercent')],
-        [['[', ']'], tr('settings.shortcuts.speedChange')],
-        [['Backspace'], tr('settings.shortcuts.speedReset')],
-        [['PgUp', 'PgDn'], tr('settings.shortcuts.prevNextChapter')],
-        [['P', 'N'], tr('settings.shortcuts.prevNextChapter')],
-        [['Shift P', 'Shift N'], tr('settings.shortcuts.prevNextFile')],
-      ],
-    },
-    {
-      group: tr('settings.shortcuts.groupPictureAudio'),
-      rows: [
-        [['↑', '↓'], tr('settings.shortcuts.volume')],
-        [['M'], tr('settings.shortcuts.mute')],
-        [['F', 'Enter'], tr('settings.shortcuts.toggleFullscreen')],
-        [[tr('settings.shortcuts.keyDoubleClick')], tr('settings.shortcuts.toggleFullscreen')],
-        [[tr('settings.shortcuts.keyRightClick')], tr('settings.shortcuts.playPause')],
-        [[tr('settings.shortcuts.keyScroll')], tr('settings.shortcuts.volume')],
-        [['Esc'], tr('settings.shortcuts.escClose')],
-        [[modKbd('S'), ...(isMacOS() ? [] : ['PrtSc'])], tr('settings.shortcuts.screenshot')],
-        [[modKbd('W')], tr('settings.shortcuts.closePlayer')],
-        [['S'], tr('skip.shortcut')],
-      ],
-    },
-    {
-      group: tr('settings.shortcuts.groupMenus'),
-      rows: [
-        [['S'], tr('settings.shortcuts.subtitle')],
-        [['A'], tr('settings.shortcuts.audio')],
-        [['H'], tr('settings.shortcuts.pictureHdr')],
-        [['Shift H'], tr('settings.shortcuts.hdrAnalysis')],
-        [['R'], tr('settings.shortcuts.aspect')],
-        [['Q'], tr('player.playlist.title')],
-        [['C'], tr('settings.shortcuts.chapters')],
-        [['I'], tr('settings.shortcuts.mediaInfo')],
-        [['Shift I'], tr('settings.shortcuts.videoStats')],
-      ],
-    },
-    {
-      group: tr('settings.shortcuts.groupLibrary'),
-      rows: [
-        [[modKbd('K'), modKbd('F')], tr('settings.shortcuts.search')],
-        [[modKbd('O')], tr('settings.shortcuts.openLocal')],
-        [['Backspace', isMacOS() ? '⌥ ←' : 'Alt ←'], tr('settings.shortcuts.goBack')],
-        [[tr('settings.shortcuts.keyMouseBack')], tr('settings.shortcuts.goBack')],
-      ],
-    },
+    [[modKbd('K'), modKbd('F')], tr('settings.shortcuts.search')],
+    [[modKbd('O')], tr('settings.shortcuts.openLocal')],
+    [['Backspace', isMacOS() ? '⌥ ←' : 'Alt ←'], tr('settings.shortcuts.goBack')],
+    [[tr('settings.shortcuts.keyMouseBack')], tr('settings.shortcuts.goBack')],
   ];
 }
 
@@ -2132,11 +2082,16 @@ export const SettingsView: React.FC = () => {
           </>
         )}
 
-        {section === 'shortcuts' &&
-          buildShortcuts(tr).map((g) => (
-            <SettingGroup key={g.group} title={g.group}>
+        {section === 'shortcuts' && (
+          <>
+            <ShortcutSettings
+              overrides={settings.playerKeys}
+              onChange={(playerKeys) => updateSettings({ playerKeys })}
+              onToast={showToast}
+            />
+            <SettingGroup title={tr('settings.shortcuts.groupLibrary')}>
               <div className="p-1.5">
-                {g.rows.map(([keys, what]) => (
+                {buildLibraryShortcuts(tr).map(([keys, what]) => (
                   <div key={keys.join() + what} className="flex h-10 items-center justify-between gap-4 rounded-[10px] px-3" data-setting={what} data-setting-desc={keys.join('  ')} data-setting-icon="text-cursor">
                     <span className="t-base">{what}</span>
                     <span className="flex shrink-0 items-center gap-1.5">
@@ -2148,10 +2103,11 @@ export const SettingsView: React.FC = () => {
                     </span>
                   </div>
                 ))}
+                <p className="t-xs px-3 pt-1 pb-2 opacity-60">{tr('settings.shortcuts.fixedNote')}</p>
               </div>
             </SettingGroup>
-          ))}
-
+          </>
+        )}
         {section === 'about' && <AboutSection />}
 
         {section === 'fonts' && (
