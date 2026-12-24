@@ -1,0 +1,16 @@
+(version 1)
+; Jellyfin and Emby run under this, besides loopback.c (which turns every
+; bind into one of loopback) and lab.sh's guard: no UDP port at all (no
+; discovery, no DLNA), no TCP port but the server's own, no writing in the
+; home folder outside the lab, no menu bar program.
+; Alone it isn't enough: it can't tell 0.0.0.0 from 127.0.0.1 in a bind.
+(allow default)
+(deny network-bind)
+(allow network-bind (local tcp (string-append "localhost:" (param "PORT"))))
+(deny network-inbound)
+(allow network-inbound (local tcp (string-append "localhost:" (param "PORT"))))
+(allow network-bind (local unix-socket))
+(allow network-inbound (local unix-socket))
+(deny file-write* (subpath (param "HOME")))
+(allow file-write* (subpath (param "LAB")))
+(deny process-exec (regex #"/embytray$"))

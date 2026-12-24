@@ -15,7 +15,7 @@ import (
 // blocks' buffers are reused once no reader holds them, so streaming a film
 // at full speed makes no garbage.
 
-const blockCacheBytes = 32 << 20
+var blockCacheBytes int64 = 32 << 20
 
 type blockKey struct {
 	file string

@@ -356,14 +356,14 @@ func (a *AppAPI) syncAccountLocked(s *accountSync, prof store.LocalProfile) (res
 		local := s.led.localSection(def.name, its)
 		m := mergeSection(local, remote.Sections[def.name])
 		pruneSection(def.name, m, now)
-		ch := diffSection(local, m)
+		ch := c.dropStaying(def.name, diffSection(local, m))
 		var failed map[string]bool
 		if !ch.empty() {
 			failed = def.apply(c, ch)
 			res.Changed = true
 		}
 		for k, r := range m {
-			if !failed[k] {
+			if !failed[k] && !c.staysHere(def.name, k) {
 				s.led.record(def.name, k, r)
 			}
 		}
@@ -456,6 +456,18 @@ func (s *accountSync) scanLocked(c *syncCtx, now int64) map[string]map[string]lo
 		its, ok := def.collect(c)
 		if !ok {
 			continue
+		}
+		if !SyncDeviceFiles {
+			for k := range its {
+				if c.staysHere(def.name, k) {
+					delete(its, k)
+				}
+			}
+			for k := range s.led.Sections[def.name] {
+				if c.staysHere(def.name, k) {
+					delete(s.led.Sections[def.name], k) // noted by an earlier version: no removal
+				}
+			}
 		}
 		items[def.name] = its
 		var vanish func(string, ledgerRec) bool

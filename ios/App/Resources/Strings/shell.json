@@ -1,0 +1,20 @@
+{
+  "shell.home": ["主页", "Home"],
+  "home.library": ["切换媒体库", "Switch Library"],
+  "prefs.formats": ["文件列表显示画质标签", "Format Badges in Folders"],
+  "prefs.tabBar": ["下滑时收起底栏", "Minimize Tab Bar on Scroll"],
+  "sources.filterClear": ["清除", "Clear"],
+  "shell.mine": ["我的", "Mine"],
+  "mine.arrange": ["调整顺序", "Arrange"],
+  "mine.downloading": ["{count} 个下载中", "{count} downloading"],
+  "mine.pin": ["固定到我的", "Pin to Mine"],
+  "mine.unpin": ["取消固定", "Unpin"],
+  "shell.servers": ["服务器", "Servers"],
+  "shell.folders": ["文件夹", "Folders"],
+  "shell.live": ["直播", "Live"],
+  "shell.startFailed": ["无法打开数据", "The data couldn't be opened"],
+  "shell.playbackFailed": ["播放失败", "Playback failed"],
+  "shell.subtitleNeedsVideo": ["先播放影片，再打开字幕", "Play a video first, then open the subtitle"],
+  "mine.pins": ["固定的文件夹", "Pinned Folders"],
+  "mine.sections": ["板块", "Sections"]
+}

@@ -33,6 +33,8 @@ func mbDevice(id string) string {
 		name, dev = "macOS", "myplayergo-macos"
 	case "linux":
 		name, dev = "Linux", "myplayergo-linux"
+	case "ios":
+		name, dev = "iOS", "myplayergo-ios"
 	}
 	if id != "" {
 		dev += "-" + id
@@ -116,7 +118,7 @@ func mbAuthAfter(srv store.MountServer, refused string) (mbSession, error) {
 }
 
 // mbSignIn signs in, unless there is a session that good takes.
-func mbSignIn(srv store.MountServer, good func(mbSession) bool) (mbSession, error) {
+func mbSignIn(srv store.MountServer, good func(mbSession) bool) (_ mbSession, failed error) {
 	key := mbKey(srv)
 	cached := func() (mbSession, bool) {
 		mbSessions.Lock()
@@ -129,11 +131,16 @@ func mbSignIn(srv store.MountServer, good func(mbSession) bool) (mbSession, erro
 		return s, nil
 	}
 	l, _ := mbSignIns.LoadOrStore(key, &sync.Mutex{})
+	asked := time.Now()
 	l.(*sync.Mutex).Lock()
 	defer l.(*sync.Mutex).Unlock()
 	if s, ok = cached(); ok {
 		return s, nil
 	}
+	if err := mbFailedSince(key, asked); err != nil { // iOS (hostlogin.go)
+		return mbSession{}, err
+	}
+	defer func() { mbNoteFailed(key, failed) }()
 	base := mbBase(srv)
 	if srv.Username == "" && srv.Password != "" {
 		// An API key: find a user to browse as.

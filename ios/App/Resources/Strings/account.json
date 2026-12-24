@@ -1,0 +1,22 @@
+{
+  "account.create.fromFolder": ["在这里创建账户", "Create an Account Here"],
+  "account.emoji": ["表情", "Emoji"],
+  "account.useInitials": ["使用文字", "Use Initials"],
+  "account.addServerSection": ["添加服务器", "Add a Server"],
+  "account.location": ["位置", "Location"],
+  "account.lastSync": ["上次同步", "Last Synced"],
+  "account.neverSynced": ["尚未同步", "Not yet"],
+  "account.usernameNote": ["用户名创建后不能更改", "The username can't be changed later"],
+  "account.folders": ["文件夹", "Folders"],
+  "account.inFolder": ["这里的账户", "Accounts Here"],
+  "account.removeAlsoCloud": ["删除，并删除云端的同步文件", "Remove, and Delete Its Cloud File"],
+  "account.switchHint": ["切换到这个账户", "Switch to This Account"],
+  "account.signInAsk": ["这台设备上已有自己的记录和设置", "This device already has its own history and settings"],
+  "account.alreadyHere": ["已在这台设备上", "Already on this device"],
+  "account.cloudStopDesc": ["这个账户会变回本地账户，数据留在这台设备上，云端的同步文件不会改动", "This becomes a local account. Its data stays on this device and the cloud file is left as it is."],
+  "account.syncServerDeleteDesc": ["这个账户的同步文件存放在「{name}」上。移除后这个账户会变回本地账户，数据留在这台设备上，服务器上的同步文件不会删除。", "This account keeps its sync file on “{name}”. Removing it turns the account back into a local one: its data stays on this device, and the sync file on the server is not deleted."],
+  "settings.account.createDesc": ["保存在这台设备上", "Kept on this device"],
+  "settings.account.passwordNeed": ["需要在这台设备上输入", "Needed on this device"],
+  "settings.account.passwordHint": ["服务器的登录信息用它加密后同步，其他设备需要输入它，忘记后无法找回", "Servers' sign-in info is encrypted with it before syncing. Your other devices need it, and it can't be recovered."],
+  "settings.account.removeDesc": ["这个账户在这台设备上的服务器、记录与设置都会被删除", "Its servers, history and settings on this device are deleted."]
+}

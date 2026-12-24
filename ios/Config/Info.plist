@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>CFBundleDevelopmentRegion</key><string>zh-Hans</string>
+	<key>CFBundleLocalizations</key><array><string>zh-Hans</string><string>en</string></array>
+	<key>CFBundleDisplayName</key><string>MyPlayerGO</string>
+	<key>CFBundleName</key><string>$(PRODUCT_NAME)</string>
+	<key>CFBundleExecutable</key><string>$(EXECUTABLE_NAME)</string>
+	<key>CFBundleIdentifier</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
+	<key>CFBundlePackageType</key><string>APPL</string>
+	<key>CFBundleShortVersionString</key><string>$(MARKETING_VERSION)</string>
+	<key>CFBundleVersion</key><string>$(CURRENT_PROJECT_VERSION)</string>
+	<key>LSRequiresIPhoneOS</key><true/>
+	<key>ITSAppUsesNonExemptEncryption</key><false/>
+	<key>UILaunchScreen</key><dict/>
+	<key>UIApplicationSceneManifest</key>
+	<dict><key>UIApplicationSupportsMultipleScenes</key><false/></dict>
+	<key>UIBackgroundModes</key><array><string>audio</string></array>
+	<key>BGTaskSchedulerPermittedIdentifiers</key><array><string>$(PRODUCT_BUNDLE_IDENTIFIER).downloads</string></array>
+	<key>UISupportedInterfaceOrientations</key>
+	<array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+	<key>UISupportedInterfaceOrientations~ipad</key>
+	<array><string>UIInterfaceOrientationPortrait</string><string>UIInterfaceOrientationPortraitUpsideDown</string><string>UIInterfaceOrientationLandscapeLeft</string><string>UIInterfaceOrientationLandscapeRight</string></array>
+	<key>CADisableMinimumFrameDurationOnPhone</key><true/>
+	<key>UIFileSharingEnabled</key><true/>
+	<key>LSSupportsOpeningDocumentsInPlace</key><true/>
+	<key>NSAppTransportSecurity</key><dict><key>NSAllowsArbitraryLoads</key><true/><key>NSAllowsLocalNetworking</key><true/></dict>
+	<key>NSLocalNetworkUsageDescription</key><string>用来连接你家里的 NAS、电脑和媒体服务器。</string>
+	<key>NSPhotoLibraryAddUsageDescription</key><string>用来把截图存到相册。</string>
+	<key>NSBonjourServices</key>
+	<array><string>_smb._tcp</string><string>_webdav._tcp</string><string>_webdavs._tcp</string><string>_nfs._tcp</string><string>_sftp-ssh._tcp</string><string>_ftp._tcp</string><string>_plexmediasvr._tcp</string></array>
+	<key>CFBundleURLTypes</key>
+	<array><dict><key>CFBundleURLName</key><string>$(PRODUCT_BUNDLE_IDENTIFIER)</string><key>CFBundleURLSchemes</key><array><string>myplayergo</string></array></dict></array>
+	<key>CFBundleDocumentTypes</key>
+	<array>
+		<dict><key>CFBundleTypeName</key><string>Video</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key><array><string>public.movie</string><string>public.video</string><string>public.mpeg-4</string><string>com.apple.quicktime-movie</string><string>public.avi</string><string>public.mpeg-2-transport-stream</string><string>org.matroska.mkv</string><string>org.webmproject.webm</string><string>io.github.whitebr1ck.m2ts</string><string>io.github.whitebr1ck.flv</string><string>io.github.whitebr1ck.wmv</string><string>io.github.whitebr1ck.rmvb</string><string>public.iso-image</string></array></dict>
+		<dict><key>CFBundleTypeName</key><string>Audio</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key><array><string>public.audio</string><string>org.xiph.flac</string><string>org.xiph.ogg</string></array></dict>
+		<dict><key>CFBundleTypeName</key><string>Subtitles</string><key>CFBundleTypeRole</key><string>Viewer</string><key>LSHandlerRank</key><string>Alternate</string>
+			<key>LSItemContentTypes</key><array><string>io.github.whitebr1ck.srt</string><string>io.github.whitebr1ck.ass</string></array></dict>
+	</array>
+	<key>UTImportedTypeDeclarations</key>
+	<array>
+		<dict><key>UTTypeIdentifier</key><string>org.matroska.mkv</string><key>UTTypeDescription</key><string>Matroska Video</string><key>UTTypeConformsTo</key><array><string>public.movie</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>mkv</string></array><key>public.mime-type</key><array><string>video/x-matroska</string></array></dict></dict>
+		<dict><key>UTTypeIdentifier</key><string>org.webmproject.webm</string><key>UTTypeDescription</key><string>WebM Video</string><key>UTTypeConformsTo</key><array><string>public.movie</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>webm</string></array></dict></dict>
+		<dict><key>UTTypeIdentifier</key><string>io.github.whitebr1ck.m2ts</string><key>UTTypeDescription</key><string>Blu-ray Stream</string><key>UTTypeConformsTo</key><array><string>public.movie</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>m2ts</string><string>mts</string></array></dict></dict>
+		<dict><key>UTTypeIdentifier</key><string>io.github.whitebr1ck.flv</string><key>UTTypeDescription</key><string>Flash Video</string><key>UTTypeConformsTo</key><array><string>public.movie</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>flv</string></array></dict></dict>
+		<dict><key>UTTypeIdentifier</key><string>io.github.whitebr1ck.wmv</string><key>UTTypeDescription</key><string>Windows Media Video</string><key>UTTypeConformsTo</key><array><string>public.movie</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>wmv</string><string>asf</string></array></dict></dict>
+		<dict><key>UTTypeIdentifier</key><string>io.github.whitebr1ck.rmvb</string><key>UTTypeDescription</key><string>RealMedia</string><key>UTTypeConformsTo</key><array><string>public.movie</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>rmvb</string><string>rm</string></array></dict></dict>
+		<dict><key>UTTypeIdentifier</key><string>io.github.whitebr1ck.srt</string><key>UTTypeDescription</key><string>SubRip Subtitles</string><key>UTTypeConformsTo</key><array><string>public.text</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>srt</string><string>vtt</string></array></dict></dict>
+		<dict><key>UTTypeIdentifier</key><string>io.github.whitebr1ck.ass</string><key>UTTypeDescription</key><string>ASS Subtitles</string><key>UTTypeConformsTo</key><array><string>public.text</string></array><key>UTTypeTagSpecification</key><dict><key>public.filename-extension</key><array><string>ass</string><string>ssa</string></array></dict></dict>
+	</array>
+</dict>
+</plist>

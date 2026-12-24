@@ -1,0 +1,8 @@
+{
+"search.prompt": ["影片、人物、文件", "Films, People, Files"],
+"search.suggestions": ["推荐", "Suggestions"],
+"search.group.settings": ["设置", "Settings"],
+"search.genres": ["类型", "Genres"],
+"search.scopeServers": ["服务器", "Servers"],
+"search.scopeOnline": ["TMDB", "TMDB"]
+}

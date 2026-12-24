@@ -1,0 +1,292 @@
+{
+  "pl.elapsed": [
+    "已播放 {time}",
+    "{time} elapsed"
+  ],
+  "pl.fit": [
+    "完整画面",
+    "Fit"
+  ],
+  "pl.fill": [
+    "裁切填满",
+    "Fill"
+  ],
+  "pl.lock": [
+    "锁定控制",
+    "Lock Controls"
+  ],
+  "pl.unlock": [
+    "解锁",
+    "Unlock"
+  ],
+  "pl.lockOrientation": [
+    "锁定方向",
+    "Lock Orientation"
+  ],
+  "pl.landscape": [
+    "横屏",
+    "Landscape"
+  ],
+  "pl.portrait": [
+    "竖屏",
+    "Portrait"
+  ],
+  "pl.minimize": [
+    "收起播放器",
+    "Minimize Player"
+  ],
+  "pl.stop": [
+    "停止播放",
+    "Stop Playback"
+  ],
+  "pl.airplay": [
+    "隔空播放",
+    "AirPlay"
+  ],
+  "pl.pip": [
+    "画中画",
+    "Picture in Picture"
+  ],
+  "pl.brightness": [
+    "亮度",
+    "Brightness"
+  ],
+  "pl.nextEpisode": [
+    "下一集",
+    "Next Episode"
+  ],
+  "pl.previousEpisode": [
+    "上一集",
+    "Previous Episode"
+  ],
+  "pl.second": [
+    "第二字幕",
+    "Second Subtitle"
+  ],
+  "pl.controls": [
+    "播放控制",
+    "Playback Controls"
+  ],
+  "pl.keyframes": [
+    "{n} 个关键帧",
+    "{n, plural, one {# keyframe} other {# keyframes}}"
+  ],
+  "pl.seconds": [
+    "{n} 秒",
+    "{n, plural, one {# second} other {# seconds}}"
+  ],
+  "pl.episodes": [
+    "剧集",
+    "Episodes"
+  ],
+  "pl.queue": [
+    "播放队列",
+    "Queue"
+  ],
+  "pl.picture": [
+    "画面",
+    "Picture"
+  ],
+  "pl.discTitle": [
+    "光盘标题",
+    "Disc Title"
+  ],
+  "pl.danmaku.none": [
+    "没有匹配到",
+    "No match"
+  ],
+  "pl.danmaku.density": [
+    "密度",
+    "Density"
+  ],
+  "pl.fel.title": [
+    "Dolby Vision Profile 7 FEL",
+    "Dolby Vision Profile 7 FEL"
+  ],
+  "pl.fel.curveFold": [
+    "亮度曲线折叠",
+    "Luminance Curve Folding"
+  ],
+  "pl.fel.profile81": [
+    "转换为 Profile 8.1",
+    "Convert to Profile 8.1"
+  ],
+  "pl.fel.dualLayer": [
+    "双层合成（实验性）",
+    "Dual-Layer Composition (Experimental)"
+  ],
+  "pl.fel.noPiP": [
+    "不能用系统画中画",
+    "No system Picture in Picture"
+  ],
+  "pl.fel.noAtmos": [
+    "杜比全景声变为普通多声道",
+    "Dolby Atmos becomes plain multichannel"
+  ],
+  "pl.fel.power": [
+    "更耗电",
+    "Uses more power"
+  ],
+  "pl.sleep": [
+    "睡眠定时器",
+    "Sleep Timer"
+  ],
+  "pl.sleepEnd": [
+    "播完这一部",
+    "End of This Title"
+  ],
+  "pl.minutes": [
+    "{n} 分钟",
+    "{n} minutes"
+  ],
+  "pl.shotSaved": [
+    "截图已存到相册",
+    "Screenshot saved to Photos"
+  ],
+  "pl.shotDenied": [
+    "请在系统设置里允许把截图存到相册",
+    "Allow saving to Photos in Settings"
+  ],
+  "pl.info.bitDepth": [
+    "位深",
+    "Bit Depth"
+  ],
+  "pl.info.scan": [
+    "扫描方式",
+    "Scan"
+  ],
+  "pl.info.interlaced": [
+    "隔行",
+    "Interlaced"
+  ],
+  "pl.info.progressive": [
+    "逐行",
+    "Progressive"
+  ],
+  "pl.info.track": [
+    "名称",
+    "Name"
+  ],
+  "pl.info.channels": [
+    "声道",
+    "Channels"
+  ],
+  "pl.info.sampleRate": [
+    "采样率",
+    "Sample Rate"
+  ],
+  "pl.info.container": [
+    "封装格式",
+    "Container"
+  ],
+  "pl.info.duration": [
+    "时长",
+    "Duration"
+  ],
+  "pl.info.bitrate": [
+    "总码率",
+    "Overall Bitrate"
+  ],
+  "pl.replay": [
+    "重新播放",
+    "Play Again"
+  ],
+  "pl.live.back": [
+    "回到直播",
+    "Back to Live"
+  ],
+  "pl.repeat.off": [
+    "不循环",
+    "Repeat Off"
+  ],
+  "pl.repeat.all": [
+    "列表循环",
+    "Repeat All"
+  ],
+  "pl.repeat.one": [
+    "单曲循环",
+    "Repeat One"
+  ],
+  "pl.shuffle": [
+    "随机播放",
+    "Shuffle"
+  ],
+  "pl.stat.path": [
+    "播放方式",
+    "Playback Path"
+  ],
+  "pl.stat.native": [
+    "AVPlayer，经引擎转封装",
+    "AVPlayer, remuxed by the engine"
+  ],
+  "pl.stat.nativeDirect": [
+    "AVPlayer 直接播放",
+    "AVPlayer directly"
+  ],
+  "pl.stat.software": [
+    "引擎解码并绘制",
+    "Decoded and drawn by the engine"
+  ],
+  "pl.stat.audioOnly": [
+    "仅音频",
+    "Audio only"
+  ],
+  "pl.stat.hardware": [
+    "硬件",
+    "Hardware"
+  ],
+  "pl.stat.softwareDecoder": [
+    "软件",
+    "Software"
+  ],
+  "pl.stat.passthrough": [
+    "原码输出",
+    "As in the file"
+  ],
+  "pl.stat.converted": [
+    "转为 {codec}",
+    "Converted to {codec}"
+  ],
+  "pl.stat.convertedUnknown": [
+    "转码输出",
+    "Converted"
+  ],
+  "pl.stat.decoded": [
+    "引擎解码",
+    "Decoded by the engine"
+  ],
+  "pl.stat.system": [
+    "系统解码",
+    "Decoded by the system"
+  ],
+  "pl.stat.unplayable": [
+    "无法播放",
+    "Cannot be played"
+  ],
+  "pl.stat.output": [
+    "输出",
+    "Output"
+  ],
+  "pl.stat.bitrate": [
+    "实时码率",
+    "Bitrate"
+  ],
+  "pl.stat.average": [
+    "平均码率",
+    "Average Bitrate"
+  ],
+  "pl.stat.memory": [
+    "内存",
+    "Memory"
+  ],
+  "pl.stat.dropped": [
+    "丢帧",
+    "Dropped Frames"
+  ],
+  "pl.sample": [
+    "字幕",
+    "Subtitle"
+  ],
+  "pl.timeLeft": ["剩余时长", "Time Left"],
+  "pl.totalTime": ["总时长", "Total Time"]
+}

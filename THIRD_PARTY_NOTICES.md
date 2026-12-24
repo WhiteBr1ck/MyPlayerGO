@@ -45,6 +45,66 @@ The Linux packages hold mpv built by `build/mpv/linux/build-mpv.sh` (mpv ec87451
 | scheduler | 0.28.0 | MIT |
 | kubai-icons-react | 0.24.0 | MIT |
 
+## The iOS app (`ios/`)
+The iOS app compiles in the Go modules above (without mygo, for which `ios/backend/mygo` stands in) and brings these components. Their full texts are in the app (关于 › 致谢) and in `ios/App/Resources/Licenses.json`, which `ios/tools/gen-licenses.py` writes.
+
+| Component | License | Source |
+|---|---|---|
+| AetherEngine 7.85.0 | LGPL-3.0 with App Store exception | https://github.com/superuser404notfound/AetherEngine/tree/7.85.0 |
+| FFmpeg | LGPL-2.1-or-later | https://github.com/superuser404notfound/FFmpegBuild/tree/4.2.2 |
+| dav1d | BSD-2-Clause | https://github.com/superuser404notfound/FFmpegBuild/tree/4.2.2 |
+| zimg | WTFPL | https://github.com/superuser404notfound/FFmpegBuild/tree/4.2.2 |
+| libzvbi | LGPL-2.0-or-later | https://github.com/superuser404notfound/FFmpegBuild/tree/4.2.2 |
+| libdovi (LibDovi 2.2.0) | MIT | https://github.com/superuser404notfound/LibDovi/tree/2.2.0 |
+| Anime4K | MIT | https://github.com/bloc97/Anime4K |
+| libass 0.17.5 | ISC | https://github.com/libass/libass |
+| FreeType 2.15.0 | FreeType License | https://freetype.org |
+| HarfBuzz 15.2.0 | MIT | https://github.com/harfbuzz/harfbuzz |
+| libunibreak 6.1 | zlib | https://github.com/adah1972/libunibreak |
+| FriBidi 1.0.18 | LGPL-2.1-or-later | https://github.com/fribidi/fribidi |
+| Kubai Icons | MIT | https://www.npmjs.com/package/kubai-icons-react |
+
+libdovi is a static library made by cargo. These Rust crates are in it, as LibDovi's own build record (`BUILD-INFO.txt`) and the library itself list them; those with a choice of licences are used under the MIT license:
+
+| Crate | License | Source |
+|---|---|---|
+| addr2line 0.25.1 | Apache-2.0 OR MIT | https://crates.io/crates/addr2line/0.25.1 |
+| adler2 2.0.1 | 0BSD OR MIT OR Apache-2.0 | https://crates.io/crates/adler2/2.0.1 |
+| anyhow 1.0.102 | MIT OR Apache-2.0 | https://crates.io/crates/anyhow/1.0.102 |
+| bitstream-io 4.10.0 | MIT OR Apache-2.0 | https://crates.io/crates/bitstream-io/4.10.0 |
+| bitvec 1.0.1 | MIT | https://crates.io/crates/bitvec/1.0.1 |
+| bitvec_helpers 4.0.2 | MIT | https://crates.io/crates/bitvec_helpers/4.0.2 |
+| cfg-if 1.0.4 | MIT OR Apache-2.0 | https://crates.io/crates/cfg-if/1.0.4 |
+| crc 3.4.0 | MIT OR Apache-2.0 | https://crates.io/crates/crc/3.4.0 |
+| crc-catalog 2.5.0 | MIT OR Apache-2.0 | https://crates.io/crates/crc-catalog/2.5.0 |
+| equivalent 1.0.2 | Apache-2.0 OR MIT | https://crates.io/crates/equivalent/1.0.2 |
+| funty 2.0.0 | MIT | https://crates.io/crates/funty/2.0.0 |
+| gimli 0.32.3 | MIT OR Apache-2.0 | https://crates.io/crates/gimli/0.32.3 |
+| hashbrown 0.16.1 | MIT OR Apache-2.0 | https://crates.io/crates/hashbrown/0.16.1 |
+| hashbrown 0.17.1 | MIT OR Apache-2.0 | https://crates.io/crates/hashbrown/0.17.1 |
+| indexmap 2.14.0 | Apache-2.0 OR MIT | https://crates.io/crates/indexmap/2.14.0 |
+| itoa 1.0.18 | MIT OR Apache-2.0 | https://crates.io/crates/itoa/1.0.18 |
+| libc 0.2.183 | MIT OR Apache-2.0 | https://crates.io/crates/libc/0.2.183 |
+| libc 0.2.186 | MIT OR Apache-2.0 | https://crates.io/crates/libc/0.2.186 |
+| memchr 2.7.6 | Unlicense OR MIT | https://crates.io/crates/memchr/2.7.6 |
+| memchr 2.8.0 | Unlicense OR MIT | https://crates.io/crates/memchr/2.8.0 |
+| miniz_oxide 0.8.9 | MIT OR Zlib OR Apache-2.0 | https://crates.io/crates/miniz_oxide/0.8.9 |
+| no_std_io2 0.9.4 | Apache-2.0 OR MIT | https://crates.io/crates/no_std_io2/0.9.4 |
+| object 0.37.3 | Apache-2.0 OR MIT | https://crates.io/crates/object/0.37.3 |
+| radium 0.7.0 | MIT | https://crates.io/crates/radium/0.7.0 |
+| rustc-demangle 0.1.27 | MIT OR Apache-2.0 | https://crates.io/crates/rustc-demangle/0.1.27 |
+| serde 1.0.228 | MIT OR Apache-2.0 | https://crates.io/crates/serde/1.0.228 |
+| serde_core 1.0.228 | MIT OR Apache-2.0 | https://crates.io/crates/serde_core/1.0.228 |
+| serde_json 1.0.149 | MIT OR Apache-2.0 | https://crates.io/crates/serde_json/1.0.149 |
+| tap 1.0.1 | MIT | https://crates.io/crates/tap/1.0.1 |
+| tinyvec 1.11.0 | Zlib OR Apache-2.0 OR MIT | https://crates.io/crates/tinyvec/1.11.0 |
+| wyz 0.5.1 | MIT | https://crates.io/crates/wyz/0.5.1 |
+| zmij 1.0.21 | MIT | https://crates.io/crates/zmij/1.0.21 |
+| Rust standard library 1.96.0 | MIT OR Apache-2.0 | https://github.com/rust-lang/rust |
+| compiler-builtins 0.1.160 | MIT AND Apache-2.0 WITH LLVM-exception | https://github.com/rust-lang/compiler-builtins |
+
+FFmpeg, dav1d, zimg and libzvbi are used unchanged as dynamic frameworks of their own, inside `MyPlayerGO.app/Frameworks`; the address above is the build they come from, with its scripts and patches. FriBidi is part of `Ass.framework`, also a dynamic framework, which `ios/scripts/build-libass.sh` builds from the original sources. AetherEngine is linked statically and unchanged, at the tag above; this repository has everything needed to link the app with another version of it.
+
 ## Fonts and artwork
 | Item | License |
 |---|---|
@@ -53,6 +113,7 @@ The Linux packages hold mpv built by `build/mpv/linux/build-mpv.sh` (mpv ec87451
 | Jellyfin logo | CC BY-SA 4.0, copyright the Jellyfin contributors (https://github.com/jellyfin/jellyfin-ux). |
 | Emby, Dolby, DTS, HDR10+, the cloud drives' and other marks | Trademarks of their owners, shown only to name the server type or the format of a file. |
 | Kubai Icons | MIT (see below). |
+| Landscape in the previews of the iOS settings | CC0 1.0, "Open Water During Sunset" by Ruston Youngblood (https://commons.wikimedia.org/wiki/File:Open_Water_During_Sunset_(Unsplash).jpg), cropped. |
 
 ## License texts
 
