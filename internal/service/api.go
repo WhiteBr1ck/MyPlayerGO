@@ -78,7 +78,7 @@ func NewAppAPI(st *store.Manager, fi *fonts.Indexer, gw *vfs.Gateway, mc *mpv.Co
 		standaloneApp: standalone,
 	}
 
-	i18n.SetLang(st.Snapshot().Settings.Language)
+	useSettings(st.Snapshot().Settings)
 	api.setupPlex()
 	api.migrateNFSPaths()
 	// The OLED 暗室 preset is no longer published: its files go too.
@@ -181,7 +181,7 @@ func (a *AppAPI) SaveSettings(s store.SoftwareSettings) error {
 		s.KeepPlayerOwn(st.Settings)
 		st.Settings = s
 	})
-	i18n.SetLang(s.Language)
+	useSettings(s)
 	a.emitPlayerPrefs()
 	if (s.EndAction != prev.EndAction || s.AutoNext != prev.AutoNext || s.MusicShuffle != prev.MusicShuffle || s.MusicRepeat != prev.MusicRepeat) && a.mpv.IsRunning() {
 		a.playlistSettings()
@@ -849,7 +849,7 @@ func (a *AppAPI) ImportConfig() (BackendStatePayload, error) {
 		*st = imported
 	})
 	a.importIptvConfig(raw)
-	i18n.SetLang(imported.Settings.Language)
+	useSettings(imported.Settings)
 	a.emitPlayerPrefs()
 	go a.fonts.RebuildAll(imported.FontFolders)
 	return a.GetState(), nil

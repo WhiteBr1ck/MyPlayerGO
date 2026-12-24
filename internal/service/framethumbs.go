@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/mpv"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/proxy"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/streamua"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/sysproc"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/vfs"
@@ -187,6 +188,9 @@ func (ft *frameThumbs) grab(exe, src, dst string) error {
 	}
 	if id := streamua.Identity(src); id != "" {
 		args = append(args, "--http-header-fields-append="+id)
+	}
+	if p := proxy.ForProgram(src); p != "" {
+		args = append(args, "--http-proxy="+p)
 	}
 	cmd := exec.CommandContext(ctx, exe, append(args, "--", src)...)
 	sysproc.Background(cmd, true, sysproc.BelowNormalPriority)

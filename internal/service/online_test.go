@@ -1,7 +1,6 @@
 package service
 
 import (
-	"errors"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -14,41 +13,18 @@ import (
 
 	"golang.org/x/net/webdav"
 
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/proxy"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/vfs"
 )
 
-func TestOnlineProxy(t *testing.T) {
-	old := osProxy
-	defer func() { osProxy = old }()
-	px, _ := url.Parse("http://127.0.0.1:7890")
-	osProxy = func(*url.URL) (*url.URL, error) { return px, nil }
-	for host, want := range map[string]bool{
-		"api.themoviedb.org": true, "api.bgm.tv": true, "8.8.8.8": true,
-		"localhost": false, "127.0.0.1": false, "192.168.1.5": false, "10.0.0.2": false, "100.90.1.2": false,
-		"nas": false, "nas.local": false, "[::1]": false, "[fd00::1]": false,
-	} {
-		r, _ := http.NewRequest("GET", "https://"+host+"/x", nil)
-		u, err := onlineProxy(r)
-		if err != nil || (u != nil) != want {
-			t.Errorf("%s: %v %v, want a proxy: %v", host, u, err, want)
-		}
-	}
-	osProxy = func(*url.URL) (*url.URL, error) { return nil, errors.New("no PAC") }
-	r, _ := http.NewRequest("GET", "https://api.bgm.tv/", nil)
-	if u, err := onlineProxy(r); u != nil || err != nil {
-		t.Errorf("an unreadable setting: %v %v", u, err)
-	}
-}
-
-// The scraper's requests go to the system's proxy.
+// The scraper's requests go through the proxy.
 func TestScraperClientUsesProxy(t *testing.T) {
-	old := osProxy
-	defer func() { osProxy = old }()
+	defer proxy.Set(proxy.System, "")
 	var asked atomic.Value
 	ps := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { asked.Store(r.URL.Host) }))
 	defer ps.Close()
-	osProxy = func(*url.URL) (*url.URL, error) { return url.Parse(ps.URL) }
+	proxy.Set(proxy.Custom, ps.URL)
 	resp, err := onlineClient(0).Get("http://api.example.org/3")
 	if err != nil {
 		t.Fatal(err)

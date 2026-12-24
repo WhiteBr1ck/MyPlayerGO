@@ -916,6 +916,9 @@ export interface SoftwareSettings {
   tmdbImageUrl?: string;
   bangumiApiUrl?: string;
   bangumiImageUrl?: string;
+  /** 网络代理: '' the system's, 'off', or 'custom', the one at proxyUrl. */
+  proxyMode?: '' | 'off' | 'custom';
+  proxyUrl?: string;
   /** 在线字幕: the user's keys. */
   assrtKey?: string;
   openSubKey?: string;

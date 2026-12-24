@@ -20,6 +20,7 @@ import (
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/fonts"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/shaders"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/proxy"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/streamua"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/sysproc"
@@ -262,6 +263,9 @@ func headerOpts(req PlayRequest) []string {
 	}
 	if req.Identity != "" {
 		out = append(out, fmt.Sprintf("http-header-fields-append=%%%d%%%s", len(req.Identity), req.Identity))
+	}
+	if p := proxy.ForProgram(req.Path); p != "" {
+		out = append(out, fmt.Sprintf("http-proxy=%%%d%%%s", len(p), p))
 	}
 	return out
 }
@@ -806,11 +810,15 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 		}
 		pid = proc.pid()
 	} else {
+		via := proxy.ForProgram(req.Path)
 		if req.Live {
 			// A per-file group: the headers apply to this channel only.
 			args = append(args, "--{")
 			for _, o := range liveNetOpts {
 				args = append(args, "--"+o)
+			}
+			if via != "" {
+				args = append(args, "--http-proxy="+via)
 			}
 			if req.UserAgent != "" {
 				args = append(args, "--user-agent="+req.UserAgent)
@@ -821,9 +829,12 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 			args = append(args, target, "--}")
 		} else if target == "bd://" {
 			args = append(args, target)
-		} else if len(req.SubFiles) > 0 || req.UserAgent != "" || req.Referrer != "" || req.Identity != "" {
+		} else if len(req.SubFiles) > 0 || req.UserAgent != "" || req.Referrer != "" || req.Identity != "" || via != "" {
 			// A per-file group: subtitles and headers belong to this file only.
 			args = append(args, "--{")
+			if via != "" {
+				args = append(args, "--http-proxy="+via)
+			}
 			if req.Identity != "" {
 				args = append(args, "--http-header-fields-append="+req.Identity)
 			}

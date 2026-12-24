@@ -191,7 +191,7 @@ func (a *AppAPI) AccountSwitch(id string) (BackendStatePayload, error) {
 // tells every window and extra player.
 func (a *AppAPI) afterAccountChange() {
 	st := a.store.Snapshot()
-	i18n.SetLang(st.Settings.Language)
+	useSettings(st.Settings)
 	a.mu.Lock()
 	windowed := a.mainWin != nil || a.instance
 	a.mu.Unlock()

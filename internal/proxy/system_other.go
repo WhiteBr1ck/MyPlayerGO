@@ -1,6 +1,6 @@
 //go:build !windows && !darwin && !linux
 
-package service
+package proxy
 
 import "net/url"
 

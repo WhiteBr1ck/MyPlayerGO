@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -354,27 +353,6 @@ func TestGateEnhance(t *testing.T) {
 	}
 	if g := gateEnhance(mpv.Enhance{Interp: "motion"}, exts, root); g.Interp != "" {
 		t.Fatalf("motion without 画面增强: %+v", g)
-	}
-}
-
-func TestPickProxy(t *testing.T) {
-	gh, _ := url.Parse("https://github.com/x")
-	cases := []struct{ server, bypass, want string }{
-		{"127.0.0.1:7890", "", "http://127.0.0.1:7890"},
-		{"http=10.0.0.1:8080;https=10.0.0.1:8443", "", "http://10.0.0.1:8443"},
-		{"socks=127.0.0.1:1080", "", "socks5://127.0.0.1:1080"},
-		{"127.0.0.1:7890", "*.github.com;github.com", ""},
-		{"127.0.0.1:7890", "<local>", "http://127.0.0.1:7890"},
-		{"", "", ""},
-	}
-	for _, c := range cases {
-		got := ""
-		if u := pickProxy(c.server, c.bypass, gh); u != nil {
-			got = u.String()
-		}
-		if got != c.want {
-			t.Errorf("pickProxy(%q, %q) = %q want %q", c.server, c.bypass, got, c.want)
-		}
 	}
 }
 

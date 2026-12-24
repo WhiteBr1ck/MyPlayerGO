@@ -16,6 +16,7 @@ import (
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/drives"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/proxy"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/streamua"
 )
@@ -50,6 +51,7 @@ func keepTokensHome(req *http.Request, via []*http.Request) error {
 
 func newTransport(insecure bool) *http.Transport {
 	t := http.DefaultTransport.(*http.Transport).Clone()
+	t.Proxy = proxy.Servers
 	t.MaxIdleConnsPerHost = 8
 	t.ResponseHeaderTimeout = 15 * time.Second
 	if insecure {

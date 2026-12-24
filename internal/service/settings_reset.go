@@ -3,7 +3,6 @@ package service
 import (
 	"github.com/egoist/mygo"
 
-	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
 )
 
@@ -36,7 +35,7 @@ func (a *AppAPI) SettingsReset(scope string) (BackendStatePayload, error) {
 		return a.GetState(), err
 	}
 	next := a.store.Snapshot()
-	i18n.SetLang(next.Settings.Language)
+	useSettings(next.Settings)
 	a.emitPlayerPrefs()
 	a.updatePrefsChanged(prev.Settings, next.Settings)
 	if a.mpv.IsRunning() {

@@ -3,7 +3,6 @@
 package service
 
 import (
-	"net/url"
 	"os"
 	"path/filepath"
 	"strings"
@@ -71,12 +70,6 @@ func TestDarwinPlatformHelpers(t *testing.T) {
 	}
 	if !hasCJK {
 		t.Fatalf("expected CJK subtitle font in %+v", fonts)
-	}
-
-	// System proxy resolver executes without error (direct or configured proxy).
-	u, _ := url.Parse("https://example.com")
-	if _, err := systemProxy(u); err != nil {
-		t.Fatalf("systemProxy error: %v", err)
 	}
 
 	// System theme detection runs safely outside App.Run().

@@ -410,6 +410,8 @@ export const desktopBridge = {
   metaForget: (key: string) => rpc<void>('MetaForget', key),
   metaCancel: (key: string) => rpc<void>('MetaCancel', key),
   /** Checks and keeps the addresses; the errors by field (then none is kept). */
+  /** Keeps 网络代理; the text says why a custom one wasn't kept ('' = kept). */
+  proxySet: (mode: '' | 'off' | 'custom', address: string) => rpc<string>('ProxySet', mode, address),
   metaSetMirrors: (m: MetaMirrors) => rpc<Partial<MetaMirrors>>('MetaSetMirrors', m),
   mpvSetLeveling: (mode: string) => rpc<void>('MpvSetLeveling', mode),
   playerLoopAB: (from: number, to: number) => rpc<void>('PlayerLoopAB', from, to),

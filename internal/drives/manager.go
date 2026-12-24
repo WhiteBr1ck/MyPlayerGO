@@ -20,6 +20,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/proxy"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/sysproc"
 )
 
@@ -232,11 +233,18 @@ func (m *Manager) start(ctx context.Context, bin, secret string) (*process, erro
 	cmd.Dir = data
 	// Settings of an OpenList of the user's own don't reach this one.
 	for _, kv := range os.Environ() {
-		if u := strings.ToUpper(kv); !strings.HasPrefix(u, "OPENLIST_") && !strings.HasPrefix(u, "ALIST_") {
+		// The proxy is the app's choice, too.
+		name, _, _ := strings.Cut(strings.ToUpper(kv), "=")
+		if !strings.HasPrefix(name, "OPENLIST_") && !strings.HasPrefix(name, "ALIST_") && !strings.HasSuffix(name, "_PROXY") {
 			cmd.Env = append(cmd.Env, kv)
 		}
 	}
 	cmd.Env = append(cmd.Env, "OPENLIST_ADMIN_PASSWORD="+secret)
+	if proxy.Active() {
+		if p := proxy.Relay(); p != "" {
+			cmd.Env = append(cmd.Env, "HTTP_PROXY="+p, "HTTPS_PROXY="+p, "NO_PROXY=127.0.0.1,localhost,::1")
+		}
+	}
 	cmd = sysproc.Tied(cmd)
 	if err := sysproc.StartTied(cmd); err != nil {
 		return nil, err

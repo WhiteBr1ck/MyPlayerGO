@@ -125,7 +125,7 @@ func (a *AppAPI) applySettingsPatch(origin string, p settingsPatch) error {
 		err = merr
 	}
 	s := a.store.Snapshot().Settings
-	i18n.SetLang(s.Language)
+	useSettings(s)
 	a.emitPlayerPrefs()
 	if (s.EndAction != prev.EndAction || s.AutoNext != prev.AutoNext || s.MusicShuffle != prev.MusicShuffle || s.MusicRepeat != prev.MusicRepeat) && a.mpv.IsRunning() {
 		a.playlistSettings()
@@ -151,7 +151,7 @@ func (a *AppAPI) settingsChanged(origin string) {
 // player).
 func (a *AppAPI) settingsReload() {
 	a.store.Reload()
-	i18n.SetLang(a.store.Snapshot().Settings.Language)
+	useSettings(a.store.Snapshot().Settings)
 	a.emitPlayerPrefs()
 	SettingsChangedEvent.Broadcast(a.settingsState())
 }

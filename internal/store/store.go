@@ -430,6 +430,10 @@ type SoftwareSettings struct {
 	TMDBImageURL    string `json:"tmdbImageUrl,omitempty"`
 	BangumiAPIURL   string `json:"bangumiApiUrl,omitempty"`
 	BangumiImageURL string `json:"bangumiImageUrl,omitempty"`
+	// 网络代理 (package proxy): "" the system's, "off", or "custom", the one
+	// at ProxyURL.
+	ProxyMode string `json:"proxyMode,omitempty"`
+	ProxyURL  string `json:"proxyUrl,omitempty"`
 	// The player's own (KeepPlayerOwn): PlayerVolume is the volume it was
 	// left at (1-150, 0 = 100), AudioLeveling the 音量均衡: "", "on", "strong".
 	PlayerVolume  int    `json:"playerVolume,omitempty"`

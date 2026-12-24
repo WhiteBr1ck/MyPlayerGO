@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useRef, useEffect, useState } from 'react';
 import { useApp } from '../context/AppStore';
 import { desktopBridge, errorMessage, isLinux, isMacOS, modKbd, noHdrOutput, notWindows, type MetaProvider, type SettingsResetScope } from '../lib/bridge';
 import { resetMetaMisses, useScrapeStatus } from '../lib/meta';
@@ -1530,6 +1530,88 @@ const ExtensionList: React.FC<{ list: ExtensionItem[] }> = ({ list }) => {
 type ResetScope = Extract<SettingsResetScope, 'player' | 'app' | 'all'>;
 
 /** Each scope's row: its name (for the dialog), what it covers, and its icon. */
+/** 网络代理: the system's, none, or the user's own, which must answer before
+ * it is kept. */
+const ProxyRows: React.FC = () => {
+  const tr = useT();
+  const { settings, updateSettings, isDesktop, showToast } = useApp();
+  const kept = settings.proxyMode ?? '';
+  const [mode, setMode] = useState(kept);
+  const [address, setAddress] = useState(settings.proxyUrl ?? '');
+  const [bad, setBad] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setMode(kept), [kept]);
+  const save = async (m: typeof kept) => {
+    setBusy(true);
+    try {
+      const why = isDesktop ? await desktopBridge.proxySet(m, address) : '';
+      setBad(why);
+      if (why) return;
+      updateSettings(m === 'custom' ? { proxyMode: m, proxyUrl: address.trim() } : { proxyMode: m });
+      if (m === 'custom') showToast(tr('settings.library.proxySaved'));
+    } catch (e) {
+      setMode(kept);
+      showToast(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const dirty = address.trim() !== (settings.proxyUrl ?? '') || kept !== 'custom';
+  return (
+    <>
+      <SettingRow
+        icon="globe"
+        label={tr('settings.library.proxyLabel')}
+        description={tr('settings.library.proxyDesc')}
+        control={
+          <Segmented<typeof kept>
+            value={mode}
+            onChange={(m) => {
+              setMode(m);
+              setBad('');
+              // One entered before is taken up again at once.
+              if (m !== 'custom' || settings.proxyUrl) void save(m);
+            }}
+            options={[
+              { value: '', label: tr('settings.library.proxySystem') },
+              { value: 'off', label: tr('settings.library.proxyOff') },
+              { value: 'custom', label: tr('settings.library.proxyCustom') },
+            ]}
+          />
+        }
+      />
+      {mode === 'custom' && (
+        <SettingRow
+          icon="link"
+          label={tr('settings.library.proxyAddress')}
+          description={bad || tr('settings.library.proxyAddressDesc')}
+          control={
+            <div className="flex w-[320px] items-center gap-2">
+              <TextField
+                containerClassName="flex-1"
+                mono
+                value={address}
+                invalid={Boolean(bad)}
+                placeholder="socks5://127.0.0.1:7890"
+                aria-label={tr('settings.library.proxyAddress')}
+                spellCheck={false}
+                onChange={(e) => {
+                  setAddress(e.target.value);
+                  setBad('');
+                }}
+                onKeyDown={(e) => e.key === 'Enter' && dirty && address.trim() && void save('custom')}
+              />
+              <Button size="sm" variant={dirty && address.trim() ? 'primary' : undefined} disabled={!dirty || !address.trim()} loading={busy} onClick={() => void save('custom')}>
+                {tr('common.save')}
+              </Button>
+            </div>
+          }
+        />
+      )}
+    </>
+  );
+};
+
 const RESET_ROWS: Record<ResetScope, { nameKey: MessageKey; labelKey: MessageKey; descKey: MessageKey; descKeyMac?: MessageKey; icon: IconName }> = {
   player: { nameKey: 'settings.reset.playerName', labelKey: 'settings.reset.playerLabel', descKey: 'settings.reset.playerDesc', icon: 'play' },
   app: { nameKey: 'settings.reset.appName', labelKey: 'settings.reset.appLabel', descKey: 'settings.reset.appDesc', descKeyMac: 'settings.reset.appDescMac', icon: 'appearance' },
@@ -2241,6 +2323,7 @@ export const SettingsView: React.FC = () => {
             <ScrapeSettings />
             <SearchSettings />
             <SettingGroup title={tr('settings.library.groupNetwork')}>
+              <ProxyRows />
               <SettingRow
                 icon="download"
                 label={tr('settings.library.cacheSizeLabel')}

@@ -261,6 +261,8 @@ var enUS = map[string]string{
 	"scrape.err.mirrorEmpty":       "It answers, but without film data",
 	"scrape.err.mirrorNoPicture":   "It returned no picture (HTTP %v)",
 	"svc.err.mirrorAddress":        "Not a valid address",
+	"svc.err.proxyAddress":         "Not a valid proxy address",
+	"svc.err.proxyDead":            "This proxy can’t be reached",
 	"scrape.err.noKey":             "Add your TMDB API Key in Settings first",
 	"scrape.err.noMatch":           "No reliable match found",
 	"scrape.err.noProvider":        "No metadata sources enabled",

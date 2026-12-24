@@ -261,6 +261,8 @@ var zhCN = map[string]string{
 	"scrape.err.mirrorEmpty":       "能连上，但没有返回影片数据",
 	"scrape.err.mirrorNoPicture":   "没有返回图片（HTTP %v）",
 	"svc.err.mirrorAddress":        "地址不正确",
+	"svc.err.proxyAddress":         "代理地址不正确",
+	"svc.err.proxyDead":            "连不上这个代理",
 	"scrape.err.noKey":             "请先在设置里填写 TMDB API Key",
 	"scrape.err.noMatch":           "没有找到可靠的匹配",
 	"scrape.err.noProvider":        "没有启用任何资料来源",

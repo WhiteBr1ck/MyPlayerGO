@@ -8,9 +8,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"io"
-	"net"
 	"net/http"
-	"net/url"
 	"os"
 	"path"
 	"path/filepath"
@@ -28,6 +26,7 @@ import (
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/mpv"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/shaders"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/proxy"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/subsync"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/subtrans"
@@ -1044,78 +1043,13 @@ func (a *AppAPI) dropExtLeftovers() {
 	}
 }
 
-/* ---------- HTTP with the system proxy ---------- */
+/* ---------- HTTP ---------- */
 
 // extClient makes the download client (tests swap it).
 var extClient = extHTTPClient
 
-// extHTTPClient follows the proxy environment variables, else the Windows
-// proxy (Internet Options; PAC scripts aren't read).
 func extHTTPClient() *http.Client {
 	tr := http.DefaultTransport.(*http.Transport).Clone()
-	tr.Proxy = func(r *http.Request) (*url.URL, error) {
-		if u, err := http.ProxyFromEnvironment(r); u != nil || err != nil {
-			return u, err
-		}
-		return systemProxy(r.URL)
-	}
+	tr.Proxy = proxy.Public
 	return &http.Client{Transport: tr}
-}
-
-// pickProxy reads a ProxyServer value ("host:port" or
-// "http=h:p;https=h:p;socks=h:p") for target, honouring ProxyOverride.
-func pickProxy(server, bypass string, target *url.URL) *url.URL {
-	host := target.Hostname()
-	for _, b := range strings.Split(bypass, ";") {
-		b = strings.TrimSpace(strings.ToLower(b))
-		if b == "" {
-			continue
-		}
-		if b == "<local>" {
-			if !strings.Contains(host, ".") {
-				return nil
-			}
-			continue
-		}
-		if ok, _ := path.Match(b, strings.ToLower(host)); ok {
-			return nil
-		}
-	}
-	server = strings.TrimSpace(server)
-	if server == "" {
-		return nil
-	}
-	pick, scheme := server, "http"
-	if strings.Contains(server, "=") {
-		pick = ""
-		entries := map[string]string{}
-		for _, part := range strings.Split(server, ";") {
-			if k, v, ok := strings.Cut(strings.TrimSpace(part), "="); ok {
-				entries[strings.ToLower(k)] = strings.TrimSpace(v)
-			}
-		}
-		for _, k := range []string{target.Scheme, "https", "http"} {
-			if v := entries[k]; v != "" {
-				pick = v
-				break
-			}
-		}
-		if pick == "" && entries["socks"] != "" {
-			pick, scheme = entries["socks"], "socks5"
-		}
-	}
-	if pick == "" {
-		return nil
-	}
-	if !strings.Contains(pick, "://") {
-		pick = scheme + "://" + pick
-	}
-	u, err := url.Parse(pick)
-	if err != nil || u.Host == "" {
-		return nil
-	}
-	if _, _, err := net.SplitHostPort(u.Host); err != nil {
-		u.Host = net.JoinHostPort(u.Host, "80")
-	}
-	return u
 }
