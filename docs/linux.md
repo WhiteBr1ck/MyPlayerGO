@@ -11,7 +11,7 @@ in a window or on the terminal, and ends.
 
 | Package | Tested on | Should run on |
 | --- | --- | --- |
-| .deb | Ubuntu 22.04, Debian 12 | later Ubuntu and Debian, Mint 21 and newer |
+| .deb | Ubuntu 22.04, Debian 12 and 13 | later Ubuntu and Debian, Mint 21 and newer |
 | AppImage | Ubuntu 24.04 | also Fedora, Arch, openSUSE Tumbleweed with WebKitGTK 4.1 installed |
 
 WebKitGTK is not in the AppImage: it starts helper programs from a path
