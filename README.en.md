@@ -45,11 +45,13 @@
   - **Audio Formats**: Lossless and Hi-Res audio (FLAC, ALAC, WAV, AIFF, APE, WavPack, DSD DSF/DFF) plus MP3, AAC, Opus, Ogg, and WMA.
 - **Network Protocols**: Local folders, SMB, WebDAV, NFS (built-in NFSv3 client—works on Windows Home with no OS setup), SFTP (password or private key), FTP / FTPS, and Jellyfin, Emby, and Plex media servers (with multi-version selection and progress sync).
 - **Cloud Drives**: With the Cloud Drives extension, sign in to Quark, 115, Baidu, Aliyun Drive, Tianyi, 123, and UC, then browse, scrape, and play like a network share; More Drives adds OneDrive, China Mobile Cloud, Thunder, and others. Sign-ins stay on this computer and are never synced.
-- **Poster Wall & Scraping**: Automatic artwork and metadata from TMDB, Bangumi, TVmaze, iTunes, and local NFO files (including romaji anime matching on TMDB), with manual rematch and lock. Global search supports Pinyin, Simplified/Traditional Chinese, typo tolerance, year, `SxxExx`, and online TMDB lookup.
+- **Poster Wall & Scraping**: Automatic artwork and metadata from TMDB, Bangumi, TVmaze, iTunes, and local NFO files (including romaji anime matching on TMDB), with manual rematch, lock, and match removal, and mirror addresses for TMDB and Bangumi. Global search supports Pinyin, Simplified/Traditional Chinese, typo tolerance, year, `SxxExx`, and online TMDB lookup.
 - **Picture Enhancement**: Tunable HDR tone mapping; live HDR luminance stats with nit readouts right beside peak/min markers, CIE 1976 chromaticity scatter plot, luminance waveform, luminance false color, and gamut false color; optional Anime4K, SDR-to-HDR, NVIDIA RTX Video Super Resolution / RTX HDR, and NVIDIA AI interpolation.
 - **Subtitles**: Internal and external ASS, SSA, SRT, VTT, PGS (SUP), and SUB+IDX, with automatic loading of sidecar subtitles next to videos on SMB, WebDAV, NFS, SFTP, and FTP shares; dual subtitles, style overrides, horizontal/vertical scaling, bitmap subtitle position protection, and HDR subtitle dimming. Load local `.ttf / .otf / .ttc / .otc` font folders directly for ASS rendering without installing fonts to the OS. Find subtitles online (Xunlei, ASSRT, OpenSubtitles) from a title's page or in the player, and sync subtitles that are off with one click (extension).
-- **Live Comments (Danmaku)**: Matched automatically from your own danmu_api-compatible server, or loaded from a local XML file, with style, area, blocked words, and delay settings.
+- **Live Comments (Danmaku)**: Matched automatically from your own danmu_api-compatible server; XML or ASS files named after the film load by themselves, others can be picked, with style, area, blocked words, and delay settings.
 - **Playlist**: Open a file and see the other videos in its folder, the episodes of the season, or the songs of the album, one click away. Previous / next shortcuts, automatic next (off by default), and play-next queueing; music adds shuffle and repeat.
+- **Volume Leveling**: Clearer dialogue without sudden loud effects, in two strengths; music is left alone.
+- **A-B Loop & Sleep Timer**: Repeat a chosen stretch; close the player at a set time or once the film ends.
 - **Custom shortcuts**: Every player action can get its own key, wheel direction, or middle or side mouse button.
 - **Resume & Watched Marks**: Every title resumes where you left off. Finished films and episodes carry a watched mark on posters and lists, can be marked by hand, and stay in step with Jellyfin, Emby, and Plex.
 - **Intro & Credits Skip**: Reads media server markers and chapter names to detect intros, recaps, credits, and previews, with one-click skip, auto-skip, and auto-play next episode.
@@ -250,16 +252,22 @@ The full guides are in the **[documentation](https://myplayergo.whitebr1ck.com/e
 
 ## Changelog
 
-### v0.0.27
+### v0.0.28
 
 **Features**
-- **Player** Custom shortcuts, including the wheel and the middle and side mouse buttons (contributed by ruslan33321)
+- **Player** Volume leveling: clearer dialogue, no sudden loud effects; turn it on in the audio menu
+- **Player** A-B loop (key B) and a sleep timer, in the speed menu
+- **Danmaku** ASS comment files, and files named after the film load by themselves
+- **Metadata** Mirror addresses for TMDB and Bangumi
+- **Metadata** Right-click a film to remove its match
 
 **Improvements & Fixes**
-- **Media servers** The home page no longer takes long to load on servers with many libraries
-- **Media servers** Pausing now shows on Emby, Jellyfin and Plex
-- **Media servers** A connection refused by Emby or Jellyfin shows the reason
-- **Search** Finds films whose title is a year, such as 1917
+- **Player** The volume is remembered
+- **Player** Buttons in the menus show their names, and autoplay is a switch
+- **Metadata** Switches to TMDB's official second address when the first can't be reached
+- **Media servers** Each computer signs in to Emby and Jellyfin as its own device
+- **Interface** Fixed the misplaced ring around the selected accent color
+- **macOS** Fixed a light trackpad swipe changing the volume too much
 
 ---
 
