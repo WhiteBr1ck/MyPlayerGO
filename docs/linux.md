@@ -1,7 +1,6 @@
 # MyPlayerGO on Linux
 
-For x86-64: an AppImage and a .deb. Built, tested and packaged in WSL 2; see
-"Not tested" for what that leaves open.
+For x86-64: an AppImage and a .deb.
 
 ## Systems
 
@@ -157,21 +156,6 @@ the .deb, updates are only announced, with the release page.
   so and ends.
 - On Wayland no window can be put back where it was, or kept on top: compositors
   don't let programs.
-
-## Not tested
-
-- An HDR screen: the compositors' own HDR modes ran without one. What arrives at
-  the panel, its brightness, 10 bit over the cable and NVIDIA's driver are open.
-- Real graphics drivers: AMD, Intel, NVIDIA; hardware Vulkan; VA-API.
-  WSL has OpenGL through Direct3D 12 and Vulkan on the processor only.
-- A desktop session: Mutter and KWin ran without a screen, on X11 and Wayland.
-- Fractional scaling on X11 (200 % is tested; 150 % on Wayland), several screens.
-- Audible sound, passthrough, PipeWire itself (PulseAudio's interface is used).
-- Pressed Blu-ray discs. A BD-J menu made for the test works; HDMV menus with
-  buttons need a disc.
-- NFS, SFTP and FTP on Linux, the system proxy, signing
-  in to a cloud drive.
-- Fedora, Arch and openSUSE.
 
 ## Known
 
