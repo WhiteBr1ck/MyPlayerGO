@@ -13,6 +13,7 @@
     <img src="https://img.shields.io/badge/Core-mpv%20%2B%20libplacebo-0f172a" height="20" alt="mpv + libplacebo" />
     <a href="https://github.com/WhiteBr1ck/MyPlayerGO/issues/28"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%26%20iOS%20(WIP)-475569" height="20" alt="Windows | macOS | Linux & iOS (WIP)" /></a>
     <a href="https://t.me/myplayergo"><img src="https://img.shields.io/badge/Telegram-%40myplayergo-26A5E4?logo=telegram&logoColor=white" height="20" alt="Telegram 交流群" /></a>
+    <a href="https://awesomemygo.dev/apps/myplayergo"><img src="https://awesomemygo.dev/badge.svg" height="20" alt="Listed on Awesome MyGo" /></a>
   </p>
 
   <p><strong><a href="https://myplayergo.whitebr1ck.com">官网</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/docs/install">使用文档</a></strong> | <strong><a href="https://myplayergo.whitebr1ck.com/#download">下载</a></strong></p>
@@ -49,6 +50,7 @@
 - **字幕支持**：支持 ASS、SSA、SRT、VTT、PGS（SUP）、SUB+IDX 内封与外挂字幕，SMB / WebDAV / NFS / SFTP / FTP 共享上的同名字幕也会自动加载；支持双字幕、样式调节、水平垂直缩放、图形字幕位置保护及 HDR 字幕压暗；可加载本地字体文件夹 `.ttf / .otf / .ttc / .otc` 匹配 ASS 字体，无需安装到系统；可在详情页或播放器里在线查找字幕（迅雷字幕、射手网(伪)、OpenSubtitles）；字幕时间不准时可一键自动对轴（需安装扩展）。
 - **弹幕**：填写自己的弹幕服务器（兼容 danmu_api）后自动匹配，也可加载本地 XML 文件，支持样式、显示区域、屏蔽词与延迟调节。
 - **播放列表**：打开一个文件，就能看到同文件夹里的其他视频、这一季的剧集或同一张专辑的歌曲，点一下即可切换；支持上一个 / 下一个快捷键、自动播放下一个（默认关闭）、插队播放，音乐还支持随机与循环。
+- **自定义快捷键**：播放器的每个操作都能改按键，支持滚轮、鼠标中键和侧键。
 - **断点续播与已看标记**：自动记住每部影片看到的位置，下次接着播放；看完的影片和剧集在海报与列表上显示已看标记，也可手动标记，并与 Jellyfin、Emby、Plex 的播放进度同步。
 - **片头片尾跳过**：依据媒体服务器标记与章节信息自动识别剧集片头、前情提要、片尾与下集预告，支持一键跳过、自动跳过或播完自动下一集。
 - **离线下载**：支持从 SMB、WebDAV、NFS、SFTP、FTP 与 Jellyfin、Emby、Plex 下载原文件、同名外挂字幕及整个文件夹（含蓝光原盘），支持断点续传、限速与并发控制；播已下载影片时自动使用本地文件并保留原条目进度，可选播时暂停下载及看完自动删除。
@@ -244,13 +246,16 @@
 
 ## 更新日志
 
-### v0.0.26
+### v0.0.27
+
+**新功能**
+- **播放器** 快捷键可自定义，支持滚轮、鼠标中键和侧键（由 ruslan33321 贡献）
 
 **改进与修复**
-- **媒体服务器** 自动载入 Jellyfin、Emby、Plex 上的外挂字幕，按首选语言选中，下载影片时一起保存
-- **在线字幕** 已损坏的字幕会提示更换，不再显示已选用却看不到
-- **播放器** 字幕菜单只显示已安装的扩展
-- **macOS** 修复播放器菜单的毛玻璃延迟和错位（macOS 26 及以上）
+- **媒体服务器** 媒体库很多时首页不再长时间转圈
+- **媒体服务器** 暂停状态会同步到 Emby、Jellyfin、Plex
+- **媒体服务器** Emby、Jellyfin 拒绝连接时显示服务器给出的原因
+- **搜索** 能搜到片名是年份的影片，如《1917》
 
 ---
 
