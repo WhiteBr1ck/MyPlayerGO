@@ -37,7 +37,7 @@ final class WallModel {
         self.fetch = fetch ?? { try await MediaServers.shared.items(v.serverId, $0) }
         filter = Filter(genre: genre)
         let own = UserDefaults.standard.data(forKey: "wall.\(v.serverId).\(v.id)").flatMap { try? JSONDecoder().decode(Order.self, from: $0) }
-        order = own ?? (v.listKind != nil ? Order(key: "premiere") : v.collectionType == "music" || v.collectionType == "boxsets" ? Order(key: "name", descending: false) : Order())
+        order = own ?? (v.listKind == .resume ? Order(key: "played") : v.listKind != nil ? Order(key: "premiere") : v.collectionType == "music" || v.collectionType == "boxsets" ? Order(key: "name", descending: false) : Order())
     }
 
     var shape: CardShape { view.collectionType == "music" ? .square : view.collectionType == "homevideos" || view.listKind == .resume ? .thumb : .poster }

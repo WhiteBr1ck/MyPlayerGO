@@ -1,12 +1,12 @@
 #!/bin/bash
-# Builds an unsigned IPA for iPhone and iPad: ios/build/MyPlayerGO-iOS-<version>-unsigned.ipa,
+# Builds an unsigned IPA for iPhone and iPad: ios/build/MyPlayerGO-<version>-ios-arm64-unsigned.ipa,
 # and checks what is in it. For sideloading tools that sign it themselves.
 # usage: build-ipa.sh   (MPG_DUAL_LAYER=1 for the experimental FEL build)
 set -euo pipefail
 here=$(cd "$(dirname "$0")/.." && pwd)
 dd=${MPG_BUILD_DIR:-$here/build/xcode/device}
 version=$(sed -n 's/.*MARKETING_VERSION = \([0-9.]*\);.*/\1/p' "$here/MyPlayerGO.xcodeproj/project.pbxproj" | head -1)
-name=MyPlayerGO-iOS-$version-unsigned
+name=MyPlayerGO-$version-ios-arm64-unsigned
 [ "${MPG_DUAL_LAYER:-}" = 1 ] && name=$name-dual-layer
 "$here/scripts/build-libass.sh"
 mkdir -p "$dd" "$here/build"

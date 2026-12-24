@@ -24,8 +24,13 @@ type Guess struct {
 	// below MinConfidence it is not matched automatically.
 	Confidence int `json:"confidence"`
 	// Junk: a recording, test clip, camera file or hash name; never matched automatically.
-	Junk   bool `json:"junk"`
-	tmdbID int  // An explicit file or folder marker, for automatic matching only.
+	Junk bool `json:"junk"`
+	// tmdbID is the id a file or folder name states, for automatic matching
+	// only; tmdbDir is that folder's name, "" when the file states it.
+	tmdbID  int
+	tmdbDir string
+	// tmdbOwn: nothing but disc folders lie between the marked folder and the file.
+	tmdbOwn bool
 }
 
 // MinConfidence is the least Confidence a name needs to be matched automatically.
@@ -150,12 +155,19 @@ func tmdbMarker(name string) int {
 	return 0
 }
 
+// What a collection puts before its names: "韩剧.一吻爆炸.01.mkv", "[日剧]…".
+// Only with a separator: 日剧天堂 may be a title.
+var reGenreLead = regexp.MustCompile(`^\s*(?:[\[【](?:韩剧|日剧|美剧|英剧|泰剧|港剧|台剧|国产剧|陆剧|国漫|日漫|韩漫|美漫|动漫|番剧|电视剧|综艺|纪录片|短剧)[\]】][\s._-]*|(?:韩剧|日剧|美剧|英剧|泰剧|港剧|台剧|国产剧|陆剧|国漫|日漫|韩漫|美漫|动漫|番剧|电视剧|综艺|纪录片|短剧)[._-]+\s*)([^\s._-])`)
+
 // ParseName guesses title, year and episode numbering from a video file name.
 func ParseName(fileName string) Guess {
 	name := foldWidth(baseName(fileName))
 	g := Guess{tmdbID: tmdbMarker(name)}
 	if g.tmdbID > 0 {
 		name = reTMDBMarker.ReplaceAllString(name, " ")
+	}
+	if m := reGenreLead.FindStringSubmatchIndex(name); m != nil && titleAfterLead(name[m[2]:]) {
+		name = name[m[2]:]
 	}
 	raw := name
 
@@ -234,6 +246,14 @@ func ParseName(fileName string) Guess {
 	}
 	g.rate(raw, fps, bracket != "")
 	return g
+}
+
+// titleAfterLead: s begins with a title, not only with numbering ("S01E02").
+func titleAfterLead(s string) bool {
+	var g Guess
+	var ep bool
+	latin, cjk := titleFromText(s, &g, &ep)
+	return latin != "" || cjk != ""
 }
 
 // rate sets Confidence and Junk.
@@ -645,6 +665,9 @@ var reSeasonDir = regexp.MustCompile(`(?i)^(?:season|series|s)[\s._-]*(\d{1,2})(
 var reSeasonMark = regexp.MustCompile(`(?i)(?:^|[\s._\[(-])(?:s\d{1,2}|season[\s._-]*\d{1,2})(?:$|[\s._\])-])|第\s*[\d一二三四五六七八九十]+\s*季`)
 var reSeasonDirCN = regexp.MustCompile(`^第\s*([\d一二三四五六七八九十]+)\s*季$`)
 
+// The folders of a disc, or of a film in several parts.
+var reDiscDir = regexp.MustCompile(`(?i)^(?:bdmv|stream|video_ts|(?:cd|dis[ck])\s*\d{1,2})$`)
+
 // Folder names that say nothing about what is inside.
 var genericDirs = toSet(`movies movie films film 电影 影片 电影库 tv tvshows shows series 剧集 电视剧 美剧 日剧
 	韩剧 国产剧 动漫 动画 番剧 新番 anime video videos 视频 downloads download 下载 media 媒体 媒体库 nas share
@@ -718,11 +741,15 @@ func ParsePath(fullPath string) Guess {
 	file, dirs := splitPath(fullPath)
 	g := ParseName(file)
 	// The file wins over its folders, and the nearest marked folder wins.
+	own := true
 	for _, dir := range dirs {
 		if g.tmdbID != 0 {
 			break
 		}
-		g.tmdbID = tmdbMarker(dir)
+		if g.tmdbID = tmdbMarker(dir); g.tmdbID != 0 {
+			g.tmdbDir, g.tmdbOwn = dir, own
+		}
+		own = own && reDiscDir.MatchString(dir)
 	}
 	// Only the nearest three folders contribute to title guessing.
 	dirs = dirs[:min(3, len(dirs))]

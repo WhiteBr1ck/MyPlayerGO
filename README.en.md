@@ -265,7 +265,7 @@ Download from the [website](https://myplayergo.whitebr1ck.com/en/#download) or [
 
 ### iOS
 
-Download `MyPlayerGO-iOS-<version>-unsigned.ipa` from the [website](https://myplayergo.whitebr1ck.com/#download) or [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases). It needs iOS 26 or later. The package is unsigned: sign and install it with your own Apple ID and a sideloading tool, and again every 7 days with a free Apple ID.
+Download `MyPlayerGO-<version>-ios-arm64-unsigned.ipa` from the [website](https://myplayergo.whitebr1ck.com/#download) or [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases). It needs iOS 26 or later. The package is unsigned: sign and install it with your own Apple ID and a sideloading tool, and again every 7 days with a free Apple ID.
 
 ### Updates
 

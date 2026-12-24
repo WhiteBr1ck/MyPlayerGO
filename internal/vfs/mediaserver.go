@@ -414,6 +414,9 @@ func MediaServerHome(srv store.MountServer, gw string) (MSHome, error) {
 			q.Set("SortOrder", "Descending")
 			q.Set("Limit", "24")
 			home.Favorites, _, _ = msList(srv, gw, s, fmt.Sprintf("%s/Users/%s/Items?%s", base, s.userID, q.Encode()))
+			if srv.Protocol == "Emby" {
+				home.Favorites, _ = onlyFavorites(home.Favorites, 0)
+			}
 		})
 		shelves := make([]MSShelf, len(first))
 		for i, v := range first {
@@ -534,6 +537,21 @@ var msSort = map[string]string{
 	"random":   "Random",
 }
 
+// onlyFavorites guards against a server that ignores the filter and
+// answers with everything it has.
+func onlyFavorites(items []MSItem, total int) ([]MSItem, int) {
+	kept := make([]MSItem, 0, len(items))
+	for _, it := range items {
+		if it.Favorite {
+			kept = append(kept, it)
+		}
+	}
+	if len(kept) < len(items) {
+		total = len(kept)
+	}
+	return kept, total
+}
+
 // Emby may ignore IsResumable on the general items endpoint. Use the
 // home row’s endpoint for its full list, keeping other queries intact.
 func (q MSQuery) isResumePage() bool {
@@ -625,6 +643,9 @@ func MediaServerItems(srv store.MountServer, gw string, mq MSQuery) (MSPage, err
 		items, total, err := msList(srv, gw, s, fmt.Sprintf("%s/Users/%s/Items?%s", mbBase(srv), s.userID, q.Encode()))
 		if err != nil {
 			return err
+		}
+		if srv.Protocol == "Emby" && slices.Contains(mq.Filters, "favorite") {
+			items, total = onlyFavorites(items, total)
 		}
 		page = MSPage{Items: items, Total: total}
 		return nil

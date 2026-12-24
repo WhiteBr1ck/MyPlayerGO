@@ -406,8 +406,10 @@ func (sc *Scraper) auto(ctx context.Context, job Job) (Meta, error) {
 		li.applyArt(&m)
 		return put(m)
 	}
+	guesses := []Guess{g}
 	if job.UseName {
-		g = ParseName(fileName)
+		guesses = namedGuesses(fileName, g)
+		g = guesses[0]
 	}
 	sc.setPartial(key, &li, g)
 	if failed != nil {
@@ -417,17 +419,19 @@ func (sc *Scraper) auto(ctx context.Context, job Job) (Meta, error) {
 	// local metadata, a manual match or the user's choice of providers.
 	c := sc.config()
 	if g.tmdbID > 0 && c.TMDBKey != "" && slices.Contains(c.Providers, "tmdb") {
-		m, err := sc.Fetch(ctx, "tmdb", g.Kind, g.tmdbID, g.Season, g.Episode)
-		if errors.Is(err, errNotFound) {
-			return Meta{}, sc.noMatch(key, had && force)
-		}
-		if err != nil {
+		m, err := sc.byMarker(ctx, g)
+		switch {
+		case err == nil:
+			li.overlayEpisode(&m)
+			li.applyArt(&m)
+			return put(m)
+		case ctx.Err() != nil:
+			return Meta{}, ctx.Err()
+		case !errors.Is(err, errNotFound):
 			sc.fail(key, err)
 			return Meta{}, err
 		}
-		li.overlayEpisode(&m)
-		li.applyArt(&m)
-		return put(m)
+		// The id leads nowhere: the title decides, as without one.
 	}
 	if !g.Matchable() {
 		return Meta{}, sc.noMatch(key, had && force)
@@ -436,21 +440,22 @@ func (sc *Scraper) auto(ctx context.Context, job Job) (Meta, error) {
 	if err != nil {
 		return Meta{}, err
 	}
-	ps = sortSources(ps, g, fileName)
 
 	var firstErr error
-	for _, p := range ps {
-		m, err := sc.autoWith(ctx, p, g)
-		if err == nil {
-			li.overlayEpisode(&m)
-			li.applyArt(&m)
-			return put(m)
-		}
-		if ctx.Err() != nil {
-			return Meta{}, ctx.Err()
-		}
-		if !errors.Is(err, ErrNoMatch) && firstErr == nil {
-			firstErr = err // a source failing doesn't stop the others
+	for _, g := range guesses {
+		for _, p := range sortSources(ps, g, fileName) {
+			m, err := sc.autoWith(ctx, p, g)
+			if err == nil {
+				li.overlayEpisode(&m)
+				li.applyArt(&m)
+				return put(m)
+			}
+			if ctx.Err() != nil {
+				return Meta{}, ctx.Err()
+			}
+			if !errors.Is(err, ErrNoMatch) && firstErr == nil {
+				firstErr = err // a source failing doesn't stop the others
+			}
 		}
 	}
 	if firstErr == nil {
@@ -458,6 +463,48 @@ func (sc *Scraper) auto(ctx context.Context, job Job) (Meta, error) {
 	}
 	sc.fail(key, firstErr)
 	return Meta{}, firstErr
+}
+
+// namedGuesses reads a title the caller gave for a file. A title without
+// numbering keeps the file's own: "一吻爆炸" for "韩剧.一吻爆炸.01.mkv" is its
+// first episode. Where that finds no show, the title is taken as it stands.
+func namedGuesses(name string, file Guess) []Guess {
+	n := ParseName(name)
+	if n.Kind != "movie" || n.KindSure || file.Kind != "tv" || file.Episode == 0 {
+		return []Guess{n}
+	}
+	ep := n
+	ep.Kind, ep.KindSure, ep.Season, ep.Episode = "tv", true, file.Season, file.Episode
+	return []Guess{ep, n}
+}
+
+// byMarker fetches the TMDB entry a file or folder name states; errNotFound
+// when there is none, or when it isn't this file's. Films and shows count
+// their ids apart, so the wrong kind is some other title altogether.
+func (sc *Scraper) byMarker(ctx context.Context, g Guess) (Meta, error) {
+	film := g.Kind == "movie"
+	if g.tmdbDir != "" && (g.Junk || film && !g.tmdbOwn) {
+		return Meta{}, errNotFound // a trailer, or an extra in a show's folder
+	}
+	m, err := sc.Fetch(ctx, "tmdb", g.Kind, g.tmdbID, g.Season, g.Episode)
+	if err != nil {
+		if errors.Is(err, errNotFound) && film && !g.KindSure && g.tmdbDir == "" {
+			return sc.Fetch(ctx, "tmdb", "tv", g.tmdbID, 0, 0)
+		}
+		return m, err
+	}
+	if film && g.tmdbDir != "" {
+		// "剧场版.mkv" in a show's folder: the folder's id is the show's.
+		dir := ParseName(g.tmdbDir)
+		if dir.Year > 0 && m.Year > 0 {
+			if d := dir.Year - m.Year; d < -1 || d > 1 {
+				return Meta{}, errNotFound
+			}
+		} else if !related(dir, Guess{Title: m.Title, AltTitle: m.OriginalTitle}) {
+			return Meta{}, errNotFound
+		}
+	}
+	return m, nil
 }
 
 // noMatch records that key matched nothing; a re-scrape also drops the

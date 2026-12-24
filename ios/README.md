@@ -30,7 +30,7 @@ SwiftUI app, iOS 26 or later. The desktop app's Go services run inside it (`ios/
 | | |
 |---|---|
 | `scripts/sim.sh create\|build\|run\|shot\|test <simulator>` | everything for the simulator |
-| `scripts/build-ipa.sh` | an unsigned IPA, checked: `ios/build/MyPlayerGO-iOS-<version>-unsigned.ipa` |
+| `scripts/build-ipa.sh` | an unsigned IPA, checked: `ios/build/MyPlayerGO-<version>-ios-arm64-unsigned.ipa` |
 | `scripts/copy-films.sh` | films into the app on the phone, over the cable |
 | `scripts/build-go.sh iphoneos\|iphonesimulator` | the Go services as a C archive (Xcode runs it by itself) |
 | `scripts/build-libass.sh` | libass as a framework (needs meson and ninja; kept in `ios/build/libass` or `$MPG_LIBASS_DIR`) |

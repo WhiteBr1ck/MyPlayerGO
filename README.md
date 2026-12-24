@@ -261,7 +261,7 @@
 
 ### iOS 安装
 
-从[官网](https://myplayergo.whitebr1ck.com/#download)或 [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) 下载 `MyPlayerGO-iOS-<版本>-unsigned.ipa`，需要 iOS 26 或更高版本。安装包未签名，请用自己的 Apple ID 通过侧载工具签名安装；免费 Apple ID 签名 7 天后要重新签一次。
+从[官网](https://myplayergo.whitebr1ck.com/#download)或 [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) 下载 `MyPlayerGO-<版本>-ios-arm64-unsigned.ipa`，需要 iOS 26 或更高版本。安装包未签名，请用自己的 Apple ID 通过侧载工具签名安装；免费 Apple ID 签名 7 天后要重新签一次。
 
 ### 在线更新
 
