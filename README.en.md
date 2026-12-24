@@ -11,7 +11,7 @@
     <a href="https://github.com/WhiteBr1ck/MyPlayerGO/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/MyPlayerGO?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/MyPlayerGO?label=License&color=16a34a" height="20" alt="GPL-3.0 License" /></a>
     <img src="https://img.shields.io/badge/Core-mpv%20%2B%20libplacebo-0f172a" height="20" alt="mpv + libplacebo" />
-    <a href="https://github.com/WhiteBr1ck/MyPlayerGO/issues/28"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%26%20iOS%20(WIP)-475569" height="20" alt="Windows | macOS | Linux & iOS (WIP)" /></a>
+    <a href="https://github.com/WhiteBr1ck/MyPlayerGO/issues/28"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20iOS-475569" height="20" alt="Windows | macOS | Linux | iOS" /></a>
     <a href="https://t.me/myplayergo"><img src="https://img.shields.io/badge/Telegram-%40myplayergo-26A5E4?logo=telegram&logoColor=white" height="20" alt="Telegram Group" /></a>
     <a href="https://awesomemygo.dev/apps/myplayergo"><img src="https://awesomemygo.dev/badge.svg" height="20" alt="Listed on Awesome MyGo" /></a>
     <a href="https://afdian.com/a/whitebr1ck"><img src="https://img.shields.io/badge/Afdian-Sponsor-946ce6" height="20" alt="Sponsor on Afdian" /></a>
@@ -42,7 +42,7 @@
 - **Playback**
   - **Video Formats**: MKV, MP4, M4V, MOV, TS, M2TS, AVI, WebM, FLV, WMV, and other common containers.
   - **Blu-ray Discs**: BDMV folders and ISO images across local disks, every network share (SMB, WebDAV, NFS, SFTP, FTP), and media servers (Jellyfin, Emby, Plex) support both direct main-feature playback and full interactive HDMV / BD-J menus (with the Blu-ray Menu extension), including multi-segment seamless branching discs and automatic direct-play handoff to keep Dolby Vision enhancement layers.
-  - **HDR & Dolby Vision**: HDR10, HDR10+, HLG, and Dolby Vision (Profiles 4, 5, 7, and 8, including dual-layer Profile 7 FEL / MEL), with native HDR output on Windows and macOS XDR displays.
+  - **HDR & Dolby Vision**: HDR10, HDR10+, HLG, and Dolby Vision (Profiles 4, 5, 7, and 8, including dual-layer Profile 7 FEL / MEL), with native HDR output on Windows and macOS XDR displays, and on Linux under Wayland with HDR turned on (KDE Plasma 6, GNOME 48 or later).
   - **Audio Formats**: Lossless and Hi-Res audio (FLAC, ALAC, WAV, AIFF, APE, WavPack, DSD DSF/DFF) plus MP3, AAC, Opus, Ogg, and WMA.
 - **Network Protocols**: Local folders, SMB, WebDAV, NFS (built-in NFSv3 client—works on Windows Home with no OS setup), SFTP (password or private key), FTP / FTPS, and Jellyfin, Emby, and Plex media servers (with multi-version selection and progress sync).
 - **Cloud Drives**: With the Cloud Drives extension, sign in to Quark, 115, Baidu, Aliyun Drive, Tianyi, 123, and UC, then browse, scrape, and play like a network share; More Drives adds OneDrive, China Mobile Cloud, Thunder, and others. Sign-ins stay on this computer and are never synced.
@@ -58,7 +58,7 @@
 - **Intro & Credits Skip**: Reads media server markers and chapter names to detect intros, recaps, credits, and previews, with one-click skip, auto-skip, and auto-play next episode.
 - **Offline Downloads**: Download files, matching external subtitles, whole seasons, or entire folders (including Blu-ray discs) from SMB, WebDAV, NFS, SFTP, FTP, Jellyfin, Emby, and Plex, with resume, speed limits, and concurrency control. Downloaded titles play from disk while keeping original library progress, with optional pause-while-playing and delete-after-watching.
 - **Live TV (IPTV)**: Remote or local M3U / M3U8 playlists and XMLTV EPG guides with channel groups, favorites, watch history, live Now / Up Next bars, custom User-Agent, and scheduled refresh.
-- **Accounts & Cloud Sync**: Local multi-profile switching and cross-device cloud sync stored in any SMB, WebDAV, SFTP, NFS, or FTP folder to sync watch history, favorites, servers, and settings across Windows and macOS devices.
+- **Accounts & Cloud Sync**: Local multi-profile switching and cross-device cloud sync stored in any SMB, WebDAV, SFTP, NFS, or FTP folder to sync watch history, favorites, servers, and settings across Windows, macOS, and Linux devices.
 - **AI Integration**: Turn it on and paste the generated prompt into Claude Code, Codex, Cursor, or any script to search your library, play titles, switch audio/subtitle tracks, scrape metadata, or query watch stats.
 - **Standalone Player Mode**: Works cleanly without building a library. Associate video or audio files to double-click or drag-and-drop directly into a standalone player window without opening the library shell, with optional multi-window playback.
 - **Ready Out of the Box**: Bundles mpv, libplacebo, and MediaInfo so 4K HDR, dual-layer Dolby Vision, and Blu-ray discs play immediately with zero config files or scripts. Includes a first-run setup guide and one-click in-app extensions.
@@ -229,10 +229,18 @@ Download `MyPlayerGO-<version>-macos-arm64.dmg` (Apple silicon) or `MyPlayerGO-<
 > ```
 > Future updates install automatically inside the app.
 
+### Linux
+
+Download from the [website](https://myplayergo.whitebr1ck.com/en/#download) or [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases), for 64-bit Intel / AMD processors:
+
+- **Ubuntu 22.04, Debian 12, Linux Mint 21, and later**: get `MyPlayerGO-<version>-linux-x64.deb` and install it with `sudo apt install ./MyPlayerGO-<version>-linux-x64.deb`, which brings what it needs.
+- **Fedora, Arch, openSUSE Tumbleweed, and others**: get `MyPlayerGO-<version>-linux-x64.AppImage`, allow it to run in the file's properties, and open it. It needs WebKitGTK 4.1 from the system (`webkit2gtk4.1` on Fedora, `webkit2gtk-4.1` on Arch) and says so when it's missing.
+
 ### Updates
 
-- Windows and macOS installs check for updates every 3 days by default (adjustable or off in **Settings › About**) and verify file integrity automatically.
+- Windows and macOS installs and the Linux AppImage check for updates every 3 days by default (adjustable or off in **Settings › About**) and verify file integrity automatically.
 - Clicking **Check for Updates** shows the new version and bilingual release notes first, then downloads and restarts to install once you click **Download and Install**.
+- The Linux .deb only announces new versions: click through to the download page and install the new .deb with the same command. Settings and history stay.
 
 ---
 

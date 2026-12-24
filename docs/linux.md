@@ -1,7 +1,7 @@
 # MyPlayerGO on Linux
 
-A first test version for x86-64: an AppImage and a .deb. Started, tested and
-packaged in WSL 2; see "Not tested" for what that leaves open.
+For x86-64: an AppImage and a .deb. Built, tested and packaged in WSL 2; see
+"Not tested" for what that leaves open.
 
 ## Systems
 
@@ -33,6 +33,12 @@ pinned by URL and SHA-256 in the two lock files, made for glibc 2.28. Everything
 else is pinned by SHA-256 or commit. mpv, FFmpeg and libbluray have the versions
 of the macOS build. `build-linux.sh` fails when a bundled file needs more than
 glibc 2.35, GLIBCXX 3.4.30 or CXXABI 1.3.13.
+
+`MYPLAYERGO_BINARY=<file> ./scripts/build-linux.sh` packages a program built
+elsewhere, for a TMDB key that stays there; its header has the command. The
+program has to be of the same commit and version, for x86-64, without the
+builder's paths, and with the frontend in it. `myplayergo --version` prints the
+version and whether it has a key.
 
 Put `runtime/mpv` and `runtime/mediainfo` (from `$BUILD_DIR/work/out`) beside a
 plain `go build` to run it without packaging. Data is then in `data` beside the
@@ -69,8 +75,8 @@ are the same transparent overlay window as on Windows.
 - The overlay window never takes the keyboard when a card opens: the player page
   handles the keys, as on Windows. Window managers are told so before each time
   it appears.
-- WebKitGTK keeps the mouse's back button from pages; GTK catches it for the
-  library.
+- WebKitGTK keeps the mouse's back and forward buttons from pages; GTK catches
+  them and hands them to the page, for the library and the player's shortcuts.
 
 `runtime/mpv/mpv` is a small script: it tells the bundled libraries where the
 system keeps fonts, video drivers, keyboard layouts and certificates.
@@ -123,17 +129,26 @@ and its text as sharp as before.
 - mygo saves an X11 window's size with the shadow: it is taken off again. The two
   ways keep places of their own.
 
+## Updates
+
+`internal/update/apply_linux.go`. The AppImage updates itself like the Windows
+install: it downloads `MyPlayerGO-<version>-linux-x64.AppImage`, checks the
+SHA-256, puts it in its own place by renaming, and starts it once the old one has
+ended. It keeps its name and folder. Where it can't write to its folder, and for
+the .deb, updates are only announced, with the release page.
+
 ## Not there
 
 - HDR output on X11: HDR and Dolby Vision are tone mapped, and SDR to HDR and the
   HDR badge are not offered there. RTX and NVIDIA interpolation: nowhere.
-- Updates are only announced, with the release page.
+- PrtSc and combinations with the Super key can't be shortcuts: the desktop has
+  them.
 - Without a compositor (a bare i3 or Openbox) the overlay is not transparent:
   controls and cards cover the picture in black.
 - Without a tray (GNOME without its AppIndicator extension), closing the window
   quits even with 关闭窗口时最小化到托盘 on.
-- 蓝光菜单, 网盘 and 字幕自动对轴 are offered once their Linux packages are in the
-  catalogue. LAPSE needs glibc 2.35, OpenList 2.34. 蓝光菜单 is the same two jars as
+- 蓝光菜单, 网盘 and 字幕自动对轴 have Linux packages of their own (`linux-amd64` in
+  the catalogue). LAPSE needs glibc 2.35, OpenList 2.34. 蓝光菜单 is the same two jars as
   on Windows beside Temurin's JRE 17 for Linux x64, unpacked as `jre`:
   `go run ./build/tools/extpack -out dist/extensions -only ext-bdj-menu -platform linux-amd64 -bdj <folder>`
   (on Linux, for the files' modes).
@@ -156,7 +171,6 @@ and its text as sharp as before.
   buttons need a disc.
 - NFS, SFTP and FTP on Linux, the system proxy, signing
   in to a cloud drive.
-- A data move and its restart from inside an AppImage.
 - Fedora, Arch and openSUSE.
 
 ## Known
