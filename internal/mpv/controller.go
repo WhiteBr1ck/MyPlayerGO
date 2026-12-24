@@ -678,6 +678,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 	if req.BlurayMenu {
 		loopOpt = "no"
 	}
+	leveled := levelingFor(st.Settings, req)
 	args := []string{
 		"--vo=gpu-next",
 	}
@@ -707,12 +708,8 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 		// A music file's cover is drawn by the player page (on the
 		// turntable), not decoded by mpv as a still picture.
 		"--audio-display=no",
-		levelArg(),
+		audioFilters(leveled),
 	)
-	leveled := levelingFor(st.Settings, req)
-	if leveled != "" {
-		args = append(args, "--af-append="+levelingFilter(leveled))
-	}
 	args = append(args, subtitleArgs(st.DefaultSubtitleStyle, st.Settings.FallbackFont)...)
 	// A disc's menu: a still screen (a language choice) ends its title, and
 	// keep-open's pause at the end would still hold the disc after the next
@@ -1858,10 +1855,34 @@ func (c *Controller) RemoveSubtitlesIn(dir string) {
 	}
 }
 
+// nextSub is the subtitle to show once skip is gone: the one highest in the
+// preferred languages, a file next to the film before a track in it, forced
+// ones last. 0 for none.
+func nextSub(tracks []TrackInfo, skip int, langs []string) int {
+	best, rank := 0, 0
+	for _, t := range tracks {
+		if t.Type != "sub" || t.ID == skip {
+			continue
+		}
+		r := SubLangRank(langs, t.Lang, t.Title) * 4
+		if !t.External {
+			r++
+		}
+		if t.Forced {
+			r += 2
+		}
+		if best == 0 || r < rank {
+			best, rank = t.ID, r
+		}
+	}
+	return best
+}
+
 // RemoveSubtitleFile takes away the subtitles loaded from file; were they
-// shown, mpv picks others.
+// shown, others are.
 func (c *Controller) RemoveSubtitleFile(file string) {
-	id, shown := 0, false
+	id, next := 0, -1
+	langs := c.store.Snapshot().Settings.SubLangs
 	// mpv tells of a file's tracks a moment after it opened it.
 	for i := 0; i < 15 && id == 0; i++ {
 		if i > 0 {
@@ -1870,7 +1891,10 @@ func (c *Controller) RemoveSubtitleFile(file string) {
 		c.mu.Lock()
 		for _, t := range c.snap.Tracks {
 			if t.Type == "sub" && t.External && strings.EqualFold(filepath.Clean(filepath.FromSlash(t.ExternalFile)), filepath.Clean(file)) {
-				id, shown = t.ID, t.Selected
+				id = t.ID
+				if t.Selected || c.snap.SubID == t.ID {
+					next = nextSub(c.snap.Tracks, t.ID, langs)
+				}
 			}
 		}
 		c.mu.Unlock()
@@ -1878,10 +1902,10 @@ func (c *Controller) RemoveSubtitleFile(file string) {
 	if id == 0 {
 		return
 	}
-	_ = c.send("sub-remove", id)
-	if shown {
-		_ = c.send("set_property", "sid", "auto")
+	if next >= 0 {
+		_ = c.SetTrack("sub", next) // "auto" chooses only as a file opens
 	}
+	_ = c.send("sub-remove", id)
 }
 
 func (c *Controller) AddSubtitle(subPath string) error { return c.AddSubtitleAs(subPath, "", true) }

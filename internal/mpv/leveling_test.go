@@ -29,3 +29,35 @@ func TestLevelingFor(t *testing.T) {
 		}
 	}
 }
+
+// Every option has to be one libmpv takes: no "-append" but the shaders',
+// which libmpv_darwin.go joins.
+func TestAudioFilters(t *testing.T) {
+	if got := audioFilters(""); got != "--af="+levelFilter {
+		t.Errorf("off: %s", got)
+	}
+	want := "--af=" + levelFilter + ",@mpgleveling:lavfi=[" + levelings["strong"] + "]"
+	if got := audioFilters("strong"); got != want {
+		t.Errorf("strong: %s", got)
+	}
+}
+
+func TestNextSub(t *testing.T) {
+	langs := []string{"zh-Hans", "en"}
+	ass := TrackInfo{ID: 1, Type: "sub", External: true, Title: "ass", Selected: true}
+	for name, c := range map[string]struct {
+		more []TrackInfo
+		want int
+	}{
+		"none":             {nil, 0},
+		"the file's":       {[]TrackInfo{{ID: 2, Type: "sub", Title: "srt", External: true}}, 2},
+		"language first":   {[]TrackInfo{{ID: 2, Type: "sub", Lang: "en", External: true}, {ID: 3, Type: "sub", Lang: "chi"}}, 3},
+		"file before film": {[]TrackInfo{{ID: 2, Type: "sub", Lang: "eng"}, {ID: 3, Type: "sub", Lang: "eng", External: true}}, 3},
+		"forced last":      {[]TrackInfo{{ID: 2, Type: "sub", Lang: "eng", Forced: true}, {ID: 3, Type: "sub", Lang: "eng"}}, 3},
+		"no audio":         {[]TrackInfo{{ID: 5, Type: "audio"}}, 0},
+	} {
+		if got := nextSub(append([]TrackInfo{ass}, c.more...), 1, langs); got != c.want {
+			t.Errorf("%s: %d, want %d", name, got, c.want)
+		}
+	}
+}
