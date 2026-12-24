@@ -64,3 +64,6 @@ func probeLibmpvVersion(libPath string) string { return "" }
 func startLibmpv(libPath string, opts []string) (mpvProc, error) {
 	return nil, errors.New("in-process libmpv not used on Windows")
 }
+
+// colorspaceHint tells the display about HDR (--target-colorspace-hint).
+const colorspaceHint = "yes"

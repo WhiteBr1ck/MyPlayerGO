@@ -16,6 +16,8 @@ Downloaded on request (not bundled): Anime4K GLSL shaders v4.0.1, MIT License, h
 字幕自动对轴, also downloaded on request, is the official LAPSE program (GNU GPL v3.0, https://github.com/Schwponaco-org/lapse), unchanged, which MyPlayerGO runs as a program of its own, with ONNX Runtime (MIT), the Silero VAD model (MIT) and, on Windows, the Microsoft C++ runtime; its license and the address of its source are in its folder.
 NVIDIA AI 插帧, also downloaded on request, holds Python 3.15.2 (PSF License), VapourSynth R82 (LGPL-2.1-or-later) and the Microsoft C++ runtime, with their licenses and sources in its `NOTICE.txt` and `licenses\`. NVIDIA's Video Effects libraries are not part of MyPlayerGO or of that extension: the app downloads them from NVIDIA after the user accepts NVIDIA's license, and they run in a program of their own.
 
+The Linux packages hold mpv built by `build/mpv/linux/build-mpv.sh` (mpv ec87451370bf with the patches in `build/mpv/patches`, FFmpeg 9.1, libplacebo 7.387.0, libbluray 1.5.1, libudfread 1.2.0, libXpresent 1.0.2) with libraries from conda-forge; the script and its lock files name every source and version. Their licenses are in `runtime/mpv/licenses`, with the list in `LIBRARIES.txt`. MediaInfo CLI 26.12 is MediaArea's own build, its licenses in `runtime/mediainfo/licenses`. The AppImage starts with the AppImage type 2 runtime (MIT, https://github.com/AppImage/type2-runtime).
+
 ## Go modules compiled into MyPlayerGO.exe
 | Module | Version | License |
 |---|---|---|
@@ -28,6 +30,7 @@ NVIDIA AI 插帧, also downloaded on request, holds Python 3.15.2 (PSF License),
 | github.com/pkg/sftp | v1.13.13 | BSD-2-Clause |
 | github.com/kr/fs | v0.1.0 | BSD-3-Clause |
 | github.com/ebitengine/purego | v0.11.1 | Apache-2.0 |
+| github.com/jezek/xgb (Linux only) | v1.3.1 | BSD-3-Clause |
 | golang.org/x/crypto | v0.57.0 | BSD-3-Clause |
 | golang.org/x/image | v0.48.0 | BSD-3-Clause |
 | golang.org/x/net | v0.59.0 | BSD-3-Clause |
@@ -267,6 +270,53 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ### github.com/ebitengine/purego
 
 Licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
+
+### github.com/jezek/xgb
+
+```text
+Copyright (c) 2009 The XGB Authors. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+   * Redistributions of source code must retain the above copyright
+notice, this list of conditions and the following disclaimer.
+   * Redistributions in binary form must reproduce the above
+copyright notice, this list of conditions and the following disclaimer
+in the documentation and/or other materials provided with the
+distribution.
+   * Neither the name of Google Inc. nor the names of its
+contributors may be used to endorse or promote products derived from
+this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+Subject to the terms and conditions of this License, Google hereby
+grants to You a perpetual, worldwide, non-exclusive, no-charge,
+royalty-free, irrevocable (except as stated in this section) patent
+license to make, have made, use, offer to sell, sell, import, and
+otherwise transfer this implementation of XGB, where such license
+applies only to those patent claims licensable by Google that are
+necessarily infringed by use of this implementation of XGB. If You
+institute patent litigation against any entity (including a
+cross-claim or counterclaim in a lawsuit) alleging that this
+implementation of XGB or a Contribution incorporated within this
+implementation of XGB constitutes direct or contributory patent
+infringement, then any patent licenses granted to You under this
+License for this implementation of XGB shall terminate as of the date
+such litigation is filed.
+```
 
 ### golang.org/x/crypto
 

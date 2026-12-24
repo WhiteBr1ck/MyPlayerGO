@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Button, IconButton, SettingGroup } from './ui/Primitives';
 import { useT } from '../i18n';
-import { isMacOS } from '../lib/bridge';
+import { isLinux, isMacOS } from '../lib/bridge';
 import { holdBack } from '../lib/back';
 import { PLAYER_ACTIONS, bindKeys, eventSpec, formatSpec, isOverridden, keysFor, mouseSpec, normalizeSpec, systemKey, wheelSpec, type ShortcutAction } from '../lib/shortcuts';
 
@@ -112,6 +112,7 @@ export const ShortcutSettings: React.FC<Props> = ({ overrides, onChange, onToast
     [['S'], tr('skip.shortcut')],
     isMacOS() ? [['⌘W'], tr('settings.shortcuts.closePlayer')] : [['PrtSc'], tr('settings.shortcuts.screenshot')],
   ];
+  if (isLinux()) fixed.pop(); // the desktop's own there (systemKey)
   const chip = (action: ShortcutAction, index: number, spec?: string) => {
     const on = rec?.action.id === action.id && rec.index === index;
     return (

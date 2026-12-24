@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppStore';
-import { errorMessage, isMyGoDesktop, onDesktopEvent } from '../lib/bridge';
+import { errorMessage, isLinux, isMyGoDesktop, onDesktopEvent } from '../lib/bridge';
 import { formatBytes } from '../lib/servers';
 import { appApi, mpvVersionLabel, noteBlocks, previewAppInfo, REPO_URL, useUpdateState, vLabel, type AppInfo, type DataDirProgress, type UpdateState } from '../lib/appUpdate';
 import { Button, SettingGroup, SettingRow, Switch } from './ui/Primitives';
@@ -214,6 +214,7 @@ export const AboutSection: React.FC = () => {
   const checkDays = ([1, 3, 7].includes(settings.updateCheckDays) ? String(settings.updateCheckDays) : '3') as '1' | '3' | '7';
   const [info, setInfo] = useState<AppInfo | null>(() => (desktop ? null : previewAppInfo()));
   const [st, setSt] = useUpdateState();
+  const announceOnly = isLinux() && !st?.selfUpdate;
   const [notesOpen, setNotesOpen] = useState(false);
   // Browser preview: ?datamove=confirm|copying opens the move sheet.
   const previewMove = desktop ? null : new URLSearchParams(window.location.search).get('datamove');
@@ -296,6 +297,7 @@ export const AboutSection: React.FC = () => {
             <SettingRow
               icon="calendar"
               label={tr('settings.about.checkFreqLabel')}
+              last={announceOnly}
               control={
                 <Select<'1' | '3' | '7'>
                   value={checkDays}
@@ -310,12 +312,14 @@ export const AboutSection: React.FC = () => {
                 />
               }
             />
-            <SettingRow
-              icon="sync"
-              label={tr('settings.about.autoDownloadLabel')}
-              last
-              control={<Switch checked={!settings.updateDownloadOff} onChange={(on) => updateSettings({ updateDownloadOff: !on })} ariaLabel={tr('settings.about.autoDownloadLabel')} />}
-            />
+            {!announceOnly && (
+              <SettingRow
+                icon="sync"
+                label={tr('settings.about.autoDownloadLabel')}
+                last
+                control={<Switch checked={!settings.updateDownloadOff} onChange={(on) => updateSettings({ updateDownloadOff: !on })} ariaLabel={tr('settings.about.autoDownloadLabel')} />}
+              />
+            )}
           </div>
         </div>
       </SettingGroup>

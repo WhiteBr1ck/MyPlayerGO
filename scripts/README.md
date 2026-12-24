@@ -169,13 +169,13 @@ NVIDIA 的组件不能随扩展分发：用户在扩展的设置里同意 NVIDIA
 
 ```powershell
 ./scripts/build-cloud-drives.ps1
-./scripts/build-extensions.ps1 -Only ext-cloud-drives
+foreach ($p in 'windows-amd64', 'darwin-arm64', 'darwin-amd64', 'linux-amd64') { ./scripts/build-extensions.ps1 -Only ext-cloud-drives -Platform $p }
 ```
 
 应用只在用到网盘时启动 OpenList（`internal/drives`），只监听本机，随应用结束。用户拿到的是我们测过的版本，不会自己追上游最新版。
 
 升级 OpenList：
-1. 改 `build-cloud-drives.ps1` 里的版本号和三个 SHA-256（GitHub Release 页面上有）。
+1. 改 `build-cloud-drives.ps1` 里的版本号和四个 SHA-256（GitHub Release 页面上有）。
 2. 跑 `go test ./internal/drives`，再用真实账号登录一次网盘，播放一个文件。
 3. 以新的扩展版本号发布，不需要发布新版应用。
 
@@ -185,14 +185,14 @@ NVIDIA 的组件不能随扩展分发：用户在扩展的设置里同意 NVIDIA
 
 ```powershell
 ./scripts/build-subtitle-sync.ps1
-foreach ($p in 'windows-amd64', 'darwin-arm64', 'darwin-amd64') { ./scripts/build-extensions.ps1 -Only ext-subtitle-sync -Platform $p }
+foreach ($p in 'windows-amd64', 'darwin-arm64', 'darwin-amd64', 'linux-amd64') { ./scripts/build-extensions.ps1 -Only ext-subtitle-sync -Platform $p }
 ```
 
 LAPSE 听选中的音轨里哪里有人说话，再把选中的文本字幕对上去，和语言无关。结果是一个副本，放在数据目录的 `subtitle-sync\`，同一部影片、同一条字幕再对一次时直接使用；三个月没用过的会清掉。LAPSE 只能读本地文件：网络上的影片先由 mpv 把声音写成临时 WAV（`internal/mpv/extract.go`），要把整部影片读一遍，用完就删。
 
 `scripts/test-subtitle-sync.ps1 -WithLapse -WithPlayer` 用 Windows 的语音合成一段影片，在真实的 LAPSE 和 mpv 上检查外挂字幕、内嵌字幕、第二音轨、网络影片和恢复原字幕；加 `-MandarinAudio` 换成普通话音轨配英文字幕。
 
-升级 LAPSE：改 `build-subtitle-sync.ps1` 里的版本号和三个 SHA-256，跑上面的测试，再以新的扩展版本号发布，不需要发布新版应用。发布时把 LAPSE 这个版本的源码压缩包也放进同一个 Release。
+升级 LAPSE：改 `build-subtitle-sync.ps1` 里的版本号和四个 SHA-256，跑上面的测试，再以新的扩展版本号发布，不需要发布新版应用。发布时把 LAPSE 这个版本的源码压缩包也放进同一个 Release。
 
 ### 发布扩展
 

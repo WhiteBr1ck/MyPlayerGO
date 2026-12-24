@@ -19,6 +19,9 @@ var (
 	// quitting is set once the app is ending (退出, a quit from the OS):
 	// the library window then closes instead of hiding.
 	quitting atomic.Bool
+	// trayMenuChanged renews a menu the panel keeps (trayHasMenu); nil
+	// where the menu is made as it opens.
+	trayMenuChanged func()
 )
 
 // MarkQuitting records that the app is ending.
@@ -49,6 +52,14 @@ func EnsureTray(a *AppAPI, quit func()) {
 				}},
 			})
 		}
+		if trayHasMenu {
+			// The panel shows the menu by itself, so it always has to be there.
+			trayMenuChanged = func() { t.SetMenu(menu()) }
+			trayMenuChanged()
+			t.OnClick(func() { a.ShowMainWindow() })
+			mygo.App.OnWillQuit(func(*mygo.QuitEvent) { t.Destroy() })
+			return
+		}
 		popMenu := func() {
 			m := menu()
 			// The icon on the taskbar: its menu opens centered on it, as
@@ -75,9 +86,9 @@ func EnsureTray(a *AppAPI, quit func()) {
 }
 
 // HideToTray reports whether the library window should hide instead of
-// closing (the setting is on and the tray icon exists).
+// closing (the setting is on and the desktop shows the tray icon).
 func HideToTray(a *AppAPI) bool {
-	return trayIcon != nil && !quitting.Load() && a.store.Snapshot().Settings.CloseToTray
+	return trayIcon != nil && !quitting.Load() && a.store.Snapshot().Settings.CloseToTray && trayShown()
 }
 
 // menuAtIcon reports whether the pointer is on the icon (with a little

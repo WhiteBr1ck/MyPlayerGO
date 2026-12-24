@@ -11,7 +11,7 @@
     <a href="https://github.com/WhiteBr1ck/MyPlayerGO/releases"><img src="https://img.shields.io/github/v/release/WhiteBr1ck/MyPlayerGO?label=Release&color=2563eb" height="20" alt="Release" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/github/license/WhiteBr1ck/MyPlayerGO?label=License&color=16a34a" height="20" alt="GPL-3.0 License" /></a>
     <img src="https://img.shields.io/badge/Core-mpv%20%2B%20libplacebo-0f172a" height="20" alt="mpv + libplacebo" />
-    <a href="https://github.com/WhiteBr1ck/MyPlayerGO/issues/28"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%26%20iOS%20(WIP)-475569" height="20" alt="Windows | macOS | Linux & iOS (WIP)" /></a>
+    <a href="https://github.com/WhiteBr1ck/MyPlayerGO/issues/28"><img src="https://img.shields.io/badge/Platform-Windows%20%7C%20macOS%20%7C%20Linux%20%7C%20iOS-475569" height="20" alt="Windows | macOS | Linux | iOS" /></a>
     <a href="https://t.me/myplayergo"><img src="https://img.shields.io/badge/Telegram-%40myplayergo-26A5E4?logo=telegram&logoColor=white" height="20" alt="Telegram 交流群" /></a>
     <a href="https://awesomemygo.dev/apps/myplayergo"><img src="https://awesomemygo.dev/badge.svg" height="20" alt="Listed on Awesome MyGo" /></a>
     <a href="https://afdian.com/a/whitebr1ck"><img src="https://img.shields.io/badge/%E7%88%B1%E5%8F%91%E7%94%B5-%E8%B5%9E%E5%8A%A9%E6%94%AF%E6%8C%81-946ce6" height="20" alt="爱发电赞助支持" /></a>
@@ -42,7 +42,7 @@
 - **播放能力**
   - **视频格式**：支持 MKV、MP4、M4V、MOV、TS、M2TS、AVI、WebM、FLV、WMV 等主流封装格式。
   - **蓝光原盘**：本地、所有网络共享（SMB、WebDAV、NFS、SFTP、FTP）及媒体服务器（Jellyfin、Emby、Plex）上的 BDMV 目录与 ISO 镜像均支持直接播放正片或打开完整交互菜单（HDMV 与 BD-J，需安装蓝光菜单扩展），完整处理多段无缝分支「肉酱盘」，选片后自动切回直放保留增强层。
-  - **HDR 与杜比视界**：支持 HDR10、HDR10+、HLG 与 Dolby Vision（Profile 4 / 5 / 7 / 8，双层 Profile 7 的 FEL / MEL）；Windows 与 macOS 屏幕均可原生输出 HDR。
+  - **HDR 与杜比视界**：支持 HDR10、HDR10+、HLG 与 Dolby Vision（Profile 4 / 5 / 7 / 8，双层 Profile 7 的 FEL / MEL）；Windows 与 macOS 屏幕均可原生输出 HDR，Linux 需要 KDE Plasma 6 或 GNOME 48 以上的 Wayland 桌面并开启 HDR。
   - **音频格式**：支持 FLAC、ALAC、WAV、AIFF、APE、WavPack、DSD（DSF / DFF）等无损与 Hi-Res 音频，以及 MP3、AAC、Opus、Ogg、WMA。
 - **网络协议**：支持本地文件夹、SMB、WebDAV、NFS（内置 NFSv3 客户端，Windows 家庭版免配置）、SFTP（支持密钥登录）、FTP / FTPS，以及 Jellyfin、Emby 与 Plex 媒体服务器（支持多版本切换与记录进度）。
 - **网盘**：安装网盘扩展后，可直接登录夸克、115、百度、阿里云盘、天翼、123 与 UC 网盘，像网络共享一样浏览、刮削和播放；「更多网盘」还支持 OneDrive、移动云盘、迅雷等。登录信息只保存在本机，不参与云同步。
@@ -58,7 +58,7 @@
 - **片头片尾跳过**：依据媒体服务器标记与章节信息自动识别剧集片头、前情提要、片尾与下集预告，支持一键跳过、自动跳过或播完自动下一集。
 - **离线下载**：支持从 SMB、WebDAV、NFS、SFTP、FTP 与 Jellyfin、Emby、Plex 下载原文件、同名外挂字幕及整个文件夹（含蓝光原盘），支持断点续传、限速与并发控制；播已下载影片时自动使用本地文件并保留原条目进度，可选播时暂停下载及看完自动删除。
 - **电视直播（IPTV）**：支持远程或本地 M3U / M3U8 直播源与 XMLTV 电子节目单（EPG），提供分组浏览、收藏、最近观看、正在播出与下个节目预告、自定义 User-Agent 与定时刷新。
-- **账号与云同步**：支持本机多账户切换与跨设备云同步，可将同步文件存在任意 SMB、WebDAV、SFTP、NFS 或 FTP 服务器文件夹中，在 Windows 与 macOS 多台设备间自动同步观看记录、收藏、媒体服务器与软件设置。
+- **账号与云同步**：支持本机多账户切换与跨设备云同步，可将同步文件存在任意 SMB、WebDAV、SFTP、NFS 或 FTP 服务器文件夹中，在 Windows、macOS 与 Linux 多台设备间自动同步观看记录、收藏、媒体服务器与软件设置。
 - **AI 接入**：开启后复制提示词发给 Claude Code、Codex、Cursor 等工具，即可让 AI 搜片、播放、切音轨字幕、刮削片库或查记录。
 - **独立播放器模式**：不建片库也能直接当作本地独立播放器使用。关联视频或音频文件后双击、拖放即可直接拉起独立播放窗口，不弹出媒体库主界面，还支持同时多开多个播放窗口。
 - **开箱即用**：内置 mpv、libplacebo 与 MediaInfo，装好即可播放 4K HDR、双层杜比与蓝光原盘，不用自己折腾配置文件和脚本；首次启动自带引导向导，专业扩展在应用内按需一键下载。
@@ -225,10 +225,18 @@
 
 > 安装包没有代码签名，首次打开可能被系统拦截，处理方法见[首次打开被系统拦截](https://myplayergo.whitebr1ck.com/docs/first-launch)。
 
+### Linux 安装
+
+从[官网](https://myplayergo.whitebr1ck.com/#download)或 [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) 下载，适用于 64 位 Intel / AMD 处理器：
+
+- **Ubuntu 22.04、Debian 12、Linux Mint 21 及更高版本**：下载 `MyPlayerGO-<版本>-linux-x64.deb`，用 `sudo apt install ./MyPlayerGO-<版本>-linux-x64.deb` 安装，依赖会自动装好。
+- **Fedora、Arch、openSUSE Tumbleweed 等**：下载 `MyPlayerGO-<版本>-linux-x64.AppImage`，在文件属性里允许执行后双击打开。系统需装有 WebKitGTK 4.1（Fedora：`webkit2gtk4.1`，Arch：`webkit2gtk-4.1`），缺少时会有提示。
+
 ### 在线更新
 
-- Windows 安装版与 macOS 版默认每 3 天自动检查更新（可在 **设置 › 关于** 调整频率或关闭），后台下载时自动校验文件完整性。
+- Windows 安装版、macOS 版与 Linux 的 AppImage 默认每 3 天自动检查更新（可在 **设置 › 关于** 调整频率或关闭），后台下载时自动校验文件完整性。
 - 手动点击「检查更新」会先弹窗展示新版本号与中英双语更新内容，点击「下载并安装」后自动完成下载并重启更新。
+- Linux 的 .deb 只提示新版本：点「前往下载」，下载新的 .deb 后用同样的命令安装，设置与记录不受影响。
 
 ---
 

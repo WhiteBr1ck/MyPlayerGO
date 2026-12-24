@@ -32,7 +32,7 @@ import { NowPlayingCard } from './NowPlayingCard';
 import { useContextMenu, type MenuEntry } from './ui/ContextMenu';
 import { useItemMenus } from './menus';
 import { DownloadRing } from './DownloadControls';
-import { getDesktopPlatform } from '../lib/bridge';
+import { getDesktopPlatform, isLinux } from '../lib/bridge';
 import { downloadsSummary, useDownloadSelect } from '../lib/downloads';
 import type { MainNavId, MountServer } from '../types/app';
 import logoDark from '../assets/brand/logo-dark.png';
@@ -256,7 +256,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
     <aside
       className="relative flex h-full shrink-0 flex-col"
       style={{
-        width: collapsed ? 76 : 240,
+        // Collapsed, it still holds the title buttons where they are on the left (Linux).
+        width: collapsed ? (isLinux() ? 'max(76px, calc(var(--mygo-titlebar-inset-left, 0px) + 5px))' : 76) : 240,
         transition: 'width var(--dur-3) var(--ease-out)',
       }}
     >
@@ -267,6 +268,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
           style={{ height: 'var(--mygo-titlebar-controls-bottom, 0px)' }}
         />
       )}
+      {/* The same for title buttons on the left on Linux: 0 without any. */}
+      {isLinux() && <div className="app-drag shrink-0" style={{ height: 'min(54px, var(--mygo-titlebar-inset-left, 0px))' }} />}
       {/* Brand */}
       <div className={`app-drag flex shrink-0 items-center ${isMac ? 'h-[50px]' : 'h-[58px]'} ${collapsed ? 'justify-center' : 'justify-between pr-3 pl-3.5'}`}>
         {!collapsed && (

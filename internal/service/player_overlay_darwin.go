@@ -6,6 +6,8 @@ import (
 	"strconv"
 	"strings"
 	"syscall"
+
+	"github.com/egoist/mygo"
 )
 
 // On macOS, WKWebView composites directly above the layer-backed video NSView
@@ -13,6 +15,8 @@ import (
 const (
 	playerNeedsOverlay = false
 	playerNeedsCurtain = false
+	playerTransparent  = false
+	playerHidden       = false
 )
 
 // The first macOS whose web view blurs the picture under it (backdrop-filter
@@ -34,4 +38,33 @@ func playerPage(version string) string {
 func macOSVersion() string {
 	v, _ := syscall.Sysctl("kern.osproductversion")
 	return v
+}
+
+func windowButtonsTheme(w *mygo.Window, t mygo.ThemeSource) { w.SetWindowButtonsTheme(t) }
+
+func beforeOverlayShows(*mygo.Window) {}
+
+func libraryWindowMade(*mygo.Window) {}
+
+func overlayMade(*mygo.Window) {}
+
+func roundWindow(*mygo.Window, string, int32) {}
+
+func pageBounds(w *mygo.Window) mygo.Rectangle { return w.ContentBounds() }
+
+func fullScreenBounds(w *mygo.Window) mygo.Rectangle { return w.Bounds() }
+
+// WindowKey is the StateKey of a window.
+func WindowKey(name string) string { return name }
+
+// LibraryTitleBar is the height of the library window's title bar.
+const LibraryTitleBar = 46
+
+// captionTheme draws the library's title buttons for the app's theme, or for a
+// film's dark page.
+func captionTheme(w *mygo.Window, app mygo.ThemeSource, film bool) {
+	if film {
+		app = mygo.ThemeDark
+	}
+	windowButtonsTheme(w, app)
 }

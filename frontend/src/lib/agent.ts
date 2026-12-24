@@ -1,5 +1,5 @@
 import { useEffect, useSyncExternalStore } from 'react';
-import { isMacOS, isMyGoDesktop, onDesktopEvent } from './bridge';
+import { isLinux, isMyGoDesktop, notWindows, onDesktopEvent } from './bridge';
 
 /* AI 接入: the local HTTP API agents call (internal/service/agent.go).
    This side only shows and switches it; the API itself is Go's. */
@@ -121,8 +121,8 @@ export function maskToken(t: string): string {
 /** The ready-to-paste prompt (Chinese) that teaches an agent the API. */
 export function agentPromptZh(port: number, token: string): string {
   const base = agentBase(port);
-  if (isMacOS()) {
-    return `你现在可以通过本机 HTTP 接口控制正在运行的 MyPlayerGO（macOS 上的视频播放器）。不需要安装任何东西，用 curl 调用即可；接口只在这台电脑上、并且 MyPlayerGO 开着时可用。
+  if (notWindows()) {
+    return `你现在可以通过本机 HTTP 接口控制正在运行的 MyPlayerGO（${isLinux() ? 'Linux' : 'macOS'} 上的视频播放器）。不需要安装任何东西，用 curl 调用即可；接口只在这台电脑上、并且 MyPlayerGO 开着时可用。
 
 接口地址：${base}/api
 令牌：${token}
@@ -188,8 +188,8 @@ Invoke-RestMethod ${base}/api/search -Method Post -Headers $h -ContentType 'appl
 /** The short English prompt. */
 export function agentPromptEn(port: number, token: string): string {
   const base = agentBase(port);
-  if (isMacOS()) {
-    return `You can control MyPlayerGO, a video player running on this Mac, through a local HTTP API. Nothing to install: use curl. It only answers on this Mac while MyPlayerGO is open.
+  if (notWindows()) {
+    return `You can control MyPlayerGO, a video player running on this ${isLinux() ? 'computer' : 'Mac'}, through a local HTTP API. Nothing to install: use curl. It only answers on this ${isLinux() ? 'computer' : 'Mac'} while MyPlayerGO is open.
 
 Base URL: ${base}/api
 Token: ${token}
@@ -218,5 +218,5 @@ Rules: ask the user before destructive actions (clear history, reset settings); 
 
 /** A one-line test the user can paste into a terminal. */
 export function agentCurlTest(port: number, token: string): string {
-  return `${isMacOS() ? 'curl' : 'curl.exe'} -s -H "Authorization: Bearer ${token}" ${agentBase(port)}/api/status`;
+  return `${notWindows() ? 'curl' : 'curl.exe'} -s -H "Authorization: Bearer ${token}" ${agentBase(port)}/api/status`;
 }

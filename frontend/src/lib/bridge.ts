@@ -160,6 +160,22 @@ export function isMacOS(): boolean {
   return typeof navigator !== 'undefined' && /mac/i.test(navigator.platform || navigator.userAgent);
 }
 
+export function isLinux(): boolean {
+  return getDesktopPlatform() === 'linux';
+}
+
+/** Linux without an HDR screen: what needs one is not shown. The app says so
+ * in its pages' addresses (cmd/myplayergo/platform_linux.go). */
+export function noHdrOutput(): boolean {
+  const q = new URLSearchParams(window.location.search);
+  return isLinux() && q.get('hdr') !== '1' && q.get('unified') !== '1';
+}
+
+/** macOS or Linux: what only Windows has (RTX features, d3d11, file association) is not shown. */
+export function notWindows(): boolean {
+  return isMacOS() || isLinux();
+}
+
 /** Formats a primary shortcut label ("⌘K" on macOS, "Ctrl K" elsewhere). */
 export function modKbd(key: string): string {
   return isMacOS() ? `⌘${key}` : `Ctrl ${key}`;

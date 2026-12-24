@@ -59,6 +59,9 @@ type UpdateState struct {
 	// InstallAfter: the download was asked for by 下载并安装, so the app
 	// restarts into the new version once it is verified.
 	InstallAfter bool `json:"installAfter,omitempty"`
+	// SelfUpdate: this copy can install updates at all (the Linux page shows
+	// 自动下载更新 only then).
+	SelfUpdate bool `json:"selfUpdate,omitempty"`
 }
 
 // UpdateEvent carries every change of the update state to the pages.
@@ -115,7 +118,7 @@ var (
 func (a *AppAPI) updater() *updater {
 	updOnce.Do(func() {
 		var base string
-		if runtime.GOOS == "darwin" {
+		if runtime.GOOS != "windows" {
 			if c, err := os.UserCacheDir(); err == nil && c != "" {
 				base = c
 			}
@@ -129,7 +132,7 @@ func (a *AppAPI) updater() *updater {
 		switch runtime.GOOS {
 		case "windows":
 			canInstall = appLayout.Installed && buildinfo.IsRelease()
-		case "darwin":
+		case "darwin", "linux": // on Linux the AppImage, not a package
 			canInstall = buildinfo.IsRelease() && update.CanSelfUpdate()
 		}
 		hc := extHTTPClient() // through the system's proxy
@@ -143,7 +146,7 @@ func (a *AppAPI) updater() *updater {
 			dir:        dir,
 			canInstall: canInstall,
 		}
-		u.st = UpdateState{Phase: "idle", Current: buildinfo.Version, AutoDownload: u.autoDownload(), CheckedAt: u.lastChecked().UnixMilli()}
+		u.st = UpdateState{Phase: "idle", Current: buildinfo.Version, AutoDownload: u.autoDownload(), SelfUpdate: canInstall, CheckedAt: u.lastChecked().UnixMilli()}
 		if u.st.CheckedAt < 0 {
 			u.st.CheckedAt = 0
 		}
@@ -275,7 +278,7 @@ func (u *updater) restore() {
 			if !update.Newer(v, cur) {
 				_ = os.Remove(p)
 			}
-		case strings.HasPrefix(name, "MyPlayerGO-") && (strings.Contains(name, "-windows-") || strings.Contains(name, "-macos-")):
+		case strings.HasPrefix(name, "MyPlayerGO-") && (strings.Contains(name, "-windows-") || strings.Contains(name, "-macos-") || strings.Contains(name, "-linux-")):
 			v := strings.TrimPrefix(name, "MyPlayerGO-")
 			if i := strings.IndexAny(v, "-"); i > 0 {
 				v = v[:i]

@@ -118,7 +118,13 @@ func (a *AppAPI) onMpvOSD(w, h int) {
 	ps := a.playerShell()
 	ps.mu.Lock()
 	on, g, cw, ch := ps.curtainOn, ps.curtainGen, int(ps.curtainW), int(ps.curtainH)
+	host := ps.host
 	ps.mu.Unlock()
+	if on && host != nil && runtime.GOOS == "linux" {
+		// The window's shadow comes and goes a moment after its size.
+		hw, hh := host.Size()
+		cw, ch = int(hw), int(hh)
+	}
 	if on && abs(w-cw) <= 2 && abs(h-ch) <= 2 {
 		// mpv reports the size as it reconfigures; its first frame at it
 		// follows within a frame or two.
@@ -196,11 +202,14 @@ func (a *AppAPI) ensurePlayerWindow(title string) (*mygo.Window, *winx.VideoHost
 		TitleBarStyle:   mygo.TitleBarHidden,
 		TitleBarHeight:  playerTitleBarHeight,
 		BackgroundColor: "#0b0b0d",
-		StateKey:        "player",
+		StateKey:        WindowKey("player"),
+		Transparent:     playerTransparent,
+		Hidden:          playerHidden,
 	})
 	// Windows' own caption buttons (with Windows 11's snap layouts), dark to
 	// match the player's bar whatever the system theme.
-	w.SetWindowButtonsTheme(mygo.ThemeDark)
+	windowButtonsTheme(w, mygo.ThemeDark)
+	roundWindow(w, "player", playerTitleBarHeight)
 
 	var host *winx.VideoHost
 	var herr error
@@ -226,6 +235,7 @@ func (a *AppAPI) ensurePlayerWindow(title string) (*mygo.Window, *winx.VideoHost
 			Hidden:          true,
 			BackgroundColor: "#00000000",
 		})
+		overlayMade(overlay)
 	}
 
 	ps.mu.Lock()
@@ -241,6 +251,9 @@ func (a *AppAPI) ensurePlayerWindow(title string) (*mygo.Window, *winx.VideoHost
 	in := ps.insets
 	ps.mu.Unlock()
 	host.SetInsets(in)
+	if playerHidden {
+		w.Show()
+	}
 	if !playerNeedsOverlay {
 		stopFS := winx.ObserveFullScreen(w.NativeHandle(), a.onPlayerFullscreenPhase)
 		ps.mu.Lock()
@@ -302,6 +315,16 @@ func (a *AppAPI) ensurePlayerWindow(title string) (*mygo.Window, *winx.VideoHost
 	w.OnFileDrop(dropHandler)
 	if overlay != nil {
 		overlay.OnFileDrop(dropHandler)
+	}
+	if runtime.GOOS == "linux" && w.IsFullScreen() {
+		// Restored in full screen, as it was closed: that may have been
+		// before the handlers above were there.
+		ps.mu.Lock()
+		known := ps.fullscreen
+		ps.mu.Unlock()
+		if !known {
+			a.onPlayerFullscreen(true)
+		}
 	}
 	return w, host, nil
 }
@@ -427,6 +450,7 @@ func (a *AppAPI) applyPopupLayer() {
 	}
 	a.placePopupLayer()
 	if prev == "off" || prev == "" {
+		beforeOverlayShows(overlay)
 		overlay.ShowInactive()
 	}
 }
@@ -440,7 +464,7 @@ func (a *AppAPI) placePopupLayer() {
 	if fs || mode == "off" || mode == "" || w == nil || overlay == nil || overlay.IsDestroyed() {
 		return
 	}
-	cb := w.ContentBounds()
+	cb := pageBounds(w)
 	r := mygo.Rectangle{
 		X:      cb.X + int(in.Left),
 		Y:      cb.Y + int(in.Top),
@@ -516,7 +540,7 @@ func (a *AppAPI) onPlayerClosed(w *mygo.Window) {
 			mygo.RunOnMain(mygo.App.Quit)
 		}
 	}
-	if a.store.ReadOnly && playerNeedsOverlay {
+	if a.store.ReadOnly && (playerNeedsOverlay || runtime.GOOS == "linux") {
 		work()
 		return
 	}
@@ -594,6 +618,9 @@ func (a *AppAPI) onPlayerFullscreenPhase(phase string) {
 
 func (a *AppAPI) onPlayerFullscreen(on bool) {
 	if !playerNeedsOverlay {
+		if runtime.GOOS == "linux" { // GTK tells only when it is done
+			a.onPlayerFullscreenPhase(map[bool]string{true: "did-enter", false: "did-exit"}[on])
+		}
 		// macOS updates layout, insets, and blur via onPlayerFullscreenPhase
 		// at will-enter / will-exit so the transition never flips at the end.
 		if s := a.mpv.Snapshot(); s.Running {
@@ -621,7 +648,7 @@ func (a *AppAPI) onPlayerFullscreen(on bool) {
 	}
 	if overlay != nil && !overlay.IsDestroyed() && w != nil {
 		if on {
-			overlay.SetBounds(w.Bounds())
+			overlay.SetBounds(fullScreenBounds(w))
 			overlay.Show()
 			overlay.Focus()
 		} else {
@@ -714,6 +741,9 @@ func (a *AppAPI) emitNowPlaying(s mpv.LiveSnapshot) {
 		a.lastNowPlayingAt = time.Now()
 	}
 	a.mu.Unlock()
+	if np.Running != last.Running && trayMenuChanged != nil {
+		go mygo.RunOnMain(trayMenuChanged) // its 回到播放 item
+	}
 	if due {
 		a.instanceNotify(np) // an extra player reports to the main process (instance_link.go)
 	}
@@ -1164,6 +1194,11 @@ type ScreenshotResult struct {
 
 // userPicturesDir is the user's Pictures folder.
 func userPicturesDir() string {
+	if runtime.GOOS == "linux" { // by its own name (~/图片)
+		if p, err := mygo.App.Path(mygo.PathPictures); err == nil && p != "" {
+			return p
+		}
+	}
 	if runtime.GOOS != "windows" {
 		if h, err := os.UserHomeDir(); err == nil && h != "" {
 			return filepath.Join(h, "Pictures")
@@ -1173,7 +1208,7 @@ func userPicturesDir() string {
 	return filepath.Join(os.Getenv("USERPROFILE"), "Pictures")
 }
 
-// defaultShotDir is Pictures\MyPlayerGO (~/Pictures/MyPlayerGO on macOS).
+// defaultShotDir is Pictures\MyPlayerGO (~/Pictures/MyPlayerGO on macOS and Linux).
 func defaultShotDir() string {
 	return filepath.Join(userPicturesDir(), "MyPlayerGO")
 }

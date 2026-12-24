@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppStore';
 import { useT } from '../i18n';
-import { desktopBridge, isMacOS } from '../lib/bridge';
+import { desktopBridge, isLinux, isMacOS } from '../lib/bridge';
 import { Sheet } from './ui/Overlay';
 import { Button, IconButton, TextField } from './ui/Primitives';
 import { Icon } from './icons/Icon';
@@ -62,7 +62,7 @@ export const AddShortcutModal: React.FC<ModalProps> = ({ open, onClose }) => {
           mono
           data-autofocus
           value={path}
-          placeholder={t(isMacOS() ? 'mount.folderPlaceholderMac' : 'mount.folderPlaceholder')}
+          placeholder={t(isMacOS() ? 'mount.folderPlaceholderMac' : isLinux() ? 'mount.folderPlaceholderLinux' : 'mount.folderPlaceholder')}
           onChange={(e) => setPath(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && submit()}
           trailing={

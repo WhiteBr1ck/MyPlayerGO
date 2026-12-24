@@ -238,6 +238,29 @@ func TestMatchMacAsset(t *testing.T) {
 	}
 }
 
+func TestMatchLinuxAsset(t *testing.T) {
+	for _, c := range []struct {
+		name, arch string
+		want       int
+	}{
+		{"MyPlayerGO-1.2.3-linux-x64.AppImage", "amd64", 2},
+		{"MyPlayerGO-1.2.3-linux-x64.AppImage", "arm64", 0},
+		{"MyPlayerGO-1.2.3-linux-x64.deb", "amd64", 0},
+		{"MyPlayerGO-1.2.2-linux-x64.AppImage", "amd64", 0},
+		{"MyPlayerGO-1.2.3-linux-x64.AppImage.sha256", "amd64", 0},
+		{"MyPlayerGO-1.2.3-windows-x64-setup.exe", "amd64", 0},
+	} {
+		if got := matchAsset(c.name, "1.2.3", "linux", c.arch); got != c.want {
+			t.Errorf("%s on %s: %d", c.name, c.arch, got)
+		}
+	}
+	for _, goos := range []string{"windows", "darwin"} {
+		if matchAsset("MyPlayerGO-1.2.3-linux-x64.AppImage", "1.2.3", goos, "amd64") != 0 {
+			t.Errorf("%s takes the AppImage", goos)
+		}
+	}
+}
+
 func TestNativeArchRosetta(t *testing.T) {
 	yes := func() bool { return true }
 	no := func() bool { return false }

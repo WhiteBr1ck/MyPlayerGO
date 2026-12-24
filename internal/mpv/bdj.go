@@ -208,6 +208,8 @@ func DetectBDJ(dataDir, portableRoot, customJavaHome string) BDJStatus {
 					break
 				}
 			}
+		} else if runtime.GOOS == "linux" {
+			roots = []string{"/usr/lib/jvm"}
 		} else {
 			roots = []string{
 				`C:\Program Files\Eclipse Adoptium`,

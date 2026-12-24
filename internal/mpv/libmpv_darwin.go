@@ -398,3 +398,6 @@ func startLibmpv(libPath string, optArgs []string) (mpvProc, error) {
 
 	return inst, nil
 }
+
+// colorspaceHint tells the display about HDR (--target-colorspace-hint).
+const colorspaceHint = "yes"

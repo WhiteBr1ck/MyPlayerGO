@@ -162,11 +162,7 @@ func (a *AppAPI) SetCaptionDark(dark bool) {
 	if w == nil || w.IsDestroyed() {
 		return
 	}
-	if dark {
-		w.SetWindowButtonsTheme(mygo.ThemeDark)
-	} else {
-		w.SetWindowButtonsTheme(mygo.ThemeSystem)
-	}
+	captionTheme(w, mygo.ThemeSystem, dark)
 }
 
 // MSPerson returns an actor's or a director's page.

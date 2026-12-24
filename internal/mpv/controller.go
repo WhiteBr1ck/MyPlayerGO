@@ -684,7 +684,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 	}
 	args = append(args, gpuAPIArgs()...)
 	args = append(args,
-		"--target-colorspace-hint=yes",
+		"--target-colorspace-hint="+colorspaceHint,
 		"--hwdec="+hwdecArg(st.Settings.HwdecMode),
 		"--osc=no",
 		"--osd-bar=no",
@@ -728,7 +728,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 		}
 	}
 	if wid != 0 {
-		args = append(args, fmt.Sprintf("--wid=%d", int64(wid)))
+		args = append(args, windowArgs(wid)...)
 	} else {
 		args = append(args, "--autofit=78%")
 	}
@@ -850,7 +850,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 		if runtime.GOOS == "windows" {
 			env = mergeEnv(env, nvidiaInterpEnv(c.dataDir(), env))
 		}
-		cmd.Env = env
+		cmd.Env = mergeEnv(env, windowEnv(wid))
 		sysproc.Background(cmd, wid != 0, 0)
 		if err := cmd.Start(); err != nil {
 			cleanup()

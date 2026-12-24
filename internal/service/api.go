@@ -139,6 +139,7 @@ func (a *AppAPI) SetMainWindow(w *mygo.Window) {
 	a.mu.Lock()
 	a.mainWin = w
 	a.mu.Unlock()
+	libraryWindowMade(w)
 }
 
 func (a *AppAPI) GetState() BackendStatePayload {
@@ -214,10 +215,7 @@ func (a *AppAPI) SetTheme(theme string) {
 	a.mu.Unlock()
 	if mw != nil {
 		// A film's dark page keeps its light buttons.
-		if a.captionDark.Load() {
-			src = mygo.ThemeDark
-		}
-		mw.SetWindowButtonsTheme(src)
+		captionTheme(mw, src, a.captionDark.Load())
 	}
 	// The music screen follows the theme (also the OS theme, under 系统:
 	// the library page calls this again when it changes).
@@ -789,9 +787,14 @@ func (a *AppAPI) ExportConfig() (string, error) {
 	mw := a.mainWin
 	a.mu.Unlock()
 	dir := a.store.PortableRoot
-	if runtime.GOOS == "darwin" {
+	switch runtime.GOOS {
+	case "darwin":
 		if h, err := os.UserHomeDir(); err == nil && h != "" {
 			dir = filepath.Join(h, "Desktop")
+		}
+	case "linux": // the program folder is read-only
+		if d, err := mygo.App.Path(mygo.PathDocuments); err == nil {
+			dir = d
 		}
 	}
 	outPath, err := mygo.Dialog.Save(mygo.SaveDialogOptions{

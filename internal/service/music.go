@@ -604,8 +604,8 @@ func (a *AppAPI) PlayerCaptionTheme(theme string) {
 		return
 	}
 	if theme == "light" {
-		w.SetWindowButtonsTheme(mygo.ThemeLight)
+		windowButtonsTheme(w, mygo.ThemeLight)
 	} else {
-		w.SetWindowButtonsTheme(mygo.ThemeDark)
+		windowButtonsTheme(w, mygo.ThemeDark)
 	}
 }

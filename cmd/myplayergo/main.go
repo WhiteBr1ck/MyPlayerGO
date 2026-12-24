@@ -51,6 +51,9 @@ func main() {
 	if code, ok := runCommand(os.Args[1:]); ok {
 		os.Exit(code)
 	}
+	if !prepareSystem() {
+		os.Exit(1)
+	}
 	// A relaunch (an update, a data move) inherits the variable already set.
 	if prev := os.Getenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"); !strings.Contains(prev, webviewArguments) {
 		os.Setenv("WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", strings.TrimSpace(prev+" "+webviewArguments))
@@ -169,15 +172,15 @@ func main() {
 		theme := service.BootTheme(st.Snapshot().Settings.Theme)
 		opts := mygo.WindowOptions{
 			Title:           "MyPlayerGO",
-			URL:             "/?theme=" + theme,
+			URL:             "/?theme=" + theme + pageOptions(),
 			Width:           1320,
 			Height:          840,
 			MinWidth:        960,
 			MinHeight:       620,
 			TitleBarStyle:   mygo.TitleBarHidden,
-			TitleBarHeight:  46,
+			TitleBarHeight:  service.LibraryTitleBar,
 			BackgroundColor: service.WindowBackground(theme),
-			StateKey:        "main",
+			StateKey:        service.WindowKey("main"),
 			// Shown once the page has painted (OnReadyToShow below).
 			Hidden: true,
 		}
@@ -197,6 +200,7 @@ func main() {
 		var shown sync.Once
 		show := func() { shown.Do(win.Show) }
 		win.OnReadyToShow(show)
+		repaintShown(win)
 		time.AfterFunc(3*time.Second, show)
 
 		win.OnFileDrop(func(e *mygo.FileDropEvent) {
@@ -253,13 +257,15 @@ func main() {
 		if standaloneMode {
 			// Opened from a file: only the player, no library window.
 			go func() {
-				_, _ = api.PlayMedia(mpv.PlayRequest{
+				if _, err := api.PlayMedia(mpv.PlayRequest{
 					Path:       directFile,
 					Title:      filepath.Base(directFile),
 					ServerID:   "local",
 					MediaID:    "file:" + directFile,
 					Standalone: true,
-				})
+				}); err != nil {
+					log.Print("playing the file failed: ", err)
+				}
 			}()
 			return
 		}

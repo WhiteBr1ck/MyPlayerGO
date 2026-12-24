@@ -2,7 +2,7 @@ import React, { useEffect, useReducer, useRef, useState } from 'react';
 import { useApp } from '../context/AppStore';
 import { LOCALE_OPTIONS, profileNameLabel, useT, type Locale } from '../i18n';
 import { useBack } from '../lib/back';
-import { isMyGoDesktop } from '../lib/bridge';
+import { isLinux, isMyGoDesktop } from '../lib/bridge';
 import { usePresence } from './ui/Overlay';
 import { Button } from './ui/Primitives';
 import { Select } from './ui/Select';
@@ -242,7 +242,7 @@ const Onboarding: React.FC<{ open: boolean; onFinish: () => void }> = ({ open, o
     <div className="onb fixed inset-0 z-[150]" data-state={state} role="dialog" aria-modal="true" aria-label={t('onboarding.title')}>
       <div className="app-drag absolute inset-x-0 top-0 h-[58px]" />
       {step !== 'done' && (
-        <div className="app-no-drag absolute top-3.5" style={{ right: isMyGoDesktop() ? 'max(20px, calc(var(--mygo-titlebar-inset-right, 138px) + 12px))' : 20 }}>
+        <div className={`app-no-drag absolute ${isLinux() ? 'top-2 flex h-[58px] items-center' : 'top-3.5'}`} style={{ right: isMyGoDesktop() ? 'max(20px, calc(var(--mygo-titlebar-inset-right, 138px) + 12px))' : 20 }}>
           <Button variant="ghost" size="sm" onClick={onFinish}>
             {t('onboarding.skip')}
           </Button>

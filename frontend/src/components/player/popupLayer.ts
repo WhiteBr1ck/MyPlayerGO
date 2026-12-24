@@ -121,8 +121,9 @@ export function popupChannel(): BroadcastChannel | null {
 export function useViewport(): { w: number; h: number } {
   const [v, setV] = useState(() => ({ w: window.innerWidth, h: window.innerHeight }));
   useEffect(() => {
-    const on = () => setV({ w: window.innerWidth, h: window.innerHeight });
+    const on = () => setV((o) => (o.w === window.innerWidth && o.h === window.innerHeight ? o : { w: window.innerWidth, h: window.innerHeight }));
     window.addEventListener('resize', on);
+    on(); // resized since the first render, before anyone listened
     return () => window.removeEventListener('resize', on);
   }, []);
   return v;

@@ -45,6 +45,10 @@ var enUS = map[string]string{
 	"winx.appDesc":   "High-quality local and NAS media player",
 	"winx.audioType": "MyPlayerGO Audio",
 
+	// Linux: what the system lacks
+	"linux.needWebKit": "WebKitGTK 4.1 is missing. Install it first:\nDebian, Ubuntu: libwebkit2gtk-4.1-0\nFedora: webkit2gtk4.1\nArch: webkit2gtk-4.1\nopenSUSE: libwebkit2gtk-4_1-0",
+	"linux.needX11":    "MyPlayerGO needs X11 or XWayland",
+
 	// About: updates and the data folder
 	"svc.update.downloadFailed": "The download didn't finish. Try again later",
 	"svc.update.checksumFailed": "The downloaded file is incomplete. Try again",
@@ -143,6 +147,7 @@ var enUS = map[string]string{
 	"svc.err.noDiscPlaying":         "No disc is currently playing",
 	"svc.err.revealLocalOnly":       "Only local files can be revealed in Explorer",
 	"svc.err.revealLocalOnlyFinder": "Only local files can be revealed in Finder",
+	"svc.err.revealLocalOnlyFiles":  "Only files on this computer can be shown in the file manager",
 	"svc.err.speedCancelled":        "Speed test cancelled",
 	"svc.err.speedTooSmall":         "File is too small for a speed test",
 	"svc.err.serverHttp":            "Server returned HTTP %d",

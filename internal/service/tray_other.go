@@ -1,4 +1,4 @@
-//go:build !darwin
+//go:build !darwin && !linux
 
 package service
 
@@ -13,4 +13,7 @@ var trayPNG []byte
 const (
 	trayIconIsTemplate     = false
 	trayLeftClickOpensMenu = false
+	trayHasMenu            = false
 )
+
+func trayShown() bool { return true }
