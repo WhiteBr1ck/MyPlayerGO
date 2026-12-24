@@ -9,7 +9,7 @@ import type {
   SoftwareSettings,
   SubtitleStyleSettings,
 } from '../types/app';
-import type { MusicInfo } from '../lib/bridge';
+import type { MusicInfo, SongLyrics } from '../lib/bridge';
 
 export const INITIAL_SERVERS: MountServer[] = [
   {
@@ -1022,6 +1022,30 @@ const MOCK_COVER =
 export const MOCK_MUSIC: Record<string, MusicInfo> = {
   'm-song': { key: 'm-song', title: '夜航', artist: '林间四重奏', album: '夜航', year: 2021, track: 3, trackTotal: 9, coverUrl: MOCK_COVER, coverSource: 'embedded', bitDepth: 24, sampleRate: 96000 },
   'm-song-bare': { key: 'm-song-bare', title: 'Blue in Green', artist: 'Miles Davis', album: 'Kind of Blue', year: 1959, track: 3, trackTotal: 5, sampleRate: 44100 },
+};
+
+/** The preview's lyrics: timed with a translation, and plain. */
+export const MOCK_LYRICS: Record<string, SongLyrics> = {
+  'm-song': {
+    key: 'm-song',
+    source: 'file',
+    synced: true,
+    lines: [
+      { at: 36, text: '码头的灯一盏盏熄灭', sub: 'One by one the harbour lights go out' },
+      { at: 42, text: '我们沿着潮水出发', sub: 'We leave along the tide' },
+      { at: 48.5, text: '风把昨天吹得很远', sub: 'The wind has blown yesterday far away' },
+      { at: 54, text: '只剩船舷低低的回答' },
+      { at: 60, text: '' },
+      { at: 66, text: '夜航的人不需要方向', sub: 'Who sails by night needs no direction' },
+      { at: 72, text: '星星会自己排成行', sub: 'The stars line up on their own' },
+      { at: 79, text: '你说天亮以前的海', sub: 'You said the sea before the dawn' },
+      { at: 85, text: '是世界最安静的地方，安静得能听见彼此还没说出口的话', sub: 'Is the quietest place in the world' },
+      { at: 94, text: '慢慢地 慢慢地', sub: 'Slowly, slowly' },
+      { at: 99, text: '把歌唱给还醒着的人', sub: 'Sing for those who are still awake' },
+      { at: 105, text: '慢慢地 慢慢地', sub: 'Slowly, slowly' },
+      { at: 110, text: '把灯留给要回家的船', sub: 'Leave a light for the ships going home' },
+    ],
+  },
 };
 
 export function formatDuration(seconds: number): string {

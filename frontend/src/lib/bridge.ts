@@ -76,6 +76,21 @@ export interface RemoteAccount {
   hasPassword?: boolean;
 }
 
+/** One line of a song's words; sub is its translation. No text: a break. */
+export interface LyricLine {
+  at: number;
+  text: string;
+  sub?: string;
+}
+
+/** The playing song's words (PlayerLyrics); source '' = none found. */
+export interface SongLyrics {
+  key: string;
+  source: '' | 'file' | 'tag' | 'online';
+  synced: boolean;
+  lines: LyricLine[];
+}
+
 export interface MusicInfo {
   key: string;
   title: string;
@@ -297,6 +312,8 @@ export interface PlayerPrefs {
   theme?: 'light' | 'dark';
   /** 快捷键: the user's player shortcut bindings. */
   playerKeys?: Record<string, string[]>;
+  /** The music screen shows the song's words. */
+  lyrics?: boolean;
 }
 
 /** Where the film data comes from ('' = the source's own address). */
@@ -574,6 +591,8 @@ export const desktopBridge = {
   playerThumbnailNear: (sec: number) => rpc<string>('PlayerThumbnailNear', sec),
   playerPreviewEnabled: () => rpc<boolean>('PlayerPreviewEnabled'),
   /** The playing music file's tags and cover (read once per file). */
+  playerLyrics: () => rpc<SongLyrics>('PlayerLyrics'),
+  playerSetLyrics: (on: boolean) => rpc<void>('PlayerSetLyrics', on),
   playerMusicInfo: () => rpc<MusicInfo>('PlayerMusicInfo'),
   /** The windowed player's caption buttons: light or dark glyphs. */
   playerCaptionTheme: (theme: 'light' | 'dark') => rpc<void>('PlayerCaptionTheme', theme),

@@ -916,6 +916,9 @@ export interface SoftwareSettings {
   tmdbImageUrl?: string;
   bangumiApiUrl?: string;
   bangumiImageUrl?: string;
+  /** 歌词: hidden on the music screen; not looked for online. */
+  lyricsOff?: boolean;
+  lyricsOnlineOff?: boolean;
   /** 网络代理: '' the system's, 'off', or 'custom', the one at proxyUrl. */
   proxyMode?: '' | 'off' | 'custom';
   proxyUrl?: string;

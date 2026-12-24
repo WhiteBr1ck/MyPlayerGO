@@ -430,6 +430,10 @@ type SoftwareSettings struct {
 	TMDBImageURL    string `json:"tmdbImageUrl,omitempty"`
 	BangumiAPIURL   string `json:"bangumiApiUrl,omitempty"`
 	BangumiImageURL string `json:"bangumiImageUrl,omitempty"`
+	// 歌词: LyricsOff hides them on the music screen, LyricsOnlineOff
+	// doesn't look for them at LRCLIB.
+	LyricsOff       bool `json:"lyricsOff,omitempty"`
+	LyricsOnlineOff bool `json:"lyricsOnlineOff,omitempty"`
 	// 网络代理 (package proxy): "" the system's, "off", or "custom", the one
 	// at ProxyURL.
 	ProxyMode string `json:"proxyMode,omitempty"`

@@ -114,8 +114,6 @@
   flex-direction: column;
   align-items: flex-start;
   text-align: left;
-  pointer-events: auto;
-  user-select: text;
   animation: tt-info-in 700ms var(--ease-out) both 120ms;
 }
 @keyframes tt-info-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
@@ -183,6 +181,63 @@
 .tt-chip[data-hi] { box-shadow: none; background: var(--tt-ink); color: var(--tt-chip-on, #111); }
 .tt-stage[data-tone="dark"] .tt-chip[data-hi] { --tt-chip-on: #141416; }
 .tt-stage[data-tone="light"] .tt-chip[data-hi] { --tt-chip-on: #f6f4f0; }
+
+/* ---------- Lyrics ----------
+   A column of its own between the title and the format: the line being
+   sung in ink, the others faint. Only colours change; the box scrolls. */
+
+.tt-stage[data-lyrics] .tt-unit { width: min(88cqh, 48cqw, 900px); }
+.tt-stage[data-lyrics][data-layer="full"] .tt-unit { width: min(calc((100cqh - 240px) * 1.25), 48cqw, 980px); }
+.tt-stage[data-lyrics] .tt-info { flex: 1 1 0; max-width: 560px; height: min(86cqh, 760px); }
+.tt-stage[data-lyrics][data-layer="full"] .tt-info { max-width: 680px; height: min(calc(100cqh - 220px), 900px); }
+.tt-stage[data-lyrics] .tt-title { flex: none; -webkit-line-clamp: 2; font-size: clamp(22px, 2.4cqw, 38px); }
+.tt-stage[data-lyrics][data-layer="full"] .tt-title { font-size: clamp(24px, 2.5cqw, 48px); }
+.tt-stage[data-lyrics] :is(.tt-artist, .tt-album, .tt-chips) { flex: none; }
+.tt-lyrics {
+  position: relative;
+  flex: 1 1 0;
+  align-self: stretch;
+  min-height: 0;
+  margin-top: clamp(14px, 3cqh, 30px);
+  padding: 8% 0 45%;
+  overflow: hidden auto;
+  scrollbar-width: none;
+  pointer-events: auto;
+  user-select: text;
+  mask-image: linear-gradient(transparent, #000 9%, #000 82%, transparent);
+}
+.tt-lyrics[data-synced] { user-select: none; }
+.tt-line {
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.32em 0;
+  text-align: inherit;
+  color: var(--tt-ink-3);
+  font-size: clamp(17px, 1.75cqw, 27px);
+  line-height: 1.32;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  transition: color 280ms var(--ease-out);
+}
+.tt-stage[data-layer="full"] .tt-line { font-size: clamp(18px, 1.85cqw, 36px); }
+.tt-lyrics:not([data-synced]) .tt-line { min-height: 1em; color: var(--tt-ink-2); font-size: clamp(15px, 1.35cqw, 20px); font-weight: 500; }
+button.tt-line { cursor: pointer; }
+button.tt-line:hover { color: var(--tt-ink-2); }
+.tt-line[data-now], button.tt-line[data-now]:hover { color: var(--tt-ink); }
+.tt-line-sub { display: block; margin-top: 0.12em; font-size: 0.68em; font-weight: 500; opacity: 0.78; }
+/* Under the deck: the words take what is left. */
+@container (max-aspect-ratio: 13/10) {
+  .tt-stage[data-lyrics] .tt-unit { width: min(44cqh, 76cqw, 620px); }
+  .tt-stage[data-lyrics][data-layer="full"] .tt-unit { width: min(calc((100cqh - 200px) * 0.5), 76cqw, 760px); }
+  .tt-stage[data-lyrics] .tt-info,
+  .tt-stage[data-lyrics][data-layer="full"] .tt-info { flex: 1 1 0; width: min(620px, 90cqw); max-width: none; height: auto; min-height: 0; }
+  .tt-stage[data-lyrics] .tt-title { -webkit-line-clamp: 1; }
+  .tt-stage[data-lyrics] .tt-album { display: none; }
+  .tt-line { margin-inline: auto; }
+}
 
 /* ---------- The deck ---------- */
 

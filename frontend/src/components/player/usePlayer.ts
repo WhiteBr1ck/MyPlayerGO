@@ -199,6 +199,8 @@ export interface PlayerController {
   /** Keeps the network speed in the top bar. */
   netSpeedPinned: boolean;
   setNetSpeedPinned: (on: boolean) => void;
+  /** 歌词 on the music screen. */
+  setLyrics: (on: boolean) => void;
   /** The seek steps and keyframe seeking from the settings. */
   prefs: PlayerPrefs;
   /** fit, fill, stretch, original, or a ratio such as 16:9. */
@@ -271,7 +273,7 @@ export const EMPTY_SNAPSHOT: MpvLiveSnapshot = {
 
 const EMPTY_WIN: PlayerWindowState = { fullscreen: false, maximized: false, onTop: false, focused: true };
 
-export const DEFAULT_PREFS: PlayerPrefs = { showNetSpeed: false, screenshotButton: false, seekForwardSec: 10, seekBackSec: 10, keyframeSeek: false, hdrSplash: true, language: 'zh-CN', hideChrome: '3' };
+export const DEFAULT_PREFS: PlayerPrefs = { showNetSpeed: false, screenshotButton: false, seekForwardSec: 10, seekBackSec: 10, keyframeSeek: false, hdrSplash: true, language: 'zh-CN', hideChrome: '3', lyrics: true };
 
 /** The playhead now, interpolated between mpv's updates while playing. */
 export function currentTime(ctl: Pick<PlayerController, 'clock'>): number {
@@ -494,6 +496,10 @@ export function useMpvPlayer(): PlayerController {
         saveSubSoon(next);
       },
       netSpeedPinned,
+      setLyrics: (on) => {
+        setPrefs((p) => ({ ...p, lyrics: on }));
+        void desktopBridge.playerSetLyrics(on).catch(() => {});
+      },
       setNetSpeedPinned: (on) => {
         setNetSpeedPinned(on);
         void desktopBridge.playerShowNetSpeed(on).catch(() => {});
@@ -673,6 +679,7 @@ export function useSimPlayer(d: SimDeps): PlayerController {
     resetSub: () => d.updateSubtitleStyle({ ...DEFAULT_SUBTITLE_STYLE, delayMs: d.subStyle.delayMs }),
     netSpeedPinned: netPinned,
     setNetSpeedPinned: setNetPinned,
+    setLyrics: () => {},
     prefs: DEFAULT_PREFS,
     setAspect,
     setAudioOptions: (device, passthrough, delayMs) => d.updatePlayer({ audioDevice: device, audioPassthrough: passthrough, audioDelayMs: delayMs }),

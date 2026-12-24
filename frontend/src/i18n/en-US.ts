@@ -1736,6 +1736,10 @@ export const enUS = {
     },
     music: {
       side: 'SIDE A',
+      lyrics: 'Lyrics',
+      lyricsOn: 'Lyrics shown',
+      lyricsOff: 'Lyrics hidden',
+      lyricsNone: 'No lyrics found',
       lossless: 'Lossless',
     },
     hdrSplash: {
@@ -1906,6 +1910,8 @@ export const enUS = {
       hideChromeNeverDesc: 'The controls stay on screen in full screen',
       hideChromeSecDesc: 'Hide {sec} s after the pointer stops',
       hideChromeEdgeDesc: 'Show while the pointer is at the top or bottom edge; hide when it leaves',
+      lyricsOnlineLabel: 'Look for Lyrics Online',
+      lyricsOnlineDesc: 'For songs without lyrics of their own, by title and artist, from LRCLIB',
       autoNextLabel: 'Autoplay Next',
       autoNextDesc: 'When a video ends, the next one in the playlist starts',
       musicEndLabel: 'When a Song Ends',

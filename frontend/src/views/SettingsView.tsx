@@ -2152,6 +2152,12 @@ export const SettingsView: React.FC = () => {
                 }
               />
               <SettingRow
+                icon="lyrics"
+                label={tr('settings.playback.lyricsOnlineLabel')}
+                description={tr('settings.playback.lyricsOnlineDesc')}
+                control={<Switch checked={!settings.lyricsOnlineOff} onChange={(on) => updateSettings({ lyricsOnlineOff: !on })} ariaLabel={tr('settings.playback.lyricsOnlineLabel')} />}
+              />
+              <SettingRow
                 icon="fullscreen"
                 label={tr('settings.playback.hideChromeLabel')}
                 description={hideChromeDesc(tr, settings.fullscreenHideChrome ?? '3')}

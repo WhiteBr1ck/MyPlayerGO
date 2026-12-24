@@ -3,6 +3,8 @@ import { desktopBridge, onDesktopEvent, type MusicInfo } from '../../lib/bridge'
 import type { MpvLiveSnapshot, MpvTrack } from '../../types/app';
 import type { PlayerController } from './usePlayer';
 import { Platter, Tonearm, type ArmGeometry, type ArmPose } from './turntableMotion';
+import { LyricsView } from './LyricsView';
+import { useLyrics } from './lyrics';
 import { t, useLocale, useT } from '../../i18n';
 import './turntable.css';
 
@@ -487,6 +489,8 @@ export const MusicStage: React.FC<{ ctl: PlayerController; layer: 'backdrop' | '
   const coverState = useLoadedImage(info?.coverUrl);
   const cover = coverState === 'loading' || coverState === 'none' ? null : coverState;
   const tint = useCoverTint(layer === 'deck' ? null : cover);
+  const lyrics = useLyrics(ctl);
+  const still = useReducedMotion();
   const title = info?.title || s.title;
   const artist = info?.artist || info?.albumArtist || '';
   const chips = useMemo(() => formatChips(info, selectedAudio(s), s.path), [info, s, locale]);
@@ -508,7 +512,7 @@ export const MusicStage: React.FC<{ ctl: PlayerController; layer: 'backdrop' | '
   const album = info?.album || '';
   const year = info?.year ? String(info.year) : '';
   const deck = (
-    <div className="tt-stage" data-tone={tone} data-layer={layer}>
+    <div className="tt-stage" data-tone={tone} data-layer={layer} data-lyrics={lyrics ? true : undefined}>
       <div className="tt-layout">
         <div className="tt-unit">
           <Turntable ctl={ctl} cover={cover} pending={!info || coverState === 'loading'} title={title} artist={artist} />
@@ -532,6 +536,7 @@ export const MusicStage: React.FC<{ ctl: PlayerController; layer: 'backdrop' | '
               {year && <span className="tt-year">{year}</span>}
             </div>
           )}
+          {lyrics && <LyricsView ctl={ctl} lyrics={lyrics} still={still} />}
           <div className="tt-chips">
             {chips.map((c) => (
               <span key={c} className="tt-chip" data-hi={c === TEXT.hiRes || c === TEXT.lossless || undefined}>

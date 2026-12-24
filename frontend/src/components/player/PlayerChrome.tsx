@@ -20,6 +20,7 @@ import { analysisOn, setHdrAnalysis } from './hdrAnalysis';
 import { enhanceActive, useEnhance, useEnhanceSync } from './EnhancePanel';
 import { extList, extState, HDR_ID, useExtensions } from './playerExt';
 import { MusicStage } from './MusicStage';
+import { lyricsMissing } from './lyrics';
 import { LiveBar, handleLiveKey, switchChannel } from './LiveBar';
 import { TicketCue } from '../ticket/TicketCue';
 import { cueHitAt, driveCue, useCue, useCueMaker, useCueRects } from '../ticket/cueState';
@@ -1304,6 +1305,19 @@ export const PlayerChrome: React.FC<{
             </button>
             <MenuButton kind="subtitle" icon="subtitles" label={tr('player.cards.subtitle')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelSubtitle')} open={card?.kind === 'subtitle'} onToggle={toggleCard} />
             {!s.live && !s.audio && <MenuButton kind="danmaku" icon="message" label={tr('danmaku.title')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelDanmaku')} open={card?.kind === 'danmaku'} onToggle={toggleCard} lit={dmOn} />}
+            {s.audio && (
+              <IconButton
+                icon="lyrics"
+                label={tr('player.music.lyrics')}
+                on={ctl.prefs.lyrics !== false && !lyricsMissing(s.path)}
+                onClick={() => {
+                  const on = ctl.prefs.lyrics === false;
+                  if (!on && lyricsMissing(s.path)) return flash(tr('player.music.lyricsNone'), 'lyrics');
+                  ctl.setLyrics(on);
+                  flash(tr(on ? 'player.music.lyricsOn' : 'player.music.lyricsOff'), 'lyrics');
+                }}
+              />
+            )}
             <MenuButton kind="audio" icon="audio-lines" label={tr('player.cards.audio')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelAudio')} open={card?.kind === 'audio'} onToggle={toggleCard} />
           </div>
           <div className={`pod ${overlayLayout ? 'glass' : ''}`}>
@@ -1393,11 +1407,12 @@ export const PlayerChrome: React.FC<{
           onPointerLeave={onRootPointerLeave}
         >
           {surface === 'sim' && <div className="absolute inset-0">{video}</div>}
-          {s.audio && <MusicStage ctl={ctl} layer="full" />}
           {surface !== 'sim' && <DanmakuLayer ctl={ctl} title={chromeShown && !transitioning} />}
           {/* The picture: everything the islands leave free takes the
               clicks (double click, right click, wheel). */}
           <div className="absolute inset-0" onPointerMove={onPicturePointerMove} onPointerDown={onPicturePointerDown} onClick={onPictureClick} onContextMenu={onPictureContext} onWheel={onPictureWheel} />
+          {/* Above that layer: the lyrics take clicks, all else lets them through. */}
+          {s.audio && <MusicStage ctl={ctl} layer="full" />}
           {(s.loading || s.error) && stateCard}
           {centerPop}
           {topBar}
@@ -1424,10 +1439,10 @@ export const PlayerChrome: React.FC<{
         {topBar}
         <div ref={videoBoxRef} className="relative min-h-0 flex-1 overflow-hidden" style={{ background: s.audio || surface === 'unified' ? 'transparent' : '#000' }}>
           {video}
-          {s.audio && !(fullscreen && surface === 'window') && <MusicStage ctl={ctl} layer="deck" />}
           {surface === 'unified' && <DanmakuLayer ctl={ctl} />}
-          {stateCard}
           <div className="absolute inset-0" onPointerMove={onPicturePointerMove} onPointerDown={onPicturePointerDown} onClick={onPictureClick} onContextMenu={onPictureContext} onWheel={onPictureWheel} />
+          {s.audio && !(fullscreen && surface === 'window') && <MusicStage ctl={ctl} layer="deck" />}
+          {stateCard}
           {!remote && <StatsOverlay open={statsOn} top={TOP_H + 12} left={12} kbd={primaryKbd(ctl.prefs.playerKeys, 'statsOverlay')} />}
           {!remote && <HdrSplash format={splash} playKey={s.path} motion="full" compact />}
           {!remote && <TicketCue path={s.path} surface="local" />}

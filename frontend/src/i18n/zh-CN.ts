@@ -1735,6 +1735,10 @@ export const zhCN = {
     },
     music: {
       side: 'A 面',
+      lyrics: '歌词',
+      lyricsOn: '显示歌词',
+      lyricsOff: '隐藏歌词',
+      lyricsNone: '没有找到歌词',
       lossless: '无损',
     },
     hdrSplash: {
@@ -1905,6 +1909,8 @@ export const zhCN = {
       hideChromeNeverDesc: '全屏时播放控制一直显示',
       hideChromeSecDesc: '指针停下 {sec} 秒后隐藏',
       hideChromeEdgeDesc: '指针移到画面顶部或底部时显示，移开即隐藏',
+      lyricsOnlineLabel: '联网查找歌词',
+      lyricsOnlineDesc: '歌曲没有自带歌词时，用歌名和歌手从 LRCLIB 查找',
       autoNextLabel: '自动播放下一个',
       autoNextDesc: '视频播完后接着播放列表里的下一个',
       musicEndLabel: '歌曲播完后',
