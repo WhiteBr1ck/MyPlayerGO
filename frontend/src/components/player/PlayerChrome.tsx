@@ -1394,7 +1394,7 @@ export const PlayerChrome: React.FC<{
         >
           {surface === 'sim' && <div className="absolute inset-0">{video}</div>}
           {s.audio && <MusicStage ctl={ctl} layer="full" />}
-          {surface !== 'sim' && <DanmakuLayer ctl={ctl} />}
+          {surface !== 'sim' && <DanmakuLayer ctl={ctl} title={chromeShown && !transitioning} />}
           {/* The picture: everything the islands leave free takes the
               clicks (double click, right click, wheel). */}
           <div className="absolute inset-0" onPointerMove={onPicturePointerMove} onPointerDown={onPicturePointerDown} onClick={onPictureClick} onContextMenu={onPictureContext} onWheel={onPictureWheel} />

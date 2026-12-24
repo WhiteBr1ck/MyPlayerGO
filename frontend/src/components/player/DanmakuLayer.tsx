@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { desktopBridge } from '../../lib/bridge';
 import { useTicker, type PlayerController } from './usePlayer';
 import './danmaku.css';
@@ -8,8 +8,9 @@ import { clockState, danmakuShows, DanmakuEngine, useDanmaku } from './danmaku';
  * 弹幕 over the picture. Drawn by whichever page lies over it: the popup
  * layer while the player is windowed, the full-screen controls, or the
  * player's one page on macOS. Takes no mouse, lies under everything else.
+ * title: the full-screen title shows; the comments fade out around it.
  */
-export const DanmakuLayer: React.FC<{ ctl: PlayerController; top?: number; bottom?: number }> = ({ ctl, top = 0, bottom = 0 }) => {
+export const DanmakuLayer: React.FC<{ ctl: PlayerController; top?: number; bottom?: number; title?: boolean }> = ({ ctl, top = 0, bottom = 0, title = false }) => {
   const st = useDanmaku();
   const box = useRef<HTMLDivElement | null>(null);
   const engine = useRef<DanmakuEngine | null>(null);
@@ -57,6 +58,28 @@ export const DanmakuLayer: React.FC<{ ctl: PlayerController; top?: number; botto
     engine.current?.tick(c.now - offset.current, c.running, c.rate);
   }, show);
 
+  // The corner the title takes. Kept until the comments are back in it, then
+  // the mask goes: it costs a little with every frame.
+  const [corner, setCorner] = useState<{ w: number; h: number } | null>(null);
+  useEffect(() => {
+    if (!show) return;
+    if (!title) {
+      const timer = window.setTimeout(() => setCorner(null), 400);
+      return () => window.clearTimeout(timer);
+    }
+    const el = document.querySelector<HTMLElement>('.fs-title');
+    if (!el) return;
+    const measure = () => {
+      const r = el.getBoundingClientRect();
+      const l = box.current?.getBoundingClientRect();
+      if (l && r.width > 2) setCorner({ w: Math.round(r.right - l.left) + 16, h: Math.round(r.bottom - l.top) });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [show, title]);
+
   if (!show) return null;
-  return <div ref={box} className="dm-layer" style={{ top, bottom }} aria-hidden="true" />;
+  return <div ref={box} className="dm-layer" data-corner={corner ? (title ? 'clear' : 'back') : undefined} style={{ top, bottom, '--dm-w': `${corner?.w ?? 0}px`, '--dm-h': `${corner?.h ?? 0}px` } as React.CSSProperties} aria-hidden="true" />;
 };
