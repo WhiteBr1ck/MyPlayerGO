@@ -19,12 +19,26 @@ import (
 
 // Jellyfin and Emby share the MediaBrowser API.
 
-var mbAuthHeader = func() string {
-	if runtime.GOOS == "darwin" {
-		return `MediaBrowser Client="MyPlayerGO", Device="macOS", DeviceId="myplayergo-macos", Version="1.0.0"`
+var mbAuthHeader = mbDevice("")
+
+// SetDevice tells the servers this computer from the user's others by id: a
+// server keeps one session for a device, and two computers signed in as the
+// same one end each other's. To be called before the first request.
+func SetDevice(id string) { mbAuthHeader = mbDevice(id) }
+
+func mbDevice(id string) string {
+	name, dev := "Windows", "myplayergo-windows"
+	switch runtime.GOOS {
+	case "darwin":
+		name, dev = "macOS", "myplayergo-macos"
+	case "linux":
+		name, dev = "Linux", "myplayergo-linux"
 	}
-	return `MediaBrowser Client="MyPlayerGO", Device="Windows", DeviceId="myplayergo-windows", Version="1.0.0"`
-}()
+	if id != "" {
+		dev += "-" + id
+	}
+	return fmt.Sprintf(`MediaBrowser Client="MyPlayerGO", Device="%s", DeviceId="%s", Version="1.0.0"`, name, dev)
+}
 
 type mbSession struct {
 	token  string

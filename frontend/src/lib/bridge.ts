@@ -283,6 +283,14 @@ export interface PlayerPrefs {
   playerKeys?: Record<string, string[]>;
 }
 
+/** Where the film data comes from ('' = the source's own address). */
+export interface MetaMirrors {
+  tmdbApi: string;
+  tmdbImage: string;
+  bangumiApi: string;
+  bangumiImage: string;
+}
+
 /** How much a media server holds. */
 export interface MSCounts {
   movies: number;
@@ -384,6 +392,12 @@ export const desktopBridge = {
   metaApply: (key: string, source: string, kind: string, id: number, season: number, episode: number) => rpc<MetaView>('MetaApply', key, source || 'tmdb', kind, id, season, episode),
   metaProviders: () => rpc<MetaProvider[]>('MetaProviders'),
   metaForget: (key: string) => rpc<void>('MetaForget', key),
+  metaCancel: (key: string) => rpc<void>('MetaCancel', key),
+  /** Checks and keeps the addresses; the errors by field (then none is kept). */
+  metaSetMirrors: (m: MetaMirrors) => rpc<Partial<MetaMirrors>>('MetaSetMirrors', m),
+  mpvSetLeveling: (mode: string) => rpc<void>('MpvSetLeveling', mode),
+  playerLoopAB: (from: number, to: number) => rpc<void>('PlayerLoopAB', from, to),
+  playerSleep: (minutes: number) => rpc<void>('PlayerSleep', minutes),
   metaTestKey: (key: string) => rpc<void>('MetaTestKey', key),
   metaCacheInfo: () => rpc<{ bytes: number; files: number }>('MetaCacheInfo'),
   metaClear: () => rpc<void>('MetaClear'),

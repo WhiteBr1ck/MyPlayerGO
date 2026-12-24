@@ -29,6 +29,7 @@ func (a *AppAPI) setupPlex() {
 		}
 	}
 	vfs.SetPlexClientID(id)
+	vfs.SetDevice(dmHash(id)[:12])
 	vfs.PlexFavorites = func(serverID string) []string {
 		var out []string
 		prefix := serverID + "|"

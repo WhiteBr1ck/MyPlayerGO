@@ -41,7 +41,8 @@ export interface ShortcutAction {
     | 'settings.shortcuts.mediaInfo'
     | 'settings.shortcuts.danmaku'
     | 'settings.shortcuts.hdrAnalysis'
-    | 'settings.shortcuts.videoStats';
+    | 'settings.shortcuts.videoStats'
+    | 'settings.shortcuts.loopAB';
   defaults: string[];
 }
 
@@ -59,6 +60,7 @@ export const PLAYER_ACTIONS: ShortcutAction[] = [
   { id: 'chapterNext', group: 'playback', labelKey: 'settings.shortcuts.nextChapter', defaults: ['PageDown', 'n'] },
   { id: 'prevFile', group: 'playback', labelKey: 'settings.shortcuts.prevFile', defaults: ['Shift+p'] },
   { id: 'nextFile', group: 'playback', labelKey: 'settings.shortcuts.nextFile', defaults: ['Shift+n'] },
+  { id: 'loopAB', group: 'playback', labelKey: 'settings.shortcuts.loopAB', defaults: ['b'] },
   { id: 'jumpStart', group: 'playback', labelKey: 'settings.shortcuts.fromStart', defaults: ['Home'] },
   { id: 'jumpEnd', group: 'playback', labelKey: 'settings.shortcuts.toEnd', defaults: ['End'] },
   // 画面与声音

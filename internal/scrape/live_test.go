@@ -5,6 +5,7 @@ package scrape
 
 import (
 	"context"
+	"net/http"
 	"os"
 	"testing"
 	"time"
@@ -128,4 +129,17 @@ func TestLiveChainsawManAndJunk(t *testing.T) {
 			t.Errorf("%s matched %s #%d %q", junk, m.Source, m.ID, m.Title)
 		}
 	}
+}
+
+func TestLiveMirrors(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	errs := TestMirrors(ctx, &http.Client{Timeout: 20 * time.Second}, Config{ImageBase: "https://images.tmdb.org/t/p", BangumiBase: "https://api.bgm.tv", BangumiImageBase: "https://lain.bgm.tv", TMDBBase: "https://example.com/3"})
+	if len(errs) != 1 || errs["tmdbApi"] == nil {
+		t.Fatalf("%v", errs)
+	}
+	if errs = TestMirrors(ctx, &http.Client{Timeout: 20 * time.Second}, Config{ImageBase: "https://example.com/t/p", BangumiBase: "https://example.com"}); len(errs) != 2 {
+		t.Fatalf("%v", errs)
+	}
+	t.Log(errs)
 }

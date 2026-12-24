@@ -790,6 +790,10 @@ export const PlayerChrome: React.FC<{
           if (c.snap.speed === 1) return false;
           actions.speed(1);
           return true;
+        case 'loopAB':
+          if (c.snap.live || !(c.snap.duration > 0)) return false;
+          flash(c.loopStep(), 'repeat');
+          return true;
         case 'chapterNext': actions.chapter(1); return true;
         case 'chapterPrev': actions.chapter(-1); return true;
         case 'nextFile':
@@ -1051,9 +1055,9 @@ export const PlayerChrome: React.FC<{
     // A wheel direction with a bound action (e.g. WheelUp → seek forward) runs
     // that action; otherwise the wheel keeps its built-in volume step.
     const act = actionForSpec(ctlRef.current.prefs.playerKeys, wheelSpec(e));
-    if (act) {
-      const px = wheelPixels(e);
-      if (!px) return;
+    const px = wheelPixels(e);
+    if (!px) return;
+    {
       const dir = px < 0 ? -1 : 1;
       const now = performance.now();
       // A pause or a direction change starts a fresh gesture.
@@ -1068,10 +1072,10 @@ export const PlayerChrome: React.FC<{
       if (wheelAccum.current < 50 || now - wheelLastStep.current < 80) return;
       wheelAccum.current = 0;
       wheelLastStep.current = now;
-      if (runAction(act) && overlayLayout) poke();
-      return;
+      if (act) {
+        if (runAction(act) && overlayLayout) poke();
+      } else actions.volumeBy(dir < 0 ? 5 : -5);
     }
-    actions.volumeBy(e.deltaY < 0 ? 5 : -5);
   };
 
   /* ---------- Hint line content ---------- */

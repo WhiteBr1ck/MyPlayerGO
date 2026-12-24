@@ -20,11 +20,19 @@ interface Box {
 function boxOf(container: HTMLElement, el: HTMLElement): Box {
   const c = container.getBoundingClientRect();
   const r = el.getBoundingClientRect();
+  // Rectangles are as drawn: a popover still growing into place, or an item
+  // enlarged under the pointer, measures at that scale. The pill is laid out
+  // without it.
+  const sx = container.offsetWidth ? c.width / container.offsetWidth || 1 : 1;
+  const sy = container.offsetHeight ? c.height / container.offsetHeight || 1 : 1;
+  const size = (drawn: number, laid: number) => (Math.abs(drawn - laid) > 1 ? laid : drawn);
+  const w = size(r.width / sx, el.offsetWidth);
+  const h = size(r.height / sy, el.offsetHeight);
   return {
-    x: r.left - c.left + container.scrollLeft,
-    y: r.top - c.top + container.scrollTop,
-    w: r.width,
-    h: r.height,
+    x: ((r.left + r.right) / 2 - c.left) / sx - w / 2 + container.scrollLeft,
+    y: ((r.top + r.bottom) / 2 - c.top) / sy - h / 2 + container.scrollTop,
+    w,
+    h,
   };
 }
 

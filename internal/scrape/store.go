@@ -31,6 +31,7 @@ type storeIndex struct {
 	Version  int                   `json:"version"`
 	Items    map[string]indexEntry `json:"items"`
 	Failures map[string]int64      `json:"failures,omitempty"` // key -> unix ms of the last failed match
+	Blocked  map[string]int64      `json:"blocked,omitempty"`  // key -> unix ms the user took its match away
 }
 
 type indexEntry struct {
@@ -138,8 +139,43 @@ func (s *Store) Put(key string, m Meta) error {
 	}
 	s.idx.Items[key] = indexEntry{File: file, Source: m.Source, Kind: m.Kind, ID: m.ID, FetchedAt: m.FetchedAt, Locked: m.Locked, Custom: m.Custom}
 	delete(s.idx.Failures, key)
+	delete(s.idx.Blocked, key)
 	s.items[key] = m
 	return s.saveIndex()
+}
+
+// Block drops key's match and keeps the file unmatched: only the user
+// matches it again (修正匹配, 重新刮削, 恢复自动匹配).
+func (s *Store) Block(key string, nowMs int64) error {
+	if err := s.Forget(key); err != nil {
+		return err
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.idx.Blocked == nil {
+		s.idx.Blocked = map[string]int64{}
+	}
+	s.idx.Blocked[key] = nowMs
+	return s.saveIndex()
+}
+
+// Blocked says that the user took key's match away.
+func (s *Store) Blocked(key string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.load()
+	return s.idx.Blocked[key] != 0
+}
+
+// Unblock lets key be matched again.
+func (s *Store) Unblock(key string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.load()
+	if s.idx.Blocked[key] != 0 {
+		delete(s.idx.Blocked, key)
+		_ = s.saveIndex()
+	}
 }
 
 // Forget drops key's metadata and failure record (artwork stays; it may be shared).

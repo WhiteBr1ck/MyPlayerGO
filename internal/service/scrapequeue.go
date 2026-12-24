@@ -112,6 +112,7 @@ func (a *AppAPI) MetaRescrape(reqs []MetaReq) int {
 	jobs := make([]scrape.Job, 0, len(reqs))
 	for _, r := range reqs {
 		if r.Key != "" {
+			a.meta().store.Unblock(r.Key)
 			jobs = append(jobs, scrape.Job{Key: r.Key, Name: r.Name, Force: true})
 		}
 	}
@@ -125,6 +126,7 @@ func (a *AppAPI) MetaReset(key, name string) error {
 	if err := ms.store.Forget(key); err != nil {
 		return err
 	}
+	ms.store.Unblock(key)
 	MetaEvent.Broadcast(MetaChange{Key: key})
 	ms.sc.Add([]scrape.Job{{Key: key, Name: name, Force: true}})
 	return nil

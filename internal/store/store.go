@@ -424,6 +424,16 @@ type SoftwareSettings struct {
 	// elsewhere). An action missing here has its defaults; an empty list
 	// leaves it without a key.
 	PlayerKeys map[string][]string `json:"playerKeys,omitempty"`
+	// Where the film data is fetched from instead of the sources' own
+	// addresses ("" = those; scrape.CleanMirror).
+	TMDBAPIURL      string `json:"tmdbApiUrl,omitempty"`
+	TMDBImageURL    string `json:"tmdbImageUrl,omitempty"`
+	BangumiAPIURL   string `json:"bangumiApiUrl,omitempty"`
+	BangumiImageURL string `json:"bangumiImageUrl,omitempty"`
+	// The player's own (KeepPlayerOwn): PlayerVolume is the volume it was
+	// left at (1-150, 0 = 100), AudioLeveling the 音量均衡: "", "on", "strong".
+	PlayerVolume  int    `json:"playerVolume,omitempty"`
+	AudioLeveling string `json:"audioLeveling,omitempty"`
 	// DiscMenuKeep keeps a disc in its menu while the feature plays. By
 	// default the feature, once chosen in the menu, is handed to direct
 	// playback (Dolby Vision's enhancement layer, the app's subtitles and
@@ -451,6 +461,12 @@ type SoftwareSettings struct {
 	DownloadLimitMBps        int    `json:"downloadLimitMBps,omitempty"`
 	DownloadKeepWhilePlaying bool   `json:"downloadKeepWhilePlaying,omitempty"`
 	DownloadDeleteWatched    bool   `json:"downloadDeleteWatched,omitempty"`
+}
+
+// KeepPlayerOwn keeps what only the player changes as it is in cur: the
+// pages save all settings at once, and theirs may be from before.
+func (s *SoftwareSettings) KeepPlayerOwn(cur SoftwareSettings) {
+	s.PlayerVolume, s.AudioLeveling = cur.PlayerVolume, cur.AudioLeveling
 }
 
 // DanmakuStyle is how 弹幕 look. 0 is the default everywhere.

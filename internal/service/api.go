@@ -108,6 +108,10 @@ func NewAppAPI(st *store.Manager, fi *fonts.Indexer, gw *vfs.Gateway, mc *mpv.Co
 		if mc.Snapshot().Live {
 			return
 		}
+		if mc.SleepsAtEnd() && !mc.Snapshot().DiscMenuMode {
+			go api.sleepNow()
+			return
+		}
 		// A short title picked in a disc's menu (a test clip, an extra)
 		// ends back in the menu, as on a disc player.
 		if s := mc.Snapshot(); s.DiscFromMenu && s.Duration > 0 && s.Duration < 20*60 {
@@ -172,7 +176,10 @@ func (a *AppAPI) SaveSettings(s store.SoftwareSettings) error {
 			}
 		}
 	}
-	err := a.store.Update(func(st *store.State) { st.Settings = s })
+	err := a.store.Update(func(st *store.State) {
+		s.KeepPlayerOwn(st.Settings)
+		st.Settings = s
+	})
 	i18n.SetLang(s.Language)
 	a.emitPlayerPrefs()
 	if (s.EndAction != prev.EndAction || s.AutoNext != prev.AutoNext || s.MusicShuffle != prev.MusicShuffle || s.MusicRepeat != prev.MusicRepeat) && a.mpv.IsRunning() {
@@ -849,7 +856,10 @@ func (a *AppAPI) ImportConfig() (BackendStatePayload, error) {
 
 func (a *AppAPI) MpvSetPause(paused bool) error              { return a.mpv.SetPause(paused) }
 func (a *AppAPI) MpvSeek(sec float64, rel bool) error        { return a.mpv.Seek(sec, rel) }
-func (a *AppAPI) MpvSetVolume(vol float64, muted bool) error { return a.mpv.SetVolume(vol, muted) }
+func (a *AppAPI) MpvSetVolume(vol float64, muted bool) error {
+	a.rememberVolume(vol)
+	return a.mpv.SetVolume(vol, muted)
+}
 func (a *AppAPI) MpvSetSpeed(speed float64) error            { return a.mpv.SetSpeed(speed) }
 func (a *AppAPI) MpvSetTrack(kind string, id int) error      { return a.mpv.SetTrack(kind, id) }
 func (a *AppAPI) MpvAddSubtitle(path string) error           { return a.mpv.AddSubtitle(path) }

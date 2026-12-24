@@ -740,6 +740,8 @@ input::-ms-clear { display: none; }
 .scrub-buf { background: rgba(255, 255, 255, 0.12); transition: transform 600ms var(--ease-out); }
 .scrub-hover { background: rgba(255, 255, 255, 0.22); opacity: 0; transition: opacity 160ms var(--ease-out); }
 .scrub[data-active="true"] .scrub-hover { opacity: 1; }
+/* The stretch an A-B loop plays, or its start alone. */
+.scrub-loop { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--accent); box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.55); opacity: 0.75; }
 .scrub-gap { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; background: #17181b; }
 .pod.glass .scrub-gap { background: rgba(20, 21, 24, 0.8); }
 .scrub-track:focus-visible .scrub-rail { box-shadow: 0 0 0 2px var(--accent-ring); }

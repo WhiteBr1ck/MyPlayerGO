@@ -911,6 +911,11 @@ export interface SoftwareSettings {
   danmakuOff?: boolean;
   /** 快捷键: action id → key specs the user bound (missing actions use the defaults). */
   playerKeys?: Record<string, string[]>;
+  /** Other addresses for the film data ('' = the sources' own). */
+  tmdbApiUrl?: string;
+  tmdbImageUrl?: string;
+  bangumiApiUrl?: string;
+  bangumiImageUrl?: string;
   /** 在线字幕: the user's keys. */
   assrtKey?: string;
   openSubKey?: string;
@@ -1026,6 +1031,14 @@ export interface MpvLiveSnapshot {
   audioDelayMs: number;
   subDelayMs: number;
   audioDevice: string;
+  /** 音量均衡: "", "on" or "strong". */
+  leveling: string;
+  /** The A-B loop's points in seconds, -1 for none. */
+  loopA: number;
+  loopB: number;
+  /** When playback stops by itself (ms; 0 or missing: never), or at the file's end. */
+  sleepAt?: number;
+  sleepEnd?: boolean;
   audioPassthrough: boolean;
   audioDevices: { name: string; description: string }[];
   tracks: MpvTrack[];

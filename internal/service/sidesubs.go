@@ -37,7 +37,7 @@ func pickSideSubs(entries []vfs.RemoteFile, video string) []vfs.RemoteFile {
 			continue
 		}
 		rest := e.Rel[len(base):]
-		if !strings.HasPrefix(rest, ".") || !sideSubExts[strings.ToLower(extOf(rest))] {
+		if !strings.HasPrefix(rest, ".") || !sideSubExts[strings.ToLower(extOf(rest))] || isDanmakuName(rest) {
 			continue
 		}
 		out = append(out, e)

@@ -508,6 +508,10 @@ func TestProvidersAndBuiltinKey(t *testing.T) {
 	old := BuiltinTMDBKey
 	BuiltinTMDBKey = keyV3
 	defer func() { BuiltinTMDBKey = old }()
+	if sc.Usable() {
+		t.Error("the builtin key went to an address that is not TMDB's")
+	}
+	sc = New(NewStore(t.TempDir()), func() Config { return Config{Providers: []string{"tmdb"}} })
 	if !sc.Usable() || sc.config().TMDBKey != keyV3 || !HasBuiltinKey() {
 		t.Error("builtin key not used")
 	}

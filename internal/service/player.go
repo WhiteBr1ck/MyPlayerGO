@@ -501,6 +501,7 @@ func (a *AppAPI) onPlayerClosed(w *mygo.Window) {
 		a.mpv.Stop()
 		// Stop doesn't report an exit: tell the downloads playback is over.
 		a.downloadsObserve(mpv.LiveSnapshot{})
+		a.dmObserve(mpv.LiveSnapshot{}) // the same film again starts anew
 		a.closeThumbBar()
 		a.playlistClosed()
 		a.emitNowPlaying(mpv.LiveSnapshot{})

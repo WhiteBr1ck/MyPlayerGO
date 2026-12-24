@@ -221,6 +221,13 @@ export function resetMatch(item: MediaItem): Promise<void> {
   return desktopBridge.metaReset(key, fileName(item.path));
 }
 
+/** Takes a file's match away; it stays unmatched until the user matches it. */
+export function cancelMatch(item: MediaItem): Promise<void> {
+  const key = metaKey(item);
+  subscribe();
+  return desktopBridge.metaCancel(key).then(() => setMeta(key, null));
+}
+
 /* ---------- The scraping queue's progress ---------- */
 
 const IDLE: ScrapeStatus = { running: false, total: 0, done: 0, matched: 0, unmatched: 0, failed: 0, current: '' };

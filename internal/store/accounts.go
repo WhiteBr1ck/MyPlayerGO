@@ -57,7 +57,7 @@ var settingScopes = map[string]Scope{
 	"scrubPreview": ScopeAccount, "frameThumbs": ScopeAccount, "showNetSpeed": ScopeAccount, "hideHdrSplash": ScopeAccount, "ticketPromptOff": ScopeAccount,
 	"screenshotButton": ScopeAccount, "fullscreenHideChrome": ScopeAccount, "screenshotMode": ScopeAccount, "screenshotCopy": ScopeAccount,
 	"subTransLang": ScopeAccount, "subTransBoth": ScopeAccount,
-	"subFindOff": ScopeAccount, "danmakuOff": ScopeAccount, "danmaku": ScopeAccount, "playerKeys": ScopeAccount,
+	"subFindOff": ScopeAccount, "danmakuOff": ScopeAccount, "danmaku": ScopeAccount, "playerKeys": ScopeAccount, "audioLeveling": ScopeAccount,
 	"blurayMenuEnabled": ScopeAccount, "discMenuKeep": ScopeAccount,
 	// Scraping and search preferences (their caches are this PC's).
 	"scrapeEnabled": ScopeAccount, "scrapeAuto": ScopeAccount, "scrapeNfoOnline": ScopeAccount, "scrapeProviders": ScopeAccount, "scrapeLanguage": ScopeAccount, "scrapeRegion": ScopeAccount,
@@ -68,7 +68,8 @@ var settingScopes = map[string]Scope{
 	"fileAssociation": ScopeMachine, "standaloneOnOpen": ScopeMachine, "hwdecMode": ScopeMachine,
 	"cacheSizeMb": ScopeMachine, "prefetchThreads": ScopeMachine, "fallbackFont": ScopeMachine, "javaHomePath": ScopeMachine,
 	"screenshotFolder": ScopeMachine, "closeToTray": ScopeMachine, "multiInstance": ScopeMachine, "tmdbKey": ScopeMachine,
-	"assrtKey": ScopeMachine, "openSubKey": ScopeMachine,
+	"assrtKey": ScopeMachine, "openSubKey": ScopeMachine, "playerVolume": ScopeMachine,
+	"tmdbApiUrl": ScopeMachine, "tmdbImageUrl": ScopeMachine, "bangumiApiUrl": ScopeMachine, "bangumiImageUrl": ScopeMachine, // this PC's network
 	"danmakuServer":  ScopeMachine, // its address holds a token
 	"subTransEngine": ScopeMachine, "subTransProtocol": ScopeMachine, "subTransBaseUrl": ScopeMachine, "subTransModel": ScopeMachine, "subTransKey": ScopeMachine,
 	"updateCheckOff": ScopeMachine, "updateCheckDays": ScopeMachine, "updateDownloadOff": ScopeMachine, "extAutoUpdateOff": ScopeMachine,

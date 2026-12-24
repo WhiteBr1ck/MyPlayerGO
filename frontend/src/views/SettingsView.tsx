@@ -13,6 +13,7 @@ import { Popover, Sheet } from '../components/ui/Overlay';
 import { GlidePill, useGlideActive, useGlideHover } from '../components/ui/Glide';
 import { AccentPicker } from '../components/AccentPicker';
 import { SkipSettings } from '../components/player/SkipSettings';
+import { MirrorSheet } from '../components/MirrorSheet';
 import { ShortcutSettings } from '../components/ShortcutSettings';
 import { SearchExcludeList } from '../components/SearchExcludeList';
 import { Select } from '../components/ui/Select';
@@ -287,6 +288,8 @@ const ScrapeSettings: React.FC = () => {
   const [testing, setTesting] = useState(false);
   const [info, setInfo] = useState<{ bytes: number; files: number } | null>(null);
   const [remoteProviders, setRemoteProviders] = useState<MetaProvider[] | null>(null);
+  const [mirrors, setMirrors] = useState(false);
+  const mirrored = [(settings.tmdbApiUrl || settings.tmdbImageUrl) && 'TMDB', (settings.bangumiApiUrl || settings.bangumiImageUrl) && 'Bangumi'].filter(Boolean).join(tr('common.listSep'));
   const providers = remoteProviders ?? buildProviderFallback(tr);
   const refresh = () => {
     if (isDesktop) void desktopBridge.metaCacheInfo().then(setInfo).catch(() => {});
@@ -461,7 +464,19 @@ const ScrapeSettings: React.FC = () => {
             </Button>
           </div>
         }
-      />{' '}
+      />
+      <SettingRow
+        icon="link"
+        label={tr('settings.mirrors.title')}
+        meta={mirrored || undefined}
+        description={tr('settings.mirrors.desc')}
+        control={
+          <Button size="sm" onClick={() => setMirrors(true)}>
+            {tr('settings.mirrors.edit')}
+          </Button>
+        }
+      />
+      <MirrorSheet open={mirrors} onClose={() => setMirrors(false)} />
       <SettingRow
         icon="sync"
         label={tr('settings.scrape.rescrapeLabel')}
