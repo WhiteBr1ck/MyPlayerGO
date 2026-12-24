@@ -552,6 +552,19 @@ export interface MSHome {
   latest: MSShelf[];
   featured: MSItem[];
   favorites: MSItem[];
+  /** Libraries whose newest items are still to come (msLatest). */
+  pending: string[];
+  /** The libraries' sizes are still to come (msViewCounts). */
+  needCounts?: boolean;
+}
+
+/** How much one library holds (type: its collection type). */
+export interface MSViewCount {
+  id: string;
+  type: string;
+  items: number;
+  episodes: number;
+  ok: boolean;
 }
 
 export type MSSort = 'name' | 'added' | 'premiere' | 'rating' | 'runtime' | 'played' | 'random';

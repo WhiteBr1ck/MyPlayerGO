@@ -293,6 +293,7 @@ var zhCN = map[string]string{
 	"vfs.err.unreachable":        "网络不可达，请检查是否在同一局域网",
 	"vfs.err.reset":              "连接被服务器重置，可能协议不匹配",
 	"vfs.err.accessDenied":       "没有访问权限",
+	"vfs.err.clientRefused":      "服务器拒绝连接，如果它只允许指定的播放器，请填写 User-Agent",
 	"vfs.err.connectFailed":      "连接失败",
 	"vfs.err.pathCheck":          "路径不存在，请检查路径",
 	"vfs.err.notWebdav":          "该地址不是 WebDAV 服务，请检查路径",

@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppStore';
-import { desktopBridge, errorMessage } from '../lib/bridge';
+import { useMSHomes } from '../lib/msHome';
 import { ServerLogo } from '../components/ServerLogo';
 import { Button, EmptyState, IconButton } from '../components/ui/Primitives';
 import { GlidePill, useGlideActive, useGlideHover } from '../components/ui/Glide';
@@ -31,32 +31,10 @@ export const MSAvatar: React.FC<{ url?: string | null; name: string; size?: numb
 };
 
 /** The home and library pages of one server, cached across visits. */
-export const homeCache = new Map<string, MSHome>();
-
-export function useHome(serverId: string) {
+function useHome(serverId: string) {
   const { history } = useApp();
-  const [home, setHome] = useState<MSHome | null>(() => homeCache.get(serverId) ?? null);
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const after = history[0]?.playedAt ?? 0;
-  const load = () => {
-    setLoading(true);
-    desktopBridge
-      .msHome(serverId)
-      .then((h) => {
-        homeCache.set(serverId, h);
-        setHome(h);
-        setError(null);
-      })
-      .catch((e) => setError(errorMessage(e)))
-      .finally(() => setLoading(false));
-  };
-  useEffect(() => {
-    setHome(homeCache.get(serverId) ?? null);
-    load();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [serverId, after]);
-  return { home, error, loading, reload: load };
+  const { homes, errors, loading, reload } = useMSHomes([serverId], history[0]?.playedAt ?? 0);
+  return { home: homes[0] ?? null, error: errors[serverId] || null, loading, reload };
 }
 
 const Tabs: React.FC<{ tab: Tab; onTab: (t: Tab) => void }> = ({ tab, onTab }) => {

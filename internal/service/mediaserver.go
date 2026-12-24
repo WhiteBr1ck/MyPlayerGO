@@ -35,6 +35,33 @@ func (a *AppAPI) MSHome(serverID string) (vfs.MSHome, error) {
 	return h, err
 }
 
+// MSContinue returns the home page's rows that change with playback.
+func (a *AppAPI) MSContinue(serverID string) (vfs.MSContinue, error) {
+	srv, err := a.mediaServer(serverID)
+	if err != nil {
+		return vfs.MSContinue{}, err
+	}
+	return vfs.MediaServerContinue(srv, a.gateway.BaseURL)
+}
+
+// MSLatest returns the newest items of the libraries ids, in their order.
+func (a *AppAPI) MSLatest(serverID string, ids []string) ([][]vfs.MSItem, error) {
+	srv, err := a.mediaServer(serverID)
+	if err != nil {
+		return nil, err
+	}
+	return vfs.MediaServerLatest(srv, a.gateway.BaseURL, ids)
+}
+
+// MSViewCounts returns how much each of the libraries views holds.
+func (a *AppAPI) MSViewCounts(serverID string, views []vfs.MSViewCount) ([]vfs.MSViewCount, error) {
+	srv, err := a.mediaServer(serverID)
+	if err != nil {
+		return nil, err
+	}
+	return vfs.MediaServerViewCounts(srv, views)
+}
+
 // MSCounts returns how much a media server holds (films, series, episodes).
 func (a *AppAPI) MSCounts(serverID string) (vfs.MSCounts, error) {
 	srv, err := a.mediaServer(serverID)

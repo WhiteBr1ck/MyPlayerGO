@@ -60,6 +60,8 @@ type playerShell struct {
 	showVideo       bool
 	lastSaved       time.Time
 	doneSaved       string // the file noted as watched, once it played far enough
+	// What the media server was told of the file playing (reports.go).
+	told playTold
 	// popup is how the overlay window serves the windowed player as its
 	// popup layer over the picture: "off", "passive" (shows tooltips and
 	// the scrub preview, lets the mouse through) or "interactive" (a card).
@@ -781,6 +783,8 @@ func (a *AppAPI) onMpvState(s mpv.LiveSnapshot, fast bool) {
 		}
 	}
 
+	a.reportPauseChange(s)
+
 	ps.mu.Lock()
 	due := s.Playing && s.TimePos > 5 && time.Since(ps.lastSaved) > 15*time.Second
 	// Watched far enough: noted at once, not when the player closes.
@@ -870,7 +874,7 @@ func (a *AppAPI) recordHistory(req mpv.PlayRequest, pos, dur float64, broadcast 
 	}
 	if req.ReportItemID != "" {
 		if srv, ok := a.serverByID(req.ServerID); ok {
-			go func() { _ = vfs.ReportPlayback(srv, req.ReportItemID, pos, broadcast) }()
+			a.reportPosition(srv, req.ReportItemID, pos, broadcast)
 		}
 	}
 }

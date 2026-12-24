@@ -293,6 +293,7 @@ var enUS = map[string]string{
 	"vfs.err.unreachable":        "Network unreachable; check that you are on the same LAN",
 	"vfs.err.reset":              "Connection reset by server; protocol may not match",
 	"vfs.err.accessDenied":       "Access denied",
+	"vfs.err.clientRefused":      "The server refused the connection. If it only allows certain players, set a User-Agent",
 	"vfs.err.connectFailed":      "Connection failed",
 	"vfs.err.pathCheck":          "Path not found; check the path",
 	"vfs.err.notWebdav":          "This address is not a WebDAV service; check the path",

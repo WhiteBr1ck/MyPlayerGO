@@ -5,7 +5,9 @@ import (
 	"crypto/x509"
 	"errors"
 	"fmt"
+	"io"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
@@ -171,6 +173,27 @@ func humanize(err error, port int) *UserError {
 		return userErr(i18n.T("vfs.err.accessDenied"), err)
 	}
 	return userErr(i18n.T("vfs.err.connectFailed"), err)
+}
+
+// refusedErr is a media server's 403 before or at the sign-in: rarely the
+// password (that is 401), mostly a server that lets only certain players in.
+// What the server says about it comes along.
+func refusedErr(resp *http.Response) *UserError {
+	return &UserError{Message: i18n.T("vfs.err.clientRefused"), Detail: statusSaid(resp)}
+}
+
+// statusSaid is an answer's status with the server's own words, if it has any
+// for people.
+func statusSaid(resp *http.Response) string {
+	d := fmt.Sprintf("HTTP %d", resp.StatusCode)
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 2048))
+	if said := strings.Join(strings.Fields(strings.ToValidUTF8(string(b), "")), " "); said != "" && !strings.HasPrefix(said, "<") {
+		if r := []rune(said); len(r) > 120 {
+			said = string(r[:120]) + "…"
+		}
+		d += ": " + said
+	}
+	return d
 }
 
 func httpStatusErr(code int, protocol string) *UserError {

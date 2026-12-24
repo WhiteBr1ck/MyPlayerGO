@@ -304,10 +304,10 @@ func TestPlexDetailSkipAndReport(t *testing.T) {
 		t.Fatalf("season episodes: %+v", list)
 	}
 
-	if err := ReportPlayback(srv, "101", 600, false); err != nil {
+	if err := ReportPlayback(srv, "101", 600, PlayProgress); err != nil {
 		t.Fatal(err)
 	}
-	if err := ReportPlayback(srv, "101", 6950, true); err != nil {
+	if err := ReportPlayback(srv, "101", 6950, PlayStopped); err != nil {
 		t.Fatal(err)
 	}
 	var timeline, scrobble bool

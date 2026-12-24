@@ -39,7 +39,7 @@ import type {
   MetaView,
   ScrapeStatus,
   MSQuery,
-  MSUser,
+  MSUser, MSViewCount,
   PlexAccount,
   PlexPin,
   PlexServer,
@@ -346,7 +346,11 @@ export const desktopBridge = {
   onlineSubForget: (f: OnlineSubFilm) => rpc<void>('OnlineSubForget', f),
   mediaServerDetail: (serverId: string, itemId: string) => rpc<ItemDetail>('MediaServerDetail', serverId, itemId),
   // Jellyfin / Emby
+  /** The home page's first part; lib/msHome asks for the rest. */
   msHome: (serverId: string) => rpc<MSHome>('MSHome', serverId),
+  msContinue: (serverId: string) => rpc<Pick<MSHome, 'resume' | 'nextUp'>>('MSContinue', serverId),
+  msLatest: (serverId: string, ids: string[]) => rpc<MSItem[][]>('MSLatest', serverId, ids),
+  msViewCounts: (serverId: string, views: MSViewCount[]) => rpc<MSViewCount[]>('MSViewCounts', serverId, views),
   msUser: (serverId: string) => rpc<MSUser>('MSUser', serverId),
   msItems: (serverId: string, q: MSQuery) => rpc<MSPage>('MSItems', serverId, { parentId: '', types: [], sortBy: 'name', sortOrder: 'asc', filters: [], genres: [], personIds: [], studioIds: [], tags: [], years: [], search: '', start: 0, limit: 120, recursive: false, ...q }),
   msItem: (serverId: string, id: string) => rpc<MSItem>('MSItem', serverId, id),

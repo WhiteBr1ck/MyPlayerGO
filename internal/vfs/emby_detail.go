@@ -210,20 +210,21 @@ func (id *mbID) UnmarshalJSON(b []byte) error {
 	return nil
 }
 
-// logoItem is the item whose logo stands for an item, "" for none. An
+// logoItem is the item whose logo stands for an item, and the logo's tag,
+// "" for none. An
 // episode's is its show's: some Emby servers list the show's logo as the
 // episode's own too, where it can't be fetched.
-func logoItem(typ, id, tag, parentID, parentTag string) string {
+func logoItem(typ, id, tag, parentID, parentTag string) (item, logoTag string) {
 	parent := parentID != "" && parentTag != ""
 	switch {
 	case typ == "Episode" && parent:
-		return parentID
+		return parentID, parentTag
 	case tag != "":
-		return id
+		return id, tag
 	case parent:
-		return parentID
+		return parentID, parentTag
 	}
-	return ""
+	return "", ""
 }
 
 // MediaServerDetail fetches an item's details from Jellyfin/Emby.
@@ -337,18 +338,18 @@ func MediaServerDetail(srv store.MountServer, gatewayBase, itemID string) (ItemD
 			d.EpisodeLabel = fmt.Sprintf("S%02dE%02d", it.ParentIndex, it.IndexNumber)
 		}
 		if it.ImageTags.Primary != "" {
-			d.PosterURL = mbImage(srv, gatewayBase, s, it.ID, "Primary") + "&w=600"
+			d.PosterURL = mbImage(srv, gatewayBase, s, it.ID, "Primary", it.ImageTags.Primary) + "&w=600"
 		}
 		switch {
 		case len(it.BackdropImageTags) > 0:
-			d.BackdropURL = mbImage(srv, gatewayBase, s, it.ID, "Backdrop")
+			d.BackdropURL = mbImage(srv, gatewayBase, s, it.ID, "Backdrop", it.BackdropImageTags[0])
 		case it.ParentBackdropItemID != "" && len(it.ParentBackdropImageTags) > 0:
-			d.BackdropURL = mbImage(srv, gatewayBase, s, it.ParentBackdropItemID, "Backdrop")
+			d.BackdropURL = mbImage(srv, gatewayBase, s, it.ParentBackdropItemID, "Backdrop", it.ParentBackdropImageTags[0])
 		case it.ImageTags.Thumb != "":
-			d.BackdropURL = mbImage(srv, gatewayBase, s, it.ID, "Thumb")
+			d.BackdropURL = mbImage(srv, gatewayBase, s, it.ID, "Thumb", it.ImageTags.Thumb)
 		}
-		if id := logoItem(it.Type, it.ID, it.ImageTags.Logo, it.ParentLogoItemID, it.ParentLogoImageTag); id != "" {
-			d.LogoURL = mbImage(srv, gatewayBase, s, id, "Logo")
+		if id, tag := logoItem(it.Type, it.ID, it.ImageTags.Logo, it.ParentLogoItemID, it.ParentLogoImageTag); id != "" {
+			d.LogoURL = mbImage(srv, gatewayBase, s, id, "Logo", tag)
 		}
 		for _, p := range it.People {
 			if len(d.People) >= 40 {
@@ -356,7 +357,7 @@ func MediaServerDetail(srv store.MountServer, gatewayBase, itemID string) (ItemD
 			}
 			ip := ItemPerson{ID: p.ID, Name: p.Name, Role: p.Role, Type: p.Type}
 			if p.PrimaryImageTag != "" {
-				ip.ImageURL = mbImage(srv, gatewayBase, s, p.ID, "Primary") + "&w=240"
+				ip.ImageURL = mbImage(srv, gatewayBase, s, p.ID, "Primary", p.PrimaryImageTag) + "&w=240"
 			}
 			d.People = append(d.People, ip)
 		}
@@ -484,7 +485,7 @@ func MediaServerPerson(srv store.MountServer, gw, id string) (MSPerson, error) {
 			p.Birthplace = r.ProductionLocations[0]
 		}
 		if r.ImageTags.Primary != "" {
-			p.ImageURL = mbImage(srv, gw, s, r.ID, "Primary") + "&w=480"
+			p.ImageURL = mbImage(srv, gw, s, r.ID, "Primary", r.ImageTags.Primary) + "&w=480"
 		}
 		p.Links = nil
 		for _, u := range r.ExternalUrls {
