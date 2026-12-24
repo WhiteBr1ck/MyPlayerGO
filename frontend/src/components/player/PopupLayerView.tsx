@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { primaryKbd } from '../../lib/shortcuts';
 import { desktopBridge } from '../../lib/bridge';
-import { CLOSED_TIP, TooltipView, type TipRect, type TipState } from '../ui/Tooltip';
+import { CLOSED_TIP, TooltipView, type TipRect, type TipState, TooltipLayer } from '../ui/Tooltip';
 import { fmtTime } from './Scrubber';
 import { PlayerCard } from './PlayerCards';
 import { StatsOverlay } from './StatsOverlay';
@@ -243,6 +243,8 @@ export const PopupLayerView: React.FC<{ ctl: PlayerController }> = ({ ctl }) => 
       <ScrubBubble preview={scrub} origin={origin} />
       <PlayerCard kind={card?.kind ?? null} anchor={anchor} ctl={ctl} onClose={closeCard} />
       <TooltipView tip={tip} />
+      {/* The cards' own buttons, which only this window knows of. */}
+      {(card || statsOn) && <TooltipLayer />}
     </div>
   );
 };
