@@ -19,12 +19,13 @@ import (
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
 )
 
-// smbConn is one authenticated SMB session to a server, shared by browsing
-// and streaming, with its mounted shares.
+// smbConn is one authenticated SMB session to a server with its mounted
+// shares: one for browsing, one for the files the gateway streams (smbPlay),
+// so that neither waits for the other's credits.
 type smbConn struct {
 	mu       sync.Mutex
 	key      string
-	tcp      net.Conn
+	tcp      *smbCredits
 	sess     *smb2.Session
 	shares   map[string]*smb2.Share
 	lastUsed time.Time
@@ -38,12 +39,15 @@ var smbPool = struct {
 	reaping bool
 }{m: map[string]*smbConn{}}
 
+// smbPlay marks the streaming session's key.
+const smbPlay = "\x00play"
+
 func smbKey(srv store.MountServer) string {
 	e := EndpointOf(srv)
 	return strings.Join([]string{srv.ID, e.HostPort(), srv.Username, srv.Password}, "\x00")
 }
 
-func dialSMBSession(srv store.MountServer, timeout time.Duration) (net.Conn, *smb2.Session, error) {
+func dialSMBSession(srv store.MountServer, timeout time.Duration) (*smbCredits, *smb2.Session, error) {
 	e := EndpointOf(srv)
 	if e.Host == "" {
 		return nil, nil, &UserError{Message: i18n.T("vfs.err.hostRequired")}
@@ -51,10 +55,11 @@ func dialSMBSession(srv store.MountServer, timeout time.Duration) (net.Conn, *sm
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	var d net.Dialer
-	tcp, err := d.DialContext(ctx, "tcp", e.HostPort())
+	raw, err := d.DialContext(ctx, "tcp", e.HostPort())
 	if err != nil {
 		return nil, nil, Humanize(err, e.Port)
 	}
+	tcp := newSMBCredits(raw, blindLimit(smbKey(srv)))
 	user, domain := srv.Username, ""
 	if i := strings.IndexAny(user, `\/`); i > 0 {
 		domain, user = user[:i], user[i+1:]
@@ -62,7 +67,7 @@ func dialSMBSession(srv store.MountServer, timeout time.Duration) (net.Conn, *sm
 	if user == "" {
 		user = "guest"
 	}
-	dialer := &smb2.Dialer{Initiator: &smb2.NTLMInitiator{User: user, Password: srv.Password, Domain: domain}}
+	dialer := &smb2.Dialer{MaxCreditBalance: smbMaxBalance, Initiator: &smb2.NTLMInitiator{User: user, Password: srv.Password, Domain: domain}}
 	sess, err := dialer.DialContext(ctx, tcp)
 	if err != nil {
 		_ = tcp.Close()
@@ -71,8 +76,8 @@ func dialSMBSession(srv store.MountServer, timeout time.Duration) (net.Conn, *sm
 	return tcp, sess, nil
 }
 
-func getSMB(srv store.MountServer) (*smbConn, error) {
-	key := smbKey(srv)
+func getSMB(srv store.MountServer, use string) (*smbConn, error) {
+	key := smbKey(srv) + use
 	smbPool.Lock()
 	c := smbPool.m[key]
 	if c != nil && !c.broken {
@@ -176,8 +181,21 @@ func isTransportErr(err error) bool {
 // withSMB runs fn on a pooled session, reconnecting once when the session
 // has gone stale (NAS reboot, network change).
 func withSMB(srv store.MountServer, fn func(c *smbConn) error) error {
+	return withSMBOn(srv, "", func(c *smbConn) error {
+		// fn sends one request after the other, of 1 MB at most. It doesn't
+		// wait for good: a download may be using the session for long.
+		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+		defer cancel()
+		if n, err := c.tcp.hold(ctx, chunkSize/smbCredit); err == nil {
+			defer func() { c.tcp.release(n, false) }()
+		}
+		return fn(c)
+	})
+}
+
+func withSMBOn(srv store.MountServer, use string, fn func(c *smbConn) error) error {
 	for attempt := 0; attempt < 2; attempt++ {
-		c, err := getSMB(srv)
+		c, err := getSMB(srv, use)
 		if err != nil {
 			return err
 		}
@@ -441,7 +459,12 @@ func (o *smbOpened) close() {
 		return
 	}
 	t := time.AfterFunc(3*time.Second, o.cancel)
-	_ = o.f.Close()
+	ctx, stop := context.WithTimeout(context.Background(), 3*time.Second)
+	if n, err := o.conn.tcp.hold(ctx, 1); err == nil {
+		_ = o.f.Close()
+		o.conn.tcp.release(n, true)
+	}
+	stop()
 	t.Stop()
 	o.cancel()
 	smbPool.Lock()
@@ -530,6 +553,7 @@ func reapSMBHandles() {
 			h.cur = nil
 			h.closed = true
 			h.mu.Unlock()
+			dropCachedFile(h.key) // its memory
 		}
 	}
 }
@@ -542,15 +566,22 @@ func openSMB(srv store.MountServer, sharePath string) (*smbOpened, int64, time.T
 		size int64
 		mod  time.Time
 	)
-	err := withSMB(srv, func(c *smbConn) error {
-		sh, err := c.share(share)
-		if err != nil {
-			return err
-		}
+	err := withSMBOn(srv, smbPlay, func(c *smbConn) error {
 		ctx, cancel := context.WithCancel(context.Background())
 		// Opening has its own limit: a dead session never answers.
 		t := time.AfterFunc(20*time.Second, cancel)
 		defer t.Stop()
+		n, err := c.tcp.hold(ctx, chunkSize/smbCredit) // what go-smb2 pays to look at a file
+		if err != nil {
+			cancel()
+			return err
+		}
+		defer func() { c.tcp.release(n, true) }()
+		sh, err := c.share(share)
+		if err != nil {
+			cancel()
+			return err
+		}
 		f, err := sh.WithContext(ctx).Open(rel)
 		if err != nil {
 			cancel()
@@ -620,6 +651,7 @@ func (h *smbHandle) reopen(gen int, cause error) error {
 		return nil
 	}
 	if h.cur != nil && isTransportErr(cause) {
+		h.cur.conn.tcp.lost(smbKey(h.srv))
 		smbPool.Lock()
 		h.cur.conn.broken = true
 		smbPool.Unlock()
@@ -643,8 +675,15 @@ func (h *smbHandle) reopen(gen int, cause error) error {
 // ReadAt reads the file (uncached), completing short reads and riding out
 // network errors for up to smbRetryWindow.
 func (h *smbHandle) ReadAt(p []byte, off int64) (int, error) {
+	return h.ReadAtContext(context.Background(), p, off)
+}
+
+// ReadAtContext is ReadAt that gives up while it waits for its turn once ctx
+// is done. A read that was sent is waited for: go-smb2 loses the credits of
+// one it forgets.
+func (h *smbHandle) ReadAtContext(ctx context.Context, p []byte, off int64) (int, error) {
 	n := 0
-	deadline := time.Now().Add(smbRetryWindow)
+	var deadline time.Time // from the first failure on
 	delay := 200 * time.Millisecond
 	for n < len(p) {
 		at := off + int64(n)
@@ -659,22 +698,24 @@ func (h *smbHandle) ReadAt(p []byte, off int64) (int, error) {
 		if o == nil {
 			err = errors.New("smb: file not open")
 		} else {
-			dog := time.AfterFunc(smbReadWatchdog, func() {
-				o.cancel()
-				o.conn.kill()
-			})
-			m, err = o.f.ReadAt(p[n:], at)
-			dog.Stop()
+			m, err = o.read(ctx, p[n:], at)
+			if ctx.Err() != nil && m == 0 {
+				return n, ctx.Err()
+			}
 		}
 		n += m
 		if n == len(p) {
 			break
 		}
 		if m > 0 && (err == nil || err == io.EOF) {
+			deadline, delay = time.Time{}, 200*time.Millisecond
 			continue // a short read: ask for the rest
 		}
 		if err == nil || err == io.EOF {
 			err = io.ErrUnexpectedEOF // nothing came back before the end of the file
+		}
+		if deadline.IsZero() {
+			deadline = time.Now().Add(smbRetryWindow)
 		}
 		if time.Now().Add(delay).After(deadline) {
 			return n, err
@@ -686,6 +727,28 @@ func (h *smbHandle) ReadAt(p []byte, off int64) (int, error) {
 		}
 	}
 	return n, nil
+}
+
+// read sends one read, once there are credits for it: of the size of p, or of
+// what the server ever gives credits for.
+func (o *smbOpened) read(ctx context.Context, p []byte, off int64) (int, error) {
+	c := o.conn.tcp
+	one := min(len(p), c.readSize) // go-smb2 sends a larger one in pieces
+	n, err := c.hold(ctx, (one+smbCredit-1)/smbCredit)
+	if err != nil {
+		return 0, err
+	}
+	if n*smbCredit < one {
+		p = p[:n*smbCredit]
+	}
+	dog := time.AfterFunc(smbReadWatchdog, func() {
+		o.cancel()
+		o.conn.kill()
+	})
+	m, err := o.f.ReadAt(p, off)
+	dog.Stop()
+	c.release(n, err == nil || err == io.EOF)
+	return max(m, 0), err
 }
 
 // scanSMBRoot is used by tests of a share: it mounts it.
