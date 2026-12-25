@@ -8,7 +8,7 @@ import (
 )
 
 func TestAudioDevices(t *testing.T) {
-	list := parseAudioDevices("List of detected audio devices:\r\n  'auto' (Autoselect device)\r\n  'wasapi/{1-a}' (扬声器 (Realtek(R) Audio))\r\n  'openal' (Default (openal))\r\n")
+	list := parseAudioDevices("List of detected audio devices:\r\n  'auto' (Autoselect device)\r\n  'wasapi/{1-a}' (扬声器 (Realtek(R) Audio))\r\n  'avfoundation/1-a' (扬声器 (Realtek(R) Audio))\r\n  'openal' (Default (openal))\r\n")
 	want := []AudioDevice{{Name: "auto", Description: "Autoselect device"}, {Name: "wasapi/{1-a}", Description: "扬声器 (Realtek(R) Audio)"}}
 	if !slices.Equal(list, want) {
 		t.Fatalf("%v", list)

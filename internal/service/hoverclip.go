@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"sync"
@@ -38,8 +39,8 @@ const (
 	// Counted in frames: from a keyframe well before the place, a length
 	// would run on until the place is passed by it.
 	clipFrames = "96"
-	clipSDR     = "lavfi=[fps=24,scale=640:-2,format=yuv420p]"
-	clipHDR     = "lavfi=[fps=24,scale=640:-2,zscale=t=linear:npl=203,format=gbrpf32le,tonemap=mobius:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=tv,format=yuv420p]"
+	clipSDR    = "lavfi=[fps=24,scale=640:-2,format=yuv420p]"
+	clipHDR    = "lavfi=[fps=24,scale=640:-2,zscale=t=linear:npl=203,format=gbrpf32le,tonemap=mobius:desat=0,zscale=p=bt709:t=bt709:m=bt709:r=tv,format=yuv420p]"
 	// Dolby Vision without an HDR10 picture under it: only libplacebo reads it.
 	clipDolby = "lavfi=[fps=24,libplacebo=w=640:h=-2:colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv:format=yuv420p]"
 )
@@ -123,6 +124,9 @@ func (a *AppAPI) makeClip(ctx context.Context, serverID, path string, n int, fil
 	seen, err := runClip(ctx, exe, src, start, look, tmp, guess)
 	if seen != "" && seen != look {
 		look = seen
+		if look == clipHDR && runtime.GOOS == "darwin" {
+			look = clipDolby // FFmpeg has no zscale there; libplacebo does it too
+		}
 		_, err = runClip(ctx, exe, src, start, look, tmp, false)
 	}
 	if err != nil {

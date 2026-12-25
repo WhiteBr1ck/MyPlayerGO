@@ -64,7 +64,7 @@ func Start(dir, lang string, heard func(Message)) (*Client, error) {
 	}
 	cmd := exec.Command(exe, WorkerFlag, dir, lang)
 	sysproc.Background(cmd, true, sysproc.BelowNormalPriority)
-	sysproc.Tied(cmd)
+	cmd = sysproc.Tied(cmd)
 	in, err := cmd.StdinPipe()
 	if err != nil {
 		return nil, err

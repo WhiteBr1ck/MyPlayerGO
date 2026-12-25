@@ -39,9 +39,12 @@ func audioOutArgs(s store.SoftwareSettings) []string {
 	return args
 }
 
-// offered leaves out the drivers mpv lists that lead nowhere else.
+// offered leaves out the drivers mpv lists that lead nowhere else; on macOS
+// each device comes a second time by AVFoundation, which can't pass through.
 func offered(list []AudioDevice) []AudioDevice {
-	return slices.DeleteFunc(list, func(d AudioDevice) bool { return d.Name == "openal" || d.Name == "sdl" })
+	return slices.DeleteFunc(list, func(d AudioDevice) bool {
+		return d.Name == "openal" || d.Name == "sdl" || strings.HasPrefix(d.Name, "avfoundation/")
+	})
 }
 
 // deviceFor is the device to play on when want is chosen and list is there.

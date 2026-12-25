@@ -48,7 +48,7 @@ func (c *Controller) SoundStream(path string, aid, channels int, start float64) 
 	}
 	cmd := exec.Command(c.mpvExe, append(args, "--", path)...)
 	sysproc.Background(cmd, true, sysproc.BelowNormalPriority)
-	sysproc.Tied(cmd)
+	cmd = sysproc.Tied(cmd)
 	out, err := cmd.StdoutPipe()
 	if err != nil {
 		return nil, err

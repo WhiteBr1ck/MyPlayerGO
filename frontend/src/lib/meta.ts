@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useReducer, useState } from 'react';
-import { desktopBridge, isMyGoDesktop, onDesktopEvent } from './bridge';
+import { desktopBridge, isMyGoDesktop, notWindows, onDesktopEvent } from './bridge';
 import type { ItemDetail, MediaItem, MetaView, ScrapeStatus } from '../types/app';
 
 /*
@@ -46,8 +46,8 @@ export function metaKey(item: Pick<MediaItem, 'serverId' | 'path'>): string {
   return `${item.serverId}|${item.path}`;
 }
 
-/** The pictures the player shows (Go: vfs.IsImageFile). */
-export const IMAGE = /\.(jpe?g|jfif|png|webp|avif|heic|heif|hif|jxl|gif|bmp|tiff?|psd|exr|hdr|tga|dds|jp2|qoi|jxr|wdp|hdp)$/i;
+/** The pictures the player shows (Go: vfs.IsImageFile); JPEG XR on Windows only. */
+export const IMAGE = new RegExp(`\\.(jpe?g|jfif|png|webp|avif|heic|heif|hif|jxl|gif|bmp|tiff?|psd|exr|hdr|tga|dds|jp2|qoi${notWindows() ? '' : '|jxr|wdp|hdp'})$`, 'i');
 
 /** Whether a file is scraped (files on shares, WebDAV or this PC, not
  * media-server items or URL streams). */

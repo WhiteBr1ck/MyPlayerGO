@@ -18,6 +18,7 @@ import (
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/fonts"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/jxr"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/mpv"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/vfs"
@@ -234,14 +235,18 @@ func (a *AppAPI) PickVideoFile() (string, error) {
 	a.mu.Lock()
 	mw := a.mainWin
 	a.mu.Unlock()
+	pictures := []string{"jpg", "jpeg", "jfif", "png", "webp", "avif", "heic", "heif", "hif", "jxl", "gif", "bmp", "tif", "tiff", "psd", "exr", "hdr", "tga", "dds", "jp2", "qoi"}
+	if jxr.Supported {
+		pictures = append(pictures, "jxr", "wdp", "hdp")
+	}
 	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
 		Parent: mw,
 		Title:  i18n.T("dialog.openMedia.title"),
 		Filters: []mygo.FileFilter{
-			{Name: i18n.T("dialog.openMedia.filterAll"), Extensions: []string{"mkv", "mp4", "m4v", "mov", "avi", "ts", "m2ts", "iso", "webm", "flv", "wmv", "mp3", "flac", "m4a", "aac", "alac", "wav", "aif", "aiff", "ape", "ogg", "oga", "opus", "wma", "dsf", "dff", "wv", "jpg", "jpeg", "jfif", "png", "webp", "avif", "heic", "heif", "hif", "jxl", "gif", "bmp", "tif", "tiff", "psd", "exr", "hdr", "tga", "dds", "jp2", "qoi", "jxr", "wdp", "hdp"}},
+			{Name: i18n.T("dialog.openMedia.filterAll"), Extensions: append([]string{"mkv", "mp4", "m4v", "mov", "avi", "ts", "m2ts", "iso", "webm", "flv", "wmv", "mp3", "flac", "m4a", "aac", "alac", "wav", "aif", "aiff", "ape", "ogg", "oga", "opus", "wma", "dsf", "dff", "wv"}, pictures...)},
 			{Name: i18n.T("dialog.openMedia.filterVideo"), Extensions: []string{"mkv", "mp4", "m4v", "mov", "avi", "ts", "m2ts", "iso", "webm", "flv", "wmv"}},
 			{Name: i18n.T("dialog.openMedia.filterMusic"), Extensions: []string{"mp3", "flac", "m4a", "aac", "alac", "wav", "aif", "aiff", "ape", "ogg", "oga", "opus", "wma", "dsf", "dff", "wv"}},
-			{Name: i18n.T("dialog.openMedia.filterImage"), Extensions: []string{"jpg", "jpeg", "jfif", "png", "webp", "avif", "heic", "heif", "hif", "jxl", "gif", "bmp", "tif", "tiff", "psd", "exr", "hdr", "tga", "dds", "jp2", "qoi", "jxr", "wdp", "hdp"}},
+			{Name: i18n.T("dialog.openMedia.filterImage"), Extensions: pictures},
 			{Name: i18n.T("dialog.openMedia.filterAny"), Extensions: []string{"*"}},
 		},
 	})
@@ -861,15 +866,15 @@ func (a *AppAPI) ImportConfig() (BackendStatePayload, error) {
 
 // --- mpv controls used by the player pages ---
 
-func (a *AppAPI) MpvSetPause(paused bool) error              { return a.mpv.SetPause(paused) }
-func (a *AppAPI) MpvSeek(sec float64, rel bool) error        { return a.mpv.Seek(sec, rel) }
+func (a *AppAPI) MpvSetPause(paused bool) error       { return a.mpv.SetPause(paused) }
+func (a *AppAPI) MpvSeek(sec float64, rel bool) error { return a.mpv.Seek(sec, rel) }
 func (a *AppAPI) MpvSetVolume(vol float64, muted bool) error {
 	a.rememberVolume(vol)
 	return a.mpv.SetVolume(vol, muted)
 }
-func (a *AppAPI) MpvSetSpeed(speed float64) error            { return a.mpv.SetSpeed(speed) }
-func (a *AppAPI) MpvSetTrack(kind string, id int) error      { return a.mpv.SetTrack(kind, id) }
-func (a *AppAPI) MpvAddSubtitle(path string) error           { return a.mpv.AddSubtitle(path) }
+func (a *AppAPI) MpvSetSpeed(speed float64) error       { return a.mpv.SetSpeed(speed) }
+func (a *AppAPI) MpvSetTrack(kind string, id int) error { return a.mpv.SetTrack(kind, id) }
+func (a *AppAPI) MpvAddSubtitle(path string) error      { return a.mpv.AddSubtitle(path) }
 func (a *AppAPI) MpvApplySubtitleStyle(s store.SubtitleStyleSettings) error {
 	return a.mpv.ApplySubtitleStyle(s)
 }

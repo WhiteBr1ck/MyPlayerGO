@@ -373,6 +373,7 @@ func (a *AppAPI) speechWorker(ctx context.Context, lang string) (*speechWorker, 
 	select {
 	case m := <-w.says:
 		if m.Ready {
+			context.AfterFunc(ctx, c.Close) // whoever still feeds it goes on
 			return w, nil
 		}
 		log.Printf("speech: %s", m.Error)

@@ -38,7 +38,7 @@ var media struct {
 
 // mediaObserve keeps the controls with the player.
 func (a *AppAPI) mediaObserve(s mpv.LiveSnapshot) {
-	if runtime.GOOS != "windows" {
+	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
 		return
 	}
 	m := &media
@@ -126,6 +126,8 @@ func (a *AppAPI) mediaCommand(cmd mygo.MediaCommand, at time.Duration) {
 			if s.Playing != (cmd == mygo.MediaPlay) {
 				_ = a.mpv.TogglePause()
 			}
+		case mygo.MediaStop:
+			_ = a.mpv.SetPause(true)
 		case mygo.MediaNext:
 			a.skipFile(1)
 		case mygo.MediaPrevious:
