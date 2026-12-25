@@ -234,6 +234,17 @@
 /* The first line before it is sung, a line pointed at, and looking around:
    sharp. */
 .tt-line[data-now], .tt-line:hover, .tt-lyrics[data-browsing] .tt-line, [data-blur="off"] .tt-line { filter: none; opacity: 1; }
+/* The words come in one after the other, from the sung one outwards; those
+   leaving fade together (StageMotion.tsx). */
+.tt-lyrics .tt-line { animation: tt-line-in 620ms var(--ease-out) backwards; animation-delay: calc(90ms + var(--far, 0) * 38ms); }
+.tt-line[data-far="1"] { --far: 1; }
+.tt-line[data-far="2"] { --far: 2; }
+.tt-line[data-far="3"] { --far: 3; }
+.tt-line[data-far="4"] { --far: 4; }
+.tt-line[data-far="5"] { --far: 5; }
+@keyframes tt-line-in { from { opacity: 0; translate: 0 22px; } }
+.tt-lyrics[data-leaving] { position: absolute; margin: 0; pointer-events: none; }
+.tt-lyrics[data-leaving] .tt-line, .tt-lyrics[data-leaving] .tt-dots { animation: none; }
 /* A break: only there while it lasts. */
 .tt-line[data-break]:not([data-now]) { height: 0; padding: 0; }
 .tt-dots { display: inline-flex; gap: 0.34em; padding: 0.3em 0.1em; animation: tt-fade-in 500ms var(--ease-out) both, tt-breathe 2.4s ease-in-out infinite alternate; transform-origin: 0 50%; }
@@ -415,7 +426,7 @@ button.tt-line:hover { color: var(--tt-ink-2); }
 .tt-arm-shadow .tt-arm-lift[data-lifted] { transform: translate(2%, 1.4%) scale(1.018); opacity: 0.6; }
 
 @media (prefers-reduced-motion: reduce) {
-  .tt-plinth, .tt-info, .tt-backdrop-tint, .tt-label-art, .tt-label-cover { animation: none; }
+  .tt-plinth, .tt-info, .tt-backdrop-tint, .tt-label-art, .tt-label-cover, .tt-lyrics .tt-line { animation: none; }
   .tt-cue, .tt-knob-cap, .tt-line, .tt-cover { transition: none; }
   .tt-dots { animation: none; }
 }

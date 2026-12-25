@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { desktopBridge, type LyricLine, type SongLyrics } from '../../lib/bridge';
 import { MOCK_LYRICS } from '../../data/mockData';
 import type { PlaybackClock, PlayerController } from './usePlayer';
@@ -14,8 +14,13 @@ export function lyricsMissing(key: string): boolean {
   return l !== undefined && l.lines.length === 0;
 }
 
-/** The playing song's words, or null (none, still looking, switched off). */
-export function useLyrics(ctl: PlayerController): SongLyrics | null {
+/** After this long without an answer the words give up their place. */
+const HOLD_MS = 1500;
+
+/** The playing song's words, or null (none, still looking, switched off),
+ * and whether they have their place on the screen: from one song with words
+ * to the next it stays, so the record doesn't swing out and back. */
+export function useLyrics(ctl: PlayerController): { lyrics: SongLyrics | null; open: boolean } {
   const s = ctl.snap;
   const [got, setGot] = useState<SongLyrics | null>(null);
   const on = Boolean(s.audio) && !s.loading && ctl.prefs?.lyrics !== false;
@@ -39,7 +44,21 @@ export function useLyrics(ctl: PlayerController): SongLyrics | null {
       live = false;
     };
   }, [on, key, ctl.kind, ctl.music]);
-  return on && got && got.lines.length > 0 && (ctl.kind === 'sim' || got.key === key) ? got : null;
+  const lyrics = on && got && got.lines.length > 0 && (ctl.kind === 'sim' || got.key === key) ? got : null;
+  const looking = ctl.prefs?.lyrics !== false && !lyrics && !lyricsMissing(key);
+  const [late, setLate] = useState(false);
+  useEffect(() => {
+    setLate(false);
+    if (!looking) return;
+    const timer = window.setTimeout(() => setLate(true), HOLD_MS);
+    return () => window.clearTimeout(timer);
+  }, [looking, key]);
+  const was = useRef(false);
+  const open = Boolean(lyrics) || (was.current && looking && !late);
+  useEffect(() => {
+    was.current = open;
+  }, [open]);
+  return { lyrics, open };
 }
 
 /** An intro of this many seconds shows as a break. */

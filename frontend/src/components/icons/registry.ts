@@ -84,9 +84,15 @@ import LVolumeOff from 'kubai-icons-react/line/icons/volume-x';
 import SSubtitles from 'kubai-icons-react/icons/subtitles';
 import DSubtitles from 'kubai-icons-react/duotone/icons/subtitles';
 import LSubtitles from 'kubai-icons-react/line/icons/subtitles';
-import SMic from 'kubai-icons-react/icons/mic';
-import DMic from 'kubai-icons-react/duotone/icons/mic';
-import LMic from 'kubai-icons-react/line/icons/mic';
+import SQuote from 'kubai-icons-react/icons/quote';
+import DQuote from 'kubai-icons-react/duotone/icons/quote';
+import LMessageSquareQuote from 'kubai-icons-react/line/icons/message-square-quote';
+import SZoomIn from 'kubai-icons-react/icons/zoom-in';
+import DZoomIn from 'kubai-icons-react/duotone/icons/zoom-in';
+import LZoomIn from 'kubai-icons-react/line/icons/zoom-in';
+import SZoomOut from 'kubai-icons-react/icons/zoom-out';
+import DZoomOut from 'kubai-icons-react/duotone/icons/zoom-out';
+import LZoomOut from 'kubai-icons-react/line/icons/zoom-out';
 import SMessage from 'kubai-icons-react/icons/message-square';
 import DMessage from 'kubai-icons-react/duotone/icons/message-square';
 import LMessage from 'kubai-icons-react/line/icons/message-square';
@@ -419,7 +425,9 @@ export const KUBAI = {
   'volume': { s: SVolume, d: DVolume, l: LVolume },
   'volume-off': { s: SVolumeOff, d: null, l: LVolumeOff },
   'subtitles': { s: SSubtitles, d: DSubtitles, l: LSubtitles },
-  'lyrics': { s: SMic, d: DMic, l: LMic },
+  'lyrics': { s: SQuote, d: DQuote, l: LMessageSquareQuote },
+  'zoom-in': { s: SZoomIn, d: DZoomIn, l: LZoomIn },
+  'zoom-out': { s: SZoomOut, d: DZoomOut, l: LZoomOut },
   'message': { s: SMessage, d: DMessage, l: LMessage },
   'audio-lines': { s: SAudioLines, d: DAudioLines, l: LAudioLines },
   'sliders': { s: SSliders, d: DSliders, l: LSliders },
