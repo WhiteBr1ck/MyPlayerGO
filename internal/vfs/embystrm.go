@@ -79,9 +79,48 @@ type mbPlaySource struct {
 	RequiredHTTPHeaders map[string]string `json:"RequiredHttpHeaders"`
 }
 
+// mbPlay is what a server knows a playback by, beside the item: the version
+// and, when it was asked how to play it, the session it gave.
+type mbPlay struct{ source, session string }
+
+var mbPlays sync.Map // server and item -> mbPlay
+
+func mbPlayKey(srv store.MountServer, item string) string { return srv.ID + "\x00" + item }
+
+// WithoutPlaySession is a stream address without the server's session in it:
+// for reading beside the player, so that it isn't taken for playing.
+func WithoutPlaySession(stream string) string {
+	u, err := url.Parse(stream)
+	if err != nil || !strings.Contains(strings.ToLower(u.RawQuery), "playsessionid") {
+		return stream
+	}
+	q := u.Query()
+	for k := range q {
+		if strings.EqualFold(k, "PlaySessionId") {
+			delete(q, k)
+		}
+	}
+	u.RawQuery = q.Encode()
+	return u.String()
+}
+
+// NotePlaying says which version of itemID plays: the one stream, a stream
+// address of srv, names. A session given for that version stays.
+func NotePlaying(srv store.MountServer, itemID, stream string) {
+	item, source := mbStreamIDs(stream)
+	if item != itemID || source == "" {
+		return
+	}
+	k := mbPlayKey(srv, itemID)
+	if v, ok := mbPlays.Load(k); ok && v.(mbPlay).source == source {
+		return
+	}
+	mbPlays.Store(k, mbPlay{source: source})
+}
+
 // mbPlaybackInfo asks the server how to play a version, as a player that
 // plays everything as it is.
-func mbPlaybackInfo(ctx context.Context, srv store.MountServer, s mbSession, itemID, sourceID string) ([]mbPlaySource, error) {
+func mbPlaybackInfo(ctx context.Context, srv store.MountServer, s mbSession, itemID, sourceID string) ([]mbPlaySource, string, error) {
 	q := url.Values{"UserId": {s.userID}, "IsPlayback": {"true"}, "AutoOpenLiveStream": {"true"}, "StartTimeTicks": {"0"}, "MaxStreamingBitrate": {"1000000000"}, "api_key": {s.token}}
 	if sourceID != "" {
 		q.Set("MediaSourceId", sourceID)
@@ -93,7 +132,7 @@ func mbPlaybackInfo(ctx context.Context, srv store.MountServer, s mbSession, ite
 	}})
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/Items/%s/PlaybackInfo?%s", mbBase(srv), url.PathEscape(itemID), q.Encode()), bytes.NewReader(body))
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("User-Agent", playerUA(srv))
@@ -102,17 +141,18 @@ func mbPlaybackInfo(ctx context.Context, srv store.MountServer, s mbSession, ite
 	req.Header.Set("Authorization", mbAuthHeader+`, Token="`+s.token+`"`)
 	resp, err := streamClientFor(srv).Do(req)
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode >= 400 {
-		return nil, httpStatusErr(resp.StatusCode, srv.Protocol)
+		return nil, "", httpStatusErr(resp.StatusCode, srv.Protocol)
 	}
 	var out struct {
-		MediaSources []mbPlaySource `json:"MediaSources"`
+		MediaSources  []mbPlaySource `json:"MediaSources"`
+		PlaySessionID string         `json:"PlaySessionId"`
 	}
 	err = json.NewDecoder(io.LimitReader(resp.Body, 8<<20)).Decode(&out)
-	return out.MediaSources, err
+	return out.MediaSources, out.PlaySessionID, err
 }
 
 // StrmTarget is where a .strm item plays from.
@@ -164,11 +204,15 @@ func ResolveStrm(ctx context.Context, srv store.MountServer, stream string) (t S
 		}
 		list = append(list, t)
 	}
-	sources, infoErr := mbPlaybackInfo(ctx, srv, s, itemID, sourceID)
+	sources, session, infoErr := mbPlaybackInfo(ctx, srv, s, itemID, sourceID)
+	played := sourceID
 	var remote []mbPlaySource
 	for _, src := range sources {
 		if sourceID != "" && src.ID != sourceID && len(sources) > 1 {
 			continue
+		}
+		if played == "" {
+			played = src.ID
 		}
 		if src.DirectStreamURL != "" {
 			add(directStreamURL(srv, s, src.DirectStreamURL), nil)
@@ -177,6 +221,7 @@ func ResolveStrm(ctx context.Context, srv store.MountServer, stream string) (t S
 			remote = append(remote, src)
 		}
 	}
+	mbPlays.Store(mbPlayKey(srv, itemID), mbPlay{source: played, session: session})
 	add(stream, nil)
 	for _, src := range remote {
 		add(src.Path, src.RequiredHTTPHeaders)

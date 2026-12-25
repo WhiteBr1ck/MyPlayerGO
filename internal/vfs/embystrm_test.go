@@ -51,7 +51,7 @@ func newStrmFake(t *testing.T) (*strmFake, store.MountServer) {
 		fmt.Fprint(w, `{"Path":"/films/a.mkv","MediaSources":[{"Id":"ms8","Path":"/films/a.mkv","Protocol":"File","Container":"mkv"}]}`)
 	})
 	mux.HandleFunc("/emby/Items/7/PlaybackInfo", func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(map[string]any{"MediaSources": []any{map[string]any{"Id": "ms7", "Path": f.path, "Protocol": "Http", "DirectStreamUrl": f.direct}}})
+		_ = json.NewEncoder(w).Encode(map[string]any{"PlaySessionId": "ps7", "MediaSources": []any{map[string]any{"Id": "ms7", "Path": f.path, "Protocol": "Http", "DirectStreamUrl": f.direct}}})
 	})
 	mux.HandleFunc("/emby/Videos/7/stream", func(w http.ResponseWriter, r *http.Request) { f.stream(w, r) })
 	mux.HandleFunc("/emby/videos/7/original.mkv", func(w http.ResponseWriter, r *http.Request) {
@@ -121,6 +121,9 @@ func TestResolveStrm(t *testing.T) {
 			}
 			if want := c.want(f, stream); err != nil || got.URL != want {
 				t.Fatalf("got %q %v, want %q", got.URL, err, want)
+			}
+			if v, _ := mbPlays.Load(mbPlayKey(srv, "7")); v != (mbPlay{source: "ms7", session: "ps7"}) {
+				t.Errorf("the reports would name %v", v)
 			}
 			for _, ua := range f.driveUA {
 				if ua != PlayerUserAgent {

@@ -107,6 +107,51 @@ func TestReportPaused(t *testing.T) {
 	}
 }
 
+// It hears that playback begins, of which version, and in which session.
+func TestReportStart(t *testing.T) {
+	var path string
+	var body map[string]any
+	srv := mbFake(t, "Emby", func(w http.ResponseWriter, r *http.Request) {
+		if path, body = r.URL.Path, nil; !strings.Contains(r.Header.Get("X-Emby-Authorization"), "DeviceId=") {
+			t.Errorf("no device: %q", r.Header.Get("X-Emby-Authorization"))
+		}
+		_ = json.NewDecoder(r.Body).Decode(&body)
+	})
+	report := func(state PlayState, wantPath string, source, session any) {
+		t.Helper()
+		if err := ReportPlayback(srv, "9", 1, state); err != nil {
+			t.Fatal(err)
+		}
+		if path != wantPath || body["MediaSourceId"] != source || body["PlaySessionId"] != session {
+			t.Errorf("%s: %s %v", state, path, body)
+		}
+	}
+	report(PlayStarted, "/Sessions/Playing", nil, nil)
+	stream := func(source string) string { return "http://x/emby/Videos/9/stream?static=true&MediaSourceId=" + source }
+	NotePlaying(srv, "8", stream("other")) // of another item
+	report(PlayStarted, "/Sessions/Playing", nil, nil)
+	NotePlaying(srv, "9", stream("ms9"))
+	report(PlayStarted, "/Sessions/Playing", "ms9", nil)
+	mbPlays.Store(mbPlayKey(srv, "9"), mbPlay{source: "ms9", session: "ps9"}) // as ResolveStrm does
+	NotePlaying(srv, "9", stream("ms9"))
+	report(PlayProgress, "/Sessions/Playing/Progress", "ms9", "ps9")
+	report(PlayStopped, "/Sessions/Playing/Stopped", "ms9", "ps9")
+	NotePlaying(srv, "9", stream("ms9b")) // the other version, asked nothing
+	report(PlayStarted, "/Sessions/Playing", "ms9b", nil)
+}
+
+func TestWithoutPlaySession(t *testing.T) {
+	for in, want := range map[string]string{
+		"http://x/videos/7/original.mkv?MediaSourceId=a&PlaySessionId=b": "http://x/videos/7/original.mkv?MediaSourceId=a",
+		"http://x/a.mkv?sign=%2Fb%3D&t=1":                                "http://x/a.mkv?sign=%2Fb%3D&t=1",
+		`C:\films\a.mkv`:                                                 `C:\films\a.mkv`,
+	} {
+		if got := WithoutPlaySession(in); got != want {
+			t.Errorf("%s: %s", in, got)
+		}
+	}
+}
+
 // A 403 is the server turning this player away, not a wrong password, and
 // says what the server said.
 func TestRefusedClient(t *testing.T) {

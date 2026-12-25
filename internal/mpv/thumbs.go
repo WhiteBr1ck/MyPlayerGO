@@ -17,6 +17,7 @@ import (
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/streamua"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/sysproc"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/vfs"
 )
 
 // thumbnailer draws the scrub preview: a second, hidden mpv with the same
@@ -292,7 +293,7 @@ func (t *thumbnailer) ensureLocked() error {
 	if id := streamua.Identity(t.path); id != "" {
 		args = append(args, "--http-header-fields-append="+id)
 	}
-	args = append(args, "--", t.path)
+	args = append(args, "--", vfs.WithoutPlaySession(t.path))
 	cmd := exec.Command(t.exe, args...)
 	sysproc.Background(cmd, true, sysproc.BelowNormalPriority) // below normal priority
 	t.procMu.Lock()
