@@ -389,6 +389,54 @@ type VideoHost struct {
 	pending atomic.Bool
 }
 
+// webViewIn is the WKWebView mygo put into a window's content view, or 0.
+func webViewIn(contentView objc.ID) objc.ID {
+	wk := objc.GetClass("WKWebView")
+	subviews := send(contentView, "subviews")
+	for i := 0; wk != 0 && i < sendInt(subviews, "count"); i++ {
+		if sv := send(subviews, "objectAtIndex:", uintptr(i)); sendBool(sv, "isKindOfClass:", uintptr(wk)) {
+			return sv
+		}
+	}
+	return 0
+}
+
+// SmoothPage lets the page in window (NSWindow*) draw as often as the screen
+// does. Call on the AppKit main thread.
+func SmoothPage(window uintptr) {
+	if window == 0 {
+		return
+	}
+	initObjC()
+	withPool(func() {
+		if cv := send(objc.ID(window), "contentView"); cv != 0 {
+			allFrames(webViewIn(cv))
+		}
+	})
+}
+
+// allFrames turns off WebKit's habit of drawing pages near 60 times a second
+// on a 120 Hz screen, where scrolling looked rough beside native apps. There
+// is no public setting for it: without the private one nothing changes.
+func allFrames(webView objc.ID) {
+	prefs := objc.ID(objc.GetClass("WKPreferences"))
+	if webView == 0 || prefs == 0 || !sendBool(prefs, "respondsToSelector:", uintptr(sel("_features"))) {
+		return
+	}
+	own := send(send(webView, "configuration"), "preferences")
+	if own == 0 || !sendBool(own, "respondsToSelector:", uintptr(sel("_setEnabled:forFeature:"))) {
+		return
+	}
+	features := send(prefs, "_features")
+	for i := 0; i < sendInt(features, "count"); i++ {
+		f := send(features, "objectAtIndex:", uintptr(i))
+		if key := send(f, "key"); key != 0 && sendBool(key, "isEqualToString:", uintptr(nsString("PreferPageRenderingUpdatesNear60FPSEnabled"))) {
+			send(own, "_setEnabled:forFeature:", 0, uintptr(f))
+			return
+		}
+	}
+}
+
 // NewVideoHost creates a layer-backed NSView inside parent (NSWindow*) below
 // its WKWebView and clears the web view's under-page background so the video
 // shows through. Call on the AppKit main thread (mygo.RunOnMain).
@@ -415,18 +463,10 @@ func NewVideoHost(parent uintptr) (*VideoHost, error) {
 
 			// Locate the WKWebView subview created by mygo so we can make its
 			// background transparent and place the video view directly below it.
-			var webView objc.ID
 			subviews := send(contentView, "subviews")
-			count := sendInt(subviews, "count")
-			wkClass := objc.GetClass("WKWebView")
-			for i := 0; i < count; i++ {
-				sv := send(subviews, "objectAtIndex:", uintptr(i))
-				if wkClass != 0 && sendBool(sv, "isKindOfClass:", uintptr(wkClass)) {
-					webView = sv
-					break
-				}
-			}
-			if webView == 0 && count > 0 {
+			webView := webViewIn(contentView)
+			allFrames(webView)
+			if webView == 0 && sendInt(subviews, "count") > 0 {
 				webView = send(subviews, "objectAtIndex:", 0)
 			}
 			if webView != 0 {

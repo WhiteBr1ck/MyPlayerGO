@@ -59,7 +59,7 @@ export const MSPosterCard: React.FC<{ item: MSItem; index?: number; subtitle?: s
     <div className="media-card anim-item group" style={{ '--i': Math.min(index, 12) } as React.CSSProperties} onContextMenu={onContextMenu}>
       <div role="button" tabIndex={0} aria-label={tr('detail.viewDetailAria', { title: item.name })} onClick={open} onKeyDown={(e) => e.key === 'Enter' && open()} className="media-frame relative aspect-[2/3] w-full overflow-hidden">
         {item.posterUrl ? (
-          <img src={item.posterUrl} alt="" draggable={false} loading="lazy" className="media-art h-full w-full object-cover" />
+          <img src={item.posterUrl} alt="" draggable={false} loading="lazy" decoding="async" className="media-art h-full w-full object-cover" />
         ) : (
           <PosterArt media={msArt(item)} className="media-art" />
         )}
@@ -115,10 +115,10 @@ export const MSThumbCard: React.FC<{ item: MSItem; index?: number; showTime?: bo
     <div className="media-card anim-item group" style={{ '--i': Math.min(index, 12) } as React.CSSProperties} onContextMenu={onContextMenu}>
       <div role="button" tabIndex={0} onClick={open} onKeyDown={(e) => e.key === 'Enter' && open()} className="media-frame relative aspect-video w-full overflow-hidden">
         {img ? (
-          <img src={img} alt="" draggable={false} loading="lazy" className="media-art h-full w-full object-cover" />
+          <img src={img} alt="" draggable={false} loading="lazy" decoding="async" className="media-art h-full w-full object-cover" />
         ) : item.posterUrl ? (
           <div className="media-art relative h-full w-full overflow-hidden" style={{ background: '#111' }}>
-            <img src={item.posterUrl} alt="" draggable={false} loading="lazy" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-70" style={{ filter: 'blur(22px) saturate(1.2)' }} />
+            <img src={item.posterUrl} alt="" draggable={false} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-70" style={{ filter: 'blur(22px) saturate(1.2)' }} />
           </div>
         ) : (
           <PosterArt media={msArt(item)} aspect="wide" className="media-art" />
@@ -174,7 +174,7 @@ export const MSLibraryCard: React.FC<{ item: MSItem; index?: number; onOpen?: ()
     <div className="media-card anim-item group" style={{ '--i': Math.min(index, 12) } as React.CSSProperties}>
       <div role="button" tabIndex={0} onClick={open} onKeyDown={(e) => e.key === 'Enter' && open()} className="media-frame relative aspect-video w-full overflow-hidden">
         {item.posterUrl ? (
-          <img src={item.posterUrl} alt="" draggable={false} loading="lazy" className="media-art h-full w-full object-cover" />
+          <img src={item.posterUrl} alt="" draggable={false} loading="lazy" decoding="async" className="media-art h-full w-full object-cover" />
         ) : (
           <PosterArt media={msArt(item)} aspect="wide" bare className="media-art" />
         )}
