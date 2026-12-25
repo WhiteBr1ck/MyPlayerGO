@@ -212,6 +212,24 @@ func TestSMBCreditsSigning(t *testing.T) {
 	l.reply(1, 1, 30, 0xc0000016)
 	l.send(8, 2, 16)
 	l.reply(8, 2, 16, smbPending)
+	defer func() {
+		// Signed in as a guest there are no signatures.
+		g := newCreditLab(t)
+		g.c.in = f
+		for len(g.c.in) > 0 {
+			_, _ = g.Read(b)
+		}
+		setup := smbTestFrame(1, 1, 0, 30, 0, 40)
+		setup[4+64+2] = smbGuest
+		g.c.in = setup
+		for len(g.c.in) > 0 {
+			_, _ = g.Read(b)
+		}
+		g.reply(3, 2, 1, 0) // fails when the connection is closed
+		if g.signs || g.forged {
+			t.Fatal("a guest's answers were taken for forged")
+		}
+	}()
 	l.c.in = smbTestFrame(8, 2, 0, 0, 0, 300)
 	var err error
 	for len(l.c.in) > 0 && err == nil {

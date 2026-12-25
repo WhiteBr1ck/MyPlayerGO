@@ -151,6 +151,8 @@ const (
 	smbCancel    = 12
 	smbPending   = 0x103
 	smbSigned    = 8
+	smbGuest     = 1 // of a session
+	smbNull      = 2
 )
 
 var errUnsigned = errors.New("smb: connection closed: the server requires signing and sent an unsigned answer")
@@ -186,6 +188,10 @@ func (s *smbCredits) received(h []byte) {
 		}
 		s.spent -= s.charge[id]
 		delete(s.charge, id)
+	}
+	// A guest has no key: nothing can be signed, and go-smb2 knows it too.
+	if cmd == smbSetup && binary.LittleEndian.Uint32(h[8:]) == 0 && len(h) >= 68 && binary.LittleEndian.Uint16(h[64+2:])&(smbGuest|smbNull) != 0 {
+		s.signs = false
 	}
 	if cmd == smbNegotiate && len(h) >= 100 {
 		s.signs = binary.LittleEndian.Uint16(h[64+2:])&2 != 0
