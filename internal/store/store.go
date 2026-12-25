@@ -310,6 +310,10 @@ type SoftwareSettings struct {
 	// HomeWrap lays the home's posters out downwards instead of in rows
 	// that scroll sideways.
 	HomeWrap bool `json:"homeWrap,omitempty"`
+	// 实时生成字幕: SpeechLang is what is spoken ("" to find out),
+	// SpeechTranslate has the lines translated as 字幕翻译 is set.
+	SpeechLang      string `json:"speechLang,omitempty"`
+	SpeechTranslate bool   `json:"speechTranslate,omitempty"`
 	// HoverPreview plays a film's preview on its card under the pointer:
 	// "" never, "local" files of this PC, "all" those of the network too.
 	HoverPreview string `json:"hoverPreview,omitempty"`
@@ -671,6 +675,7 @@ func DefaultState() State {
 			NvidiaInterpExtension(),
 			CloudDrivesExtension(),
 			SubSyncExtension(),
+			SpeechExtension(),
 			SubTransExtension(),
 		},
 		Profiles: []LocalProfile{
@@ -776,7 +781,13 @@ func DefaultState() State {
 //	17: NVIDIA AI 插帧 joins the extensions.
 //	18: 网盘 joins them; HDR 分析 has a switch, on for everybody.
 //	19: 字幕自动对轴 joins them.
-const currentSchema = 19
+//	20: 实时生成字幕 joins them.
+const currentSchema = 20
+
+// SpeechExtension is 实时生成字幕's entry.
+func SpeechExtension() ExtensionItem {
+	return ExtensionItem{ID: "ext-speech-subtitles", Name: "实时生成字幕", Category: "interact", Version: "1.0", Size: "197 MB", Author: "SenseVoice / sherpa-onnx", Enabled: true, Kind: "download"}
+}
 
 // SubSyncExtension is 字幕自动对轴's entry.
 func SubSyncExtension() ExtensionItem {
@@ -1024,6 +1035,9 @@ func migrateState(st *State) {
 	st.Settings.KeyframeSeek = false
 	if st.SchemaVersion < 19 && !slices.ContainsFunc(st.Extensions, func(e ExtensionItem) bool { return e.ID == "ext-subtitle-sync" }) {
 		st.Extensions = append(st.Extensions, SubSyncExtension())
+	}
+	if st.SchemaVersion < 20 && !slices.ContainsFunc(st.Extensions, func(e ExtensionItem) bool { return e.ID == "ext-speech-subtitles" }) {
+		st.Extensions = append(st.Extensions, SpeechExtension())
 	}
 	st.SchemaVersion = currentSchema
 }

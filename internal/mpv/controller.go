@@ -19,8 +19,8 @@ import (
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/fonts"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
-	"github.com/WhiteBr1ck/MyPlayerGO/internal/shaders"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/proxy"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/shaders"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/streamua"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/sysproc"
@@ -391,7 +391,7 @@ type Controller struct {
 	// only a real change re-derives the tone and the analysis.
 	hdr10Plus bool
 	vpKey     string
-	imageView ImageView // as mpv has it
+	imageView ImageView   // as mpv has it
 	source    PlayRequest // the file mpv is told to open, from before it does
 	// ioSpeed: the network speed is mpv's own read rate (bd://, see
 	// watchDiscRead), not cache-speed.
@@ -1350,6 +1350,7 @@ type mpvTrack struct {
 	CodecDesc     string  `json:"codec-desc"`
 	CodecProfile  string  `json:"codec-profile"`
 	Selected      bool    `json:"selected"`
+	MainSelection int     `json:"main-selection"`
 	External      bool    `json:"external"`
 	Default       bool    `json:"default"`
 	Forced        bool    `json:"forced"`
@@ -1496,7 +1497,14 @@ func (c *Controller) onProperty(name string, raw json.RawMessage) {
 		if json.Unmarshal(raw, &list) == nil {
 			out := make([]TrackInfo, 0, len(list))
 			s.DoviProfile = 0
+			// A subtitle read again (sub-reload) is let go and taken again, and
+			// mpv only tells of the first as "sid"; nor does it tell when that
+			// one is switched off.
+			s.SubID = 0
 			for _, t := range list {
+				if t.Type == "sub" && t.Selected && t.MainSelection == 0 {
+					s.SubID = t.ID
+				}
 				lang := t.Lang
 				if lang == "" && c.discStreams != nil {
 					if m, ok := c.discStreams[t.SrcID]; ok && m.Lang != "" {

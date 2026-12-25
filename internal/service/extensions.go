@@ -25,8 +25,9 @@ import (
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/extcat"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/mpv"
-	"github.com/WhiteBr1ck/MyPlayerGO/internal/shaders"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/proxy"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/shaders"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/speech"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/subsync"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/subtrans"
@@ -143,6 +144,14 @@ var extSources = map[string]extSource{
 		Dir:       subsync.Dir,
 		Installed: func(root string) bool { return subsync.Valid(subsync.Dir(root), extcat.CurrentPlatform()) },
 		Valid:     func(dir string) bool { return subsync.Valid(dir, extcat.CurrentPlatform()) },
+	},
+	speech.ID: {
+		ID:        speech.ID,
+		MaxSize:   400 << 20,
+		Version:   "1.0",
+		Dir:       speech.Dir,
+		Installed: func(root string) bool { return speech.Valid(speech.Dir(root), extcat.CurrentPlatform()) },
+		Valid:     func(dir string) bool { return speech.Valid(dir, extcat.CurrentPlatform()) },
 	},
 	extSubTrans: {
 		ID:        extSubTrans,
@@ -309,6 +318,9 @@ func (a *AppAPI) ExtensionUninstall(id string) ([]store.ExtensionItem, error) {
 	a.reapplyEnhance()
 	if id == extDrives {
 		stopDrives()
+	}
+	if id == speech.ID {
+		a.SpeechStop()
 	}
 	if src.Program != nil {
 		_ = winx.StopProgram(src.Program(a.store.DataDir))

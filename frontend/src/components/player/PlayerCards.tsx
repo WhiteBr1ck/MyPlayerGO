@@ -12,8 +12,9 @@ import { ChannelsCard } from './LiveBar';
 import { DanmakuCard } from './DanmakuCard';
 import { PlaylistCard } from './PlaylistCard';
 import { SubTranslatePanel } from './SubTranslatePanel';
+import { SpeechPanel } from './SpeechPanel';
 import { SubSyncPanel } from './SubSyncPanel';
-import { SUBSYNC_ID, SUBTRANS_ID, useExtensions } from './playerExt';
+import { SPEECH_ID, SUBSYNC_ID, SUBTRANS_ID, useExtensions } from './playerExt';
 import { OnlineSubsPanel } from './OnlineSubsPanel';
 import { AspectPanel, AudioOutputPanel, ChaptersPanel, ChoiceRow, InfoPanel, PicturePanel, SubtitleStylePanel } from './PlayerPanels';
 import { useT, type MessageKey } from '../../i18n';
@@ -296,6 +297,7 @@ const TrackCard: React.FC<{ ctl: PlayerController; kind: 'sub' | 'audio'; maxH: 
   const [more, setMore] = useState(false);
   const [translate, setTranslate] = useState(false);
   const [sync, setSync] = useState(false);
+  const [speech, setSpeech] = useState(false);
   const [online, setOnline] = useState(false);
   // The extensions' entries are there once they are installed and on.
   const { list: exts } = useExtensions();
@@ -308,6 +310,12 @@ const TrackCard: React.FC<{ ctl: PlayerController; kind: 'sub' | 'audio'; maxH: 
     return (
       <div key="online" className="card-page" data-dir="in">
         <OnlineSubsPanel maxH={maxH} onBack={() => setOnline(false)} />
+      </div>
+    );
+  if (speech)
+    return (
+      <div key="speech" className="card-page" data-dir="in">
+        <SpeechPanel maxH={maxH} onBack={() => setSpeech(false)} />
       </div>
     );
   if (sync)
@@ -366,6 +374,16 @@ const TrackCard: React.FC<{ ctl: PlayerController; kind: 'sub' | 'audio'; maxH: 
         <div className="shrink-0 px-1.5 pt-1">
           <button type="button" className="card-row" onClick={() => setOnline(true)}>
             <span className="t-base min-w-0 flex-1 truncate font-medium text-white">{tr('onlineSubs.title')}</span>
+            <span className="flex h-5 w-5 shrink-0 items-center justify-center text-white/55">
+              <Glyph name="chevron-right" size={13} strokeWidth={2} />
+            </span>
+          </button>
+        </div>
+      )}
+      {isSub && has(SPEECH_ID) && ctl.kind === 'mpv' && !s.live && !s.audio && !s.discMenuMode && (
+        <div className="shrink-0 px-1.5">
+          <button type="button" className="card-row" onClick={() => setSpeech(true)}>
+            <span className="t-base min-w-0 flex-1 truncate font-medium text-white">{tr('speech.title')}</span>
             <span className="flex h-5 w-5 shrink-0 items-center justify-center text-white/55">
               <Glyph name="chevron-right" size={13} strokeWidth={2} />
             </span>

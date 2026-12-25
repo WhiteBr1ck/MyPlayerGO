@@ -35,6 +35,7 @@ import (
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/extcat"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/mpv"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/shaders"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/speech"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/subsync"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/subtrans"
 )
@@ -50,6 +51,7 @@ func main() {
 	nvidia := flag.String("nvidia", "", "NVIDIA AI 插帧's folder (scripts/build-nvidia-interp.ps1)")
 	cloud := flag.String("cloud", "", "网盘's folder, with one for each platform in it (scripts/build-cloud-drives.ps1)")
 	lapse := flag.String("lapse", "", "字幕自动对轴's folder, with one for each platform in it (scripts/build-subtitle-sync.ps1)")
+	voice := flag.String("speech", "", "实时生成字幕's folder, with one for each platform in it (scripts/build-speech-subtitles.ps1)")
 	a4k := flag.String("anime4k", "download", "a folder with Anime4K's shaders, or \"download\" (the official release, checked)")
 	only := flag.String("only", "", "comma-separated package ids to build (default: all)")
 	minApp := flag.String("min-app", "", "oldest app version the built packages need")
@@ -58,13 +60,13 @@ func main() {
 	flag.Var(&versions, "v", "id=version, to publish a package version other than the app's (repeatable)")
 	flag.Parse()
 
-	if err := run(*out, *bdj, *nvidia, *cloud, *lapse, *a4k, *only, *minApp, strings.TrimSpace(*platform), versions); err != nil {
+	if err := run(*out, *bdj, *nvidia, *cloud, *lapse, *voice, *a4k, *only, *minApp, strings.TrimSpace(*platform), versions); err != nil {
 		fmt.Fprintln(os.Stderr, "extpack:", err)
 		os.Exit(1)
 	}
 }
 
-func run(out, bdj, nvidia, cloud, lapse, a4k, only, minApp, platform string, versions []string) error {
+func run(out, bdj, nvidia, cloud, lapse, voice, a4k, only, minApp, platform string, versions []string) error {
 	ver := map[string]string{}
 	for _, v := range versions {
 		id, n, ok := strings.Cut(v, "=")
@@ -112,7 +114,7 @@ func run(out, bdj, nvidia, cloud, lapse, a4k, only, minApp, platform string, ver
 		if p.ID == "ext-nvidia-interp" && plat != "" && plat != extcat.DefaultWindowsPlatform {
 			continue // Windows only
 		}
-		files, err := sources(p, bdj, nvidia, cloud, lapse, a4k, plat)
+		files, err := sources(p, bdj, nvidia, cloud, lapse, voice, a4k, plat)
 		if err != nil {
 			return fmt.Errorf("%s: %w", p.ID, err)
 		}
@@ -159,7 +161,7 @@ type file struct {
 	data []byte
 }
 
-func sources(p extcat.Package, bdj, nvidia, cloud, lapse, a4k, platform string) ([]file, error) {
+func sources(p extcat.Package, bdj, nvidia, cloud, lapse, voice, a4k, platform string) ([]file, error) {
 	switch p.ID {
 	case subsync.ID:
 		if platform == "" {
@@ -168,6 +170,15 @@ func sources(p extcat.Package, bdj, nvidia, cloud, lapse, a4k, platform string) 
 		dir := filepath.Join(lapse, platform)
 		if lapse == "" || !subsync.Valid(dir, platform) {
 			return nil, errors.New("-lapse: supply the unpacked LAPSE release for " + platform)
+		}
+		return walk(dir)
+	case speech.ID:
+		if platform == "" {
+			platform = extcat.DefaultWindowsPlatform
+		}
+		dir := filepath.Join(voice, platform)
+		if voice == "" || !speech.Valid(dir, platform) {
+			return nil, errors.New("-speech: run scripts/build-speech-subtitles.ps1 first")
 		}
 		return walk(dir)
 	case "ext-bdj-menu":

@@ -192,6 +192,12 @@ var enUS = map[string]string{
 
 	// Extensions errors
 	"subtr.title":                 "Translation (%s)",
+	"speech.title":                "Live Subtitles",
+	"speech.titleInto":            "Live Subtitles (%s)",
+	"speech.ext":                  "Install and turn on the Live Subtitles extension first",
+	"speech.film":                 "Blu-ray discs, live channels and music are not supported yet",
+	"speech.audio":                "Choose one of the film's own audio tracks",
+	"speech.engine":               "Speech recognition could not start. Reinstall the extension.",
 	"subsync.title":               "Synced subtitles",
 	"subsync.ext":                 "Install and turn on the Auto-sync Subtitles extension first",
 	"subsync.film":                "Not available for Blu-ray discs and live streams yet",

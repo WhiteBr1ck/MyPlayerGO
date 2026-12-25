@@ -192,6 +192,12 @@ var zhCN = map[string]string{
 
 	// Extensions errors
 	"subtr.title":                 "翻译（%s）",
+	"speech.title":                "实时生成字幕",
+	"speech.titleInto":            "实时生成字幕（%s）",
+	"speech.ext":                  "请先安装并打开「实时生成字幕」扩展",
+	"speech.film":                 "蓝光原盘、直播和音乐暂不支持",
+	"speech.audio":                "请选择影片自带的音轨",
+	"speech.engine":               "语音识别没能启动，请重新安装扩展",
 	"subsync.title":               "字幕自动对轴",
 	"subsync.ext":                 "请先安装并打开「字幕自动对轴」扩展",
 	"subsync.film":                "蓝光原盘和直播暂不支持",

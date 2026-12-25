@@ -4,19 +4,23 @@ import (
 	"os"
 	"strings"
 
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/speech"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/update"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/winx"
 )
 
 // runCommand handles the command lines that do a job and exit without a
-// window: the update helper (update.StartApply), and the installer's
+// window: the speech worker (package speech), the update helper
+// (update.StartApply), and the installer's
 // --register-assoc=video,audio / --unregister-assoc.
 func runCommand(args []string) (code int, handled bool) {
 	if len(args) == 0 {
 		return 0, false
 	}
 	switch a := args[0]; {
+	case a == speech.WorkerFlag:
+		return speech.RunWorker(args[1:]), true
 	case a == update.HelperFlag:
 		return update.RunHelper(args[1:]), true
 	case a == "--register-assoc" || strings.HasPrefix(a, "--register-assoc="):

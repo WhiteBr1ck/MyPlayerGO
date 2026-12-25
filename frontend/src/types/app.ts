@@ -104,6 +104,21 @@ export interface MediaItem {
   };
 }
 
+/** 实时生成字幕 as the player shows it (Go: service.SpeechState). */
+export interface SpeechState {
+  phase: '' | 'starting' | 'running' | 'done' | 'error';
+  error?: string;
+  /** How far the film is written down from where it is. */
+  until: number;
+  /** What is spoken, '' to find out. */
+  lang: string;
+  translate: boolean;
+  /** 字幕翻译 is there, and translates into this. */
+  canTranslate: boolean;
+  into: string;
+  problem?: string;
+}
+
 /** 字幕自动对轴 as the player shows it (Go: service.SubSyncState). */
 export interface SubSyncState {
   phase: '' | 'running' | 'done' | 'unchanged' | 'error';

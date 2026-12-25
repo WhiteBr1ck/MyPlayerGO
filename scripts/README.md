@@ -127,6 +127,7 @@ gh release create "v$v" --repo WhiteBr1ck/MyPlayerGO --target main --title "v$v"
 | 字幕翻译 | `ext-subtitle-translate` | `subtitle-translate-<版本>.zip` | `translate.json`：微软翻译的地址和给 AI 模型的提示词（微软改地址时只更新扩展就行） | `subtitle-translate` | 交互 |
 | 网盘 | `ext-cloud-drives` | `cloud-drives-<版本>.zip`（每个平台一个） | 官方的 OpenList 程序，未改动，附许可证和源码地址（AGPL-3.0） | `cloud-drives` | 交互 |
 | 字幕自动对轴 | `ext-subtitle-sync` | `subtitle-sync-<版本>.zip`（每个平台一个） | 官方的 LAPSE 程序，未改动，附许可证和源码地址（GPL-3.0）；Windows 版另带微软 C++ 运行库 | `subtitle-sync` | 交互 |
+| 实时生成字幕 | `ext-speech-subtitles` | `speech-subtitles-<版本>.zip`（每个平台一个） | 官方的 sherpa-onnx 库、SenseVoice 模型（int8）和 Silero VAD，均未改动，附各自的许可证 | `speech-subtitles` | 交互 |
 | NVIDIA AI 插帧 | `ext-nvidia-interp` | `nvidia-interp-<版本>.zip` | VapourSynth、它需要的 Python，和我们的滤镜 `vsvfx.dll`、`vfg-worker.exe`（`build/tools/vsvfx`，MIT）。NVIDIA 的组件不在里面 | `nvidia-interp` | 画质 |
 | HDR 分析 | `ext-hdr-falsecolor` | `hdr-analysis-<版本>.zip` | 由 `internal/shaders` 生成的 `hdr-analysis.glsl`、ABI 标记 `hdr-analysis.json` 和 LICENSE.txt | `hdr-analysis` | 专业 |
 
@@ -193,6 +194,17 @@ LAPSE 听选中的音轨里哪里有人说话，再把选中的文本字幕对�
 `scripts/test-subtitle-sync.ps1 -WithLapse -WithPlayer` 用 Windows 的语音合成一段影片，在真实的 LAPSE 和 mpv 上检查外挂字幕、内嵌字幕、第二音轨、网络影片和恢复原字幕；加 `-MandarinAudio` 换成普通话音轨配英文字幕。
 
 升级 LAPSE：改 `build-subtitle-sync.ps1` 里的版本号和四个 SHA-256，跑上面的测试，再以新的扩展版本号发布，不需要发布新版应用。发布时把 LAPSE 这个版本的源码压缩包也放进同一个 Release。
+
+### 实时生成字幕
+
+```powershell
+./scripts/build-speech-subtitles.ps1
+foreach ($p in 'windows-amd64', 'darwin-arm64', 'darwin-amd64', 'linux-amd64') { ./scripts/build-extensions.ps1 -Only ext-speech-subtitles -Platform $p }
+```
+
+mpv 把正在播放的音轨解成 16 kHz 单声道（`internal/mpv/soundstream.go`），Silero VAD 切出有人说话的段落，SenseVoice 写成文字，全程在本机。识别在单独的进程里运行（同一个程序加 `--speech-worker`），停止或关闭影片就退出，占用的内存随之释放。它只比播放位置多写 10 分钟，不会一口气跑完整部影片。写好的字幕放在数据目录的 `speech\`，同一部影片再打开时直接使用。支持普通话、粤语、英语、日语、韩语；翻译用的是「字幕翻译」扩展。
+
+升级 sherpa-onnx 或模型：改 `build-speech-subtitles.ps1` 里的版本号和 SHA-256，跑 `go test ./internal/speech`，在应用里给一部影片生成一次字幕，再以新的扩展版本号发布。C 接口的结构体变了要改 `internal/speech/worker.go`，这要发布新版应用。
 
 ### 发布扩展
 

@@ -31,7 +31,7 @@ var resetScopes = map[string][]string{
 		"searchIndexOff", "searchExclude", "searchOnlineOff", "searchHistoryOff",
 		"downloadDir", "downloadConcurrency", "downloadLimitMBps", "downloadKeepWhilePlaying", "downloadDeleteWatched",
 	},
-	"lab": {"blurayMenuEnabled", "discMenuKeep", "subTransEngine", "subTransProtocol", "subTransLang", "subTransBoth"},
+	"lab": {"blurayMenuEnabled", "discMenuKeep", "subTransEngine", "subTransProtocol", "subTransLang", "speechLang", "speechTranslate", "subTransBoth"},
 }
 
 // ResetKept are settings no reset touches: the TMDB key (a secret the user

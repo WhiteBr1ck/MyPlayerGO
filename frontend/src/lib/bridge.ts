@@ -49,6 +49,7 @@ import type {
   SoftwareSettings,
   SubtitleStyleSettings,
   SubTransState,
+  SpeechState,
   SubSyncState,
   WatchedItem,
 } from '../types/app';
@@ -538,6 +539,10 @@ export const desktopBridge = {
   extensionUninstall: (id: string) => rpc<ExtensionItem[]>('ExtensionUninstall', id),
   subTransGet: () => rpc<SubTransState>('SubTransGet'),
   subTransStart: () => rpc<SubTransState>('SubTransStart'),
+  speechGet: () => rpc<SpeechState>('SpeechGet'),
+  speechOptions: (lang: string, translate: boolean) => rpc<SpeechState>('SpeechOptions', lang, translate),
+  speechStart: () => rpc<SpeechState>('SpeechStart'),
+  speechStop: () => rpc<SpeechState>('SpeechStop'),
   subSyncGet: () => rpc<SubSyncState>('SubSyncGet'),
   subSyncStart: (extend: boolean) => rpc<void>('SubSyncStart', extend),
   subSyncCancel: () => rpc<void>('SubSyncCancel'),

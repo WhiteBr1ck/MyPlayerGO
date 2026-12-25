@@ -13,6 +13,10 @@ import (
 // address had no slash to cut at. Such a track gets the file's name, as a
 // local one has; a title of its own stays.
 func externalTitle(title, file string, external bool) string {
+	// Our own (a translation, what was heard) are named by their file.
+	if dir := path.Base(path.Dir(strings.ReplaceAll(file, "\\", "/"))); external && (strings.HasPrefix(dir, "mpgtr-") || strings.HasPrefix(dir, "mpgsay-")) {
+		return strings.TrimSuffix(title, ".srt")
+	}
 	if !external || file == "" || !strings.Contains(file, "/stream/") {
 		return title
 	}
