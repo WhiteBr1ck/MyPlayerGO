@@ -3,6 +3,7 @@ import React, { createContext, useCallback, useContext, useEffect, useLayoutEffe
 import { useApp } from '../../context/AppStore';
 import { desktopBridge, errorMessage } from '../../lib/bridge';
 import { useBack } from '../../lib/back';
+import { mainScroll, onForget, takePlace, toPlace, useChanged, type Place } from '../../lib/pages';
 import { playablePath } from '../../lib/servers';
 import { t, useT } from '../../i18n';
 import type { MenuEntry } from '../ui/ContextMenu';
@@ -20,7 +21,8 @@ export type MSRoute =
   | { kind: 'person'; serverId: string; id: string; name: string; imageUrl?: string };
 
 interface MSNav {
-  push: (r: MSRoute) => void;
+  /** entry: the page this place was opened for (a pinned library): back leaves it for the page before. */
+  push: (r: MSRoute, entry?: boolean) => void;
   back: () => void;
   depth: number;
 }
@@ -62,28 +64,38 @@ export const MSStack: React.FC<{ root: React.ReactNode; render: (r: MSRoute) => 
   // Where each level was scrolled to (index 0: the root), so back returns
   // to the same place. Pages under the top stay mounted (hidden): going
   // back shows them as they were, without loading them again.
-  const scrolls = useRef<number[]>([]);
-  const mainScroll = () => document.querySelector<HTMLElement>('[data-main-scroll]');
-  useEffect(() => setStack([]), [resetKey]);
+  const places = useRef<Place[]>([]);
+  const entered = useRef(false);
+  const { goBack } = useApp();
+  useChanged(() => {
+    entered.current = false;
+    setStack([]);
+  }, [resetKey]);
   const nav = useMemo<MSNav>(
     () => ({
-      push: (r) =>
-        setStack((s) => {
-          scrolls.current[s.length] = mainScroll()?.scrollTop ?? 0;
-          return [...s, r];
-        }),
-      back: () => setStack((s) => s.slice(0, -1)),
+      push: (r, entry) => {
+        if (entry) entered.current = true;
+        places.current[stack.length] = takePlace();
+        setStack((s) => [...s, r]);
+      },
+      back: () => {
+        if (stack.length === 1 && entered.current && goBack()) return;
+        entered.current = false;
+        setStack((s) => s.slice(0, -1));
+      },
       depth: stack.length,
     }),
-    [stack.length],
+    [stack.length, goBack],
   );
   useBack(nav.back, stack.length > 0);
   // A new page starts at the top; going back restores where that level was.
-  const depthSeen = useRef(0);
+  const depthSeen = useRef(-1);
   useLayoutEffect(() => {
-    const el = mainScroll();
     const d = stack.length;
-    if (el) el.scrollTo({ top: d > depthSeen.current ? 0 : scrolls.current[d] ?? 0 });
+    // The same level: a kept page is shown again, at the place the stage gives it.
+    if (d === depthSeen.current) return;
+    if (d > depthSeen.current) mainScroll()?.scrollTo({ top: 0 });
+    else toPlace(places.current[d]);
     depthSeen.current = d;
   }, [stack.length]);
   const top = stack.length - 1;
@@ -176,6 +188,18 @@ const listeners = new Set<() => void>();
 
 function keyOf(serverId: string, id: string) {
   return `${serverId}|${id}`;
+}
+
+onForget(() => overrides.clear());
+
+/** The server knows better now how far an item was watched. */
+export function dropMSPlayed(serverId: string, id: string) {
+  const k = keyOf(serverId, id);
+  const o = overrides.get(k);
+  if (!o || (o.played === undefined && o.positionSec === undefined)) return;
+  if (o.favorite === undefined) overrides.delete(k);
+  else overrides.set(k, { favorite: o.favorite });
+  listeners.forEach((f) => f());
 }
 
 export function setMSOverride(serverId: string, id: string, patch: Override) {

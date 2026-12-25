@@ -1,11 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppStore';
 import { useT } from '../i18n';
+import { onForget } from '../lib/pages';
 import { desktopBridge, errorMessage, type Still, type StillsRequest } from '../lib/bridge';
 import { SectionHead, Shelf } from './Shelf';
 
 /** What was found, for coming back to a page. */
 const found = new Map<string, Still[]>();
+onForget(() => found.clear());
 
 /**
  * 剧照: a row of pictures of the film on its page, from its folder, the

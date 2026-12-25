@@ -1,7 +1,8 @@
-import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTicker, type PlaybackClock, type PlayerController } from './usePlayer';
 import type { ScrubPreview } from './popupLayer';
 import { useT } from '../../i18n';
+import { chapterMarks, followsDrag } from './scrubMath';
 
 export function fmtTime(sec: number): string {
   if (!Number.isFinite(sec) || sec < 0) sec = 0;
@@ -114,7 +115,7 @@ export const ClockText: React.FC<{
     if (!el) return;
     const ov = override?.current ?? null;
     const t = ov ?? clock.now();
-    const text = show === 'remaining' ? `-${fmtTime(Math.max(0, clock.duration - t))}` : fmtTime(show === 'total' ? clock.duration : t);
+    const text = show !== 'time' && !(clock.duration > 0) ? '--:--' : show === 'remaining' ? `-${fmtTime(Math.max(0, clock.duration - t))}` : fmtTime(show === 'total' ? clock.duration : t);
     let dir: 0 | 1 | -1 = 0;
     if (ov === null && clock.jumpSeq !== seenJump.current) {
       seenJump.current = clock.jumpSeq;
@@ -221,7 +222,7 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
   const ctlRef = useRef(ctl);
   ctlRef.current = ctl;
   const dragTime = useRef<number | null>(null);
-  const dragOrigin = useRef<{ x: number; moved: boolean } | null>(null);
+  const dragOrigin = useRef<{ id: number; x: number; moved: boolean } | null>(null);
   const [hovering, setHovering] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [showRemaining, setShowRemaining] = useState(true);
@@ -275,15 +276,33 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
     m.run(fill, now, [[0, cur], [lead, p + v * lead], [end, 1]], glide, w);
   };
   const railW = useRef(1000);
+  // The same for the marks, which are laid out from it.
+  const [width, setWidth] = useState(1000);
   useEffect(() => {
     const el = railRef.current;
     if (!el) return;
-    railW.current = el.offsetWidth || 1000;
-    const ro = new ResizeObserver(() => (railW.current = el.offsetWidth || 1000));
+    const measure = () => {
+      railW.current = el.offsetWidth || 1000;
+      setWidth(railW.current);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  useTicker(paint);
+  // The value for a screen reader, once a second.
+  const told = useRef(-1);
+  const tell = () => {
+    const sec = Math.floor(dragTime.current ?? clock.now());
+    if (sec === told.current || !trackRef.current) return;
+    told.current = sec;
+    trackRef.current.setAttribute('aria-valuenow', String(sec));
+    trackRef.current.setAttribute('aria-valuetext', fmtTime(sec));
+  };
+  useTicker(() => {
+    paint();
+    tell();
+  });
   useEffect(() => clock.subscribe(paint));
 
   const timeAt = (clientX: number) => {
@@ -302,10 +321,42 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
     return t;
   };
 
+  /** The drag is over, at t (null: nothing to seek to). */
+  const finish = (t: number | null) => {
+    dragOrigin.current = null;
+    dragTime.current = null;
+    setDragging(false);
+    if (t !== null && clock.duration > 0) ctl.seek(t, false);
+    else paint();
+  };
+  const leave = () => {
+    setHovering(false);
+    onPreview(null);
+  };
+
+  // Another film: a drag still held belonged to the one before.
+  const path = ctl.snap.path;
+  const pathSeen = useRef(path);
+  useLayoutEffect(() => {
+    if (pathSeen.current === path) return;
+    pathSeen.current = path;
+    if (dragOrigin.current) finish(null);
+    onPreview(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path]);
+
   const onMove = (e: React.PointerEvent) => {
+    const origin = dragOrigin.current;
+    if (origin && origin.id !== e.pointerId) return; // a second finger
+    if (origin && !(e.buttons & 1)) {
+      // Let go where the page wasn't told (another window took over).
+      finish(dragTime.current);
+      const r = trackRef.current!.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) leave();
+      return;
+    }
     if (!duration) return;
     const t = preview(e.clientX);
-    const origin = dragOrigin.current;
     if (origin) {
       if (!origin.moved) {
         if (Math.abs(e.clientX - origin.x) < 4) return;
@@ -313,46 +364,40 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
       }
       dragTime.current = t;
       paint();
-      ctl.seek(t, true);
+      if (followsDrag(t, clock.duration, ctl.snap.playing)) ctl.seek(t, true);
     }
   };
 
   const onDown = (e: React.PointerEvent) => {
-    if (!duration || e.button !== 0) return;
+    if (!duration || e.button !== 0 || dragOrigin.current) return;
     (e.currentTarget as Element).setPointerCapture(e.pointerId);
-    dragOrigin.current = { x: e.clientX, moved: false };
+    dragOrigin.current = { id: e.pointerId, x: e.clientX, moved: false };
     setDragging(true);
     preview(e.clientX);
   };
 
   const onUp = (e: React.PointerEvent) => {
-    if (!dragOrigin.current) return;
-    dragOrigin.current = null;
-    const { t } = timeAt(e.clientX);
-    dragTime.current = null;
-    setDragging(false);
-    ctl.seek(t, false);
+    if (dragOrigin.current?.id !== e.pointerId) return;
+    finish(timeAt(e.clientX).t);
     const r = trackRef.current?.getBoundingClientRect();
-    if (r && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top - 8 || e.clientY > r.bottom + 8)) {
-      setHovering(false);
-      onPreview(null);
-    }
+    // A finger lifted points at nothing any more.
+    if (e.pointerType === 'touch' || (r && (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top - 8 || e.clientY > r.bottom + 8))) leave();
   };
 
-  const onCancel = () => {
-    if (!dragOrigin.current) return;
-    dragOrigin.current = null;
-    dragTime.current = null;
-    setDragging(false);
-    paint();
+  // Taken away by the system: it stays where it was dragged to.
+  const onCancel = (e: React.PointerEvent) => {
+    if (dragOrigin.current?.id !== e.pointerId) return;
+    finish(dragTime.current);
+    leave();
   };
 
   useLayoutEffect(() => {
     paint();
   });
 
-  const chapters = ctl.snap.chapters.filter((c) => c.time > 0.5 && (!duration || c.time < duration - 0.5));
-  const active = hovering || dragging;
+  const chapters = ctl.snap.chapters;
+  const marks = useMemo(() => chapterMarks(chapters.map((c) => c.time), duration, width), [chapters, duration, width]);
+  const active = duration > 0 && (hovering || dragging);
 
   return (
     <div className="scrub flex items-center gap-3" data-active={active}>
@@ -379,6 +424,7 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
         onPointerDown={onDown}
         onPointerUp={onUp}
         onPointerCancel={onCancel}
+        onLostPointerCapture={onCancel}
       >
         <div ref={railRef} className="scrub-rail">
           <div ref={bufRef} className="scrub-buf" />
@@ -388,7 +434,7 @@ export const Scrubber: React.FC<ScrubberProps> = ({ ctl, onPreview }) => {
             <span className="scrub-loop" style={{ left: `${(ctl.snap.loopA / duration) * 100}%`, right: ctl.snap.loopB >= 0 ? `${(1 - ctl.snap.loopB / duration) * 100}%` : undefined, width: ctl.snap.loopB >= 0 ? undefined : 2 }} />
           )}
           {duration > 0 &&
-            chapters.map((c) => <span key={c.time} className="scrub-gap" style={{ left: `${(c.time / duration) * 100}%` }} />)}
+            marks.map((t) => <span key={t} className="scrub-gap" style={{ left: `${(t / duration) * 100}%` }} />)}
         </div>
       </div>
       <ClockText
@@ -440,6 +486,7 @@ export const FlatSlider: React.FC<{
       }}
       onPointerMove={(e) => drag && onChange(valueAt(e.clientX))}
       onPointerUp={() => setDrag(false)}
+      onLostPointerCapture={() => setDrag(false)}
       onKeyDown={(e) => {
         if (e.key === 'ArrowRight' || e.key === 'ArrowUp') onChange(Math.min(max, value + 5));
         if (e.key === 'ArrowLeft' || e.key === 'ArrowDown') onChange(Math.max(0, value - 5));

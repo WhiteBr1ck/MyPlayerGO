@@ -21,6 +21,8 @@ import { PosterFlow, SectionHead, Shelf } from '../Shelf';
 import { MSLibraryCard, MSPosterCard, MSThumbCard } from './MSCards';
 import { fmtClock, fmtRuntime, linkRoute, msArt, routeFor, useImmersive, useMSActions, useMSItem, useMSNav, useMSOverridesVersion, type MSRoute } from './msCore';
 import { useWindowFocused } from '../../lib/ticker';
+import { REPORT_MS } from '../../lib/msHome';
+import { useChanged } from '../../lib/pages';
 import { t, useT, type MessageKey } from '../../i18n';
 import type { ItemDetail, ItemPerson, MSFilter, MSLink, MSHome, MSItem, MSPerson, MSQuery, MSSort, MSSource, MSStream } from '../../types/app';
 
@@ -42,7 +44,7 @@ export const MSHero: React.FC<{ items: MSItem[] }> = ({ items }) => {
   const raw = items[index % Math.max(1, items.length)];
   const item = useMSItem(raw);
   const [logo, logoFailed] = useLogo(item?.logoUrl);
-  useEffect(() => setIndex(0), [items.length]);
+  useChanged(() => setIndex(0), [items.length]);
   useEffect(() => {
     if (paused || items.length < 2) return;
     const t = window.setTimeout(() => setIndex((i) => (i + 1) % items.length), HERO_MS);
@@ -787,19 +789,39 @@ export const MediaInfo: React.FC<{ d: Pick<ItemDetail, 'sources'> | null; pick?:
   );
 };
 
+/** A page come back to within a minute asks for nothing it has. */
+const FRESH = 60_000;
+
+/** Whether what these deps ask for came a moment ago; came() notes that it did. */
+function useFresh(deps: React.DependencyList) {
+  const last = useRef<{ deps: React.DependencyList; at: number }>({ deps: [], at: 0 });
+  return {
+    fresh: () => Date.now() - last.current.at < FRESH && last.current.deps.length === deps.length && deps.every((d, i) => Object.is(d, last.current.deps[i])),
+    came: () => {
+      last.current = { deps, at: Date.now() };
+    },
+  };
+}
+
 function useDetail(serverId: string, id: string, after = 0) {
   const { isDesktop } = useApp();
   const [d, setD] = useState<ItemDetail | null>(null);
+  const had = useFresh([serverId, id, after]);
   useEffect(() => {
-    if (!isDesktop) return;
+    if (!isDesktop || had.fresh()) return;
     let alive = true;
     desktopBridge
       .mediaServerDetail(serverId, id)
-      .then((r) => alive && setD(r))
+      .then((r) => {
+        if (!alive) return;
+        had.came();
+        setD(r);
+      })
       .catch(() => {});
     return () => {
       alive = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [serverId, id, isDesktop, after]);
   return d;
 }
@@ -809,12 +831,18 @@ function useMSFetch<T>(fn: () => Promise<T>, deps: React.DependencyList, initial
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  const had = useFresh([...deps, tick]);
   useEffect(() => {
+    if (had.fresh()) return;
     let alive = true;
     setLoading(true);
     setError(null);
     fn()
-      .then((r) => alive && setV(r))
+      .then((r) => {
+        if (!alive) return;
+        had.came();
+        setV(r);
+      })
       .catch((e) => alive && setError(errorMessage(e)))
       .finally(() => alive && setLoading(false));
     return () => {
@@ -829,7 +857,15 @@ function useMSFetch<T>(fn: () => Promise<T>, deps: React.DependencyList, initial
  * watched marks follow what was just played. */
 function useAfterPlayback(): number {
   const { history } = useApp();
-  return history[0]?.playedAt ?? 0;
+  const at = history[0]?.playedAt ?? 0;
+  // The server first has to take in the report of what was played.
+  const [after, setAfter] = useState(at);
+  useEffect(() => {
+    if (at === after) return;
+    const timer = window.setTimeout(() => setAfter(at), REPORT_MS);
+    return () => window.clearTimeout(timer);
+  }, [at, after]);
+  return after;
 }
 
 const DetailSkeleton: React.FC = () => (
@@ -1211,6 +1247,7 @@ function useGrid(serverId: string, base: MSQuery, deps: React.DependencyList) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const seq = useRef(0);
+  const cameAt = useRef(0);
   const load = useCallback(
     (start: number) => {
       const my = ++seq.current;
@@ -1221,6 +1258,7 @@ function useGrid(serverId: string, base: MSQuery, deps: React.DependencyList) {
           if (my !== seq.current) return;
           setItems((cur) => (start === 0 ? p.items : [...cur, ...p.items]));
           setTotal(p.total);
+          cameAt.current = Date.now();
           setError(null);
         })
         .catch((e) => my === seq.current && setError(errorMessage(e)))
@@ -1229,9 +1267,17 @@ function useGrid(serverId: string, base: MSQuery, deps: React.DependencyList) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [serverId, ...deps],
   );
+  // A kept page shown again keeps its list, brought up to date after a while.
+  const loaded = useRef<typeof load | null>(null);
   useEffect(() => {
+    if (loaded.current === load && items.length) {
+      if (Date.now() - cameAt.current > FRESH) refresh();
+      return;
+    }
+    loaded.current = load;
     setItems([]);
     load(0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [load]);
   // After playback: the marks of everything loaded so far, in place. A
   // random list keeps its order, as asking again would shuffle it.
@@ -1247,6 +1293,7 @@ function useGrid(serverId: string, base: MSQuery, deps: React.DependencyList) {
         const byId = new Map(fresh.map((it) => [it.id, it]));
         setItems((cur) => (base.sortBy === 'random' ? cur.map((it) => byId.get(it.id) ?? it) : [...byId.values()]));
         setTotal(ps[0].total);
+        cameAt.current = Date.now();
         setError(null);
       })
       .catch(() => {}) // what is shown stays
@@ -1319,15 +1366,7 @@ export const MSLibraryPage: React.FC<{ serverId: string; view: MSItem }> = ({ se
     [view.id, sort, dir, filter, genre],
   );
   const after = useAfterPlayback();
-  const first = useRef(true);
-  useEffect(() => {
-    if (first.current) {
-      first.current = false;
-      return;
-    }
-    grid.refresh();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [after]);
+  useChanged(() => grid.refresh(), [after]);
   const sortLabel = tr(SORTS.find((s) => s.key === sort)?.labelKey ?? 'ms.sorts.name');
 
   return (

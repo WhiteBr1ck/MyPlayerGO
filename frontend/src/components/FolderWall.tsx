@@ -26,7 +26,7 @@ export const WallFolder: React.FC<{ entry: DirEntry; index: number; src: FolderS
   const showMeta = useShowMeta(cover?.show);
   const showPoster = cover?.posterUrl || showMeta?.posterUrl;
   return (
-    <div ref={ref} className="wall-folder min-w-0" data-late={(late.current && Boolean(cover)) || undefined}>
+    <div ref={ref} data-entry={entry.path} className="wall-folder min-w-0" data-late={(late.current && Boolean(cover)) || undefined}>
       {cover?.film ? (
         <FilmFolder entry={entry} film={cover.film} posterUrl={cover.posterUrl} index={index} src={src} onOpen={onOpen} />
       ) : cover?.show && showPoster ? (

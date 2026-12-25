@@ -89,6 +89,8 @@ func newThumbnailer(exe string) *thumbnailer {
 
 // bucketOf rounds a time to the preview grid: every 2 s for short clips, up
 // to every 10 s for long films (the frames are keyframes anyway).
+// Never past the end: a seek there shows no frame, and the wait for it held
+// up every other preview for seconds.
 func bucketOf(sec, duration float64) int {
 	step := 2.0
 	if duration > 600 {
@@ -97,7 +99,11 @@ func bucketOf(sec, duration float64) int {
 	if duration > 3600 {
 		step = 10
 	}
-	return int(math.Round(sec/step) * step)
+	b := math.Round(sec/step) * step
+	if duration > 0 {
+		b = min(b, math.Floor(duration-1))
+	}
+	return int(max(b, 0))
 }
 
 // Near returns the cached frame closest to sec, if one lies within reach

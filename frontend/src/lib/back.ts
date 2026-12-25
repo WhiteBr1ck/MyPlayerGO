@@ -7,6 +7,22 @@ import { useEffect, useRef } from 'react';
  */
 const layers: { back: () => void }[] = [];
 
+/** What "back" does with nothing open: to the page before. */
+let base: (() => boolean) | null = null;
+
+export function useBaseBack(back: () => boolean) {
+  useEffect(() => {
+    base = back;
+    if (!listening) {
+      listening = true;
+      listen();
+    }
+    return () => {
+      base = null;
+    };
+  }, [back]);
+}
+
 let held = false;
 /** While held, the keys go to whoever records them (设置 › 快捷键). */
 export const holdBack = (on: boolean) => {
@@ -15,7 +31,13 @@ export const holdBack = (on: boolean) => {
 
 function goBack(e: Event) {
   const top = layers[layers.length - 1];
-  if (!top || held) return;
+  if (held) return;
+  if (!top) {
+    if (!base?.()) return;
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    return;
+  }
   e.preventDefault();
   e.stopImmediatePropagation();
   top.back();
