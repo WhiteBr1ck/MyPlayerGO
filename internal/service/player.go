@@ -307,18 +307,18 @@ func (a *AppAPI) ensurePlayerWindow(title string) (*mygo.Window, *winx.VideoHost
 		case ".ass", ".ssa", ".srt", ".vtt", ".sup", ".sub", ".idx":
 			go func() { _ = a.mpv.AddSubtitle(p) }()
 		default:
-			go func() {
-				_, _ = a.PlayMedia(mpv.PlayRequest{Path: p, ServerID: "local", MediaID: "file:" + p})
-			}()
+			go OpenFile(a, p, false, false)
 		}
 	}
 	w.OnFileDrop(dropHandler)
 	if overlay != nil {
 		overlay.OnFileDrop(dropHandler)
 	}
-	if runtime.GOOS == "linux" && w.IsFullScreen() {
+	if runtime.GOOS != "darwin" && w.IsFullScreen() {
 		// Restored in full screen, as it was closed: that may have been
-		// before the handlers above were there.
+		// before the handlers above were there (on Windows when a file opened
+		// by a double click starts the app). Unnoticed, the window covers the
+		// screen with the windowed bars and no title buttons.
 		ps.mu.Lock()
 		known := ps.fullscreen
 		ps.mu.Unlock()

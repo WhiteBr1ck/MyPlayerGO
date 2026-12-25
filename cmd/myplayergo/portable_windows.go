@@ -43,16 +43,6 @@ func preparePortable(l store.Layout) bool {
 	return true
 }
 
-// haveWebView reports whether the pages can be shown at all, and says what is
-// missing when they can't: without WebView2 no window would ever open.
-func haveWebView() bool {
-	if mygo.WebViewAvailable() {
-		return true
-	}
-	startMessage("svc.noWebView2")
-	return false
-}
-
 func canWrite(dir string) bool {
 	if os.MkdirAll(dir, 0o755) != nil {
 		return false
@@ -75,14 +65,16 @@ func onLocalDrive(dir string) bool {
 	return err == nil && windows.GetDriveType(p) != windows.DRIVE_REMOTE
 }
 
-// startMessage shows a message in Windows' language: the settings are
-// not read yet.
-func startMessage(key string) {
-	lang := i18n.EnUS
+// startLang is Windows' language: the settings are not read yet.
+func startLang() string {
 	if l, err := windows.GetUserPreferredUILanguages(windows.MUI_LANGUAGE_NAME); err == nil && len(l) > 0 && strings.HasPrefix(strings.ToLower(l[0]), "zh") {
-		lang = i18n.ZhCN
+		return i18n.ZhCN
 	}
-	text, _ := windows.UTF16PtrFromString(i18n.TLang(lang, key))
+	return i18n.EnUS
+}
+
+func startMessage(key string) {
+	text, _ := windows.UTF16PtrFromString(i18n.TLang(startLang(), key))
 	title, _ := windows.UTF16PtrFromString("MyPlayerGO")
 	_, _ = windows.MessageBox(0, text, title, windows.MB_OK|windows.MB_ICONINFORMATION|windows.MB_SETFOREGROUND)
 }

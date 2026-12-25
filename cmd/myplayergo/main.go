@@ -256,17 +256,7 @@ func main() {
 		api.StartAccountSync()
 		if standaloneMode {
 			// Opened from a file: only the player, no library window.
-			go func() {
-				if _, err := api.PlayMedia(mpv.PlayRequest{
-					Path:       directFile,
-					Title:      filepath.Base(directFile),
-					ServerID:   "local",
-					MediaID:    "file:" + directFile,
-					Standalone: true,
-				}); err != nil {
-					log.Print("playing the file failed: ", err)
-				}
-			}()
+			go service.OpenFile(api, directFile, true, false)
 			return
 		}
 
@@ -274,14 +264,7 @@ func main() {
 		api.StartServerChecks()
 
 		if directFile != "" {
-			go func() {
-				_, _ = api.PlayMedia(mpv.PlayRequest{
-					Path:     directFile,
-					Title:    filepath.Base(directFile),
-					ServerID: "local",
-					MediaID:  "file:" + directFile,
-				})
-			}()
+			go service.OpenFile(api, directFile, false, false)
 		}
 	})
 	// A later launch: play the file it was given (in a new player when
@@ -292,15 +275,7 @@ func main() {
 			return
 		}
 		if f := mediaArgIn(args, wd); f != "" {
-			go func() {
-				_, _ = api.PlayMedia(mpv.PlayRequest{
-					Path:      f,
-					Title:     filepath.Base(f),
-					ServerID:  "local",
-					MediaID:   "file:" + f,
-					NewWindow: true,
-				})
-			}()
+			go service.OpenFile(api, f, false, true)
 			return
 		}
 		api.ShowMainWindow()

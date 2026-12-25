@@ -3,11 +3,9 @@
 package main
 
 import (
-	"path/filepath"
 
 	"github.com/egoist/mygo"
 
-	"github.com/WhiteBr1ck/MyPlayerGO/internal/mpv"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/service"
 )
 
@@ -49,15 +47,7 @@ func registerMacHooks(api *service.AppAPI, instanceMode bool) {
 			return
 		}
 		mygo.App.WhenReady(func() {
-			go func() {
-				_, _ = api.PlayMedia(mpv.PlayRequest{
-					Path:      path,
-					Title:     filepath.Base(path),
-					ServerID:  "local",
-					MediaID:   "file:" + path,
-					NewWindow: true,
-				})
-			}()
+			go service.OpenFile(api, path, false, true)
 		})
 	})
 }

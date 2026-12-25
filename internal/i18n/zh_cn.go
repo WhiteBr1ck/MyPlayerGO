@@ -61,6 +61,7 @@ var zhCN = map[string]string{
 	"svc.err.dataDirNotEmpty":   "这个文件夹里已有其他内容，请选择一个空文件夹",
 	"svc.err.dataDirNoWrite":    "无法写入这个文件夹",
 	"svc.err.dataDirNoSpace":    "这个磁盘的空间不够",
+	"svc.oldWebView2":           "这台电脑的 Microsoft Edge WebView2 运行时版本太旧（%d），MyPlayerGO 的界面会错乱。\n\n点「确定」打开下载页，安装最新版后重新打开 MyPlayerGO。",
 	"svc.noWebView2":            "这台电脑缺少 Microsoft Edge WebView2 运行时，MyPlayerGO 的界面无法显示。\n\n请安装后重新打开：\nhttps://developer.microsoft.com/microsoft-edge/webview2/",
 	"svc.portable.unpack":       "请先把压缩包完整解压到一个文件夹，再打开里面的 MyPlayerGO.exe。",
 	"svc.portable.noWrite":      "MyPlayerGO 便携版的设置和记录保存在程序所在的文件夹里，但这个文件夹无法写入。\n\n请把整个文件夹移到其他位置（例如 D 盘或桌面，不要放在 Program Files 里），再重新打开。",
