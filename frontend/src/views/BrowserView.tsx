@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppStore';
 import { desktopBridge, errorMessage } from '../lib/bridge';
 import { useBack } from '../lib/back';
+import { mainScroll, onForget, takePlace, toPlace, type Place } from '../lib/pages';
 import { driveKind, inSentence } from '../lib/drives';
 import { formatBytes, mockListDirectory, relativeTime, dateTime, serverType } from '../lib/servers';
 import { ServerLogo } from '../components/ServerLogo';
@@ -85,7 +86,15 @@ function saveSort(key: string, s: { key: SortKey; dir: SortDir }) {
 const LISTING_CACHE_MAX = 300;
 // A listing quicker than this shows without a skeleton before it.
 const SKELETON_DELAY = 250;
+// Cards laid out at first, and with each stretch scrolled.
+const PAGE = 120;
 const listingCache = new Map<string, DirListing>();
+// Counts the accounts: a listing on its way for the one before isn't kept.
+let listingsOf = 0;
+onForget(() => {
+  listingsOf++;
+  listingCache.clear();
+});
 
 function cacheListing(key: string, l: DirListing) {
   listingCache.delete(key);
@@ -184,6 +193,7 @@ const FolderTile: React.FC<{ entry: DirEntry; index: number; src: FolderSource |
     <button
       ref={ref}
       type="button"
+      data-entry={entry.path}
       onClick={onOpen}
       onContextMenu={onContextMenu}
       data-kubai-trigger
@@ -215,7 +225,7 @@ const FolderPoster: React.FC<{ entry: DirEntry; index: number; onOpen: () => voi
   const tr = useT();
   return (
     <div className="media-card anim-item group" style={{ '--i': index } as React.CSSProperties} onContextMenu={onContextMenu}>
-      <div role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()} className="media-frame relative aspect-[2/3] w-full overflow-hidden">
+      <div role="button" tabIndex={0} data-entry={entry.path} onClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()} className="media-frame relative aspect-[2/3] w-full overflow-hidden">
         <img src={entry.posterUrl} alt="" draggable={false} loading="lazy" className="media-art h-full w-full object-cover" />
         <div className="media-scrim pointer-events-none absolute inset-0" />
         {entry.childCount ? (
@@ -237,7 +247,7 @@ const FolderPoster: React.FC<{ entry: DirEntry; index: number; onOpen: () => voi
 /** A library with its banner (Jellyfin/Emby views are 16:9). */
 const LibraryCard: React.FC<{ entry: DirEntry; index: number; onOpen: () => void; onContextMenu: (e: React.MouseEvent) => void }> = ({ entry, index, onOpen, onContextMenu }) => (
   <div className="media-card anim-item group" style={{ '--i': index } as React.CSSProperties} onContextMenu={onContextMenu}>
-    <div role="button" tabIndex={0} onClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()} className="media-frame relative aspect-video w-full overflow-hidden">
+    <div role="button" tabIndex={0} data-entry={entry.path} onClick={onOpen} onKeyDown={(e) => e.key === 'Enter' && onOpen()} className="media-frame relative aspect-video w-full overflow-hidden">
       <img src={entry.posterUrl} alt={entry.name} draggable={false} loading="lazy" className="media-art h-full w-full object-cover" />
     </div>
   </div>
@@ -252,6 +262,7 @@ const FolderRow: React.FC<{ entry: DirEntry; index: number; src: FolderSource | 
       ref={ref}
       role="button"
       tabIndex={0}
+      data-entry={entry.path}
       onClick={onOpen}
       onKeyDown={(e) => e.key === 'Enter' && onOpen()}
       onContextMenu={onContextMenu}
@@ -470,7 +481,7 @@ const Breadcrumbs: React.FC<{
 
 export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: string; initialPath?: string; onEditServer: (s: MountServer) => void }> = ({ kind, targetId, initialPath = '/', onEditServer }) => {
   const tr = useT();
-  const { servers, shortcuts, listDirectory, isDesktop, gatewayBase, media, removeShortcut, toggleHomeFolder, isHomeFolder, togglePin, isPinned, settings, updateSettings } = useApp();
+  const { servers, shortcuts, listDirectory, isDesktop, gatewayBase, media, removeShortcut, toggleHomeFolder, isHomeFolder, togglePin, isPinned, settings, updateSettings, goBack, pages } = useApp();
   const menu = useContextMenu();
   const menus = useItemMenus();
   const server = kind === 'server' ? servers.find((s) => s.id === targetId) : undefined;
@@ -502,15 +513,19 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
   };
   const toggleClass = (c: MediaClass) => chooseClasses(ALL_CLASSES.filter((x) => (x === c) !== classes.includes(x)));
   const [detail, setDetail] = useState<MediaItem | null>(null);
-  const [limit, setLimit] = useState(120);
+  // How much of each folder is laid out, and where it was scrolled to: going
+  // back up returns there.
+  const [laid, setLaid] = useState<Record<string, number>>({});
+  const limit = laid[shownPath ?? path] ?? PAGE;
+  const spots = useRef(new Map<string, number>());
+  const cameFrom = useRef('');
   const sentinel = useRef<HTMLDivElement | null>(null);
-  useEffect(() => setLimit(120), [path]);
   useEffect(() => {
     const el = sentinel.current;
     if (!el) return;
     const io = new IntersectionObserver(
       (es) => {
-        if (es.some((e) => e.isIntersecting)) setLimit((l) => l + 120);
+        if (es.some((e) => e.isIntersecting)) setLaid((l) => ({ ...l, [shownPath ?? path]: limit + PAGE }));
       },
       { rootMargin: '600px' },
     );
@@ -527,6 +542,7 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
       const seq = ++reqSeq.current;
       const ck = `${kind}:${targetId}:${p}`;
       const cached = listingCache.get(ck);
+      const account = listingsOf;
       if (cached && !force) {
         setListing(cached);
         setShownPath(p);
@@ -541,9 +557,10 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
         else if (isDesktop) l = await desktopBridge.listLocalDirectory(targetId, p);
         else l = await mockListDirectory({ id: targetId, name: shortcutName ?? t('common.folder') } as MountServer, p, mediaRef.current);
         if (seq !== reqSeq.current) return;
-        cacheListing(ck, l);
-        // The same as what is on screen: nothing redraws.
-        if (!(cached && listingSig(cached) === listingSig(l))) setListing(l);
+        // The same as what is on screen: nothing redraws, now or on the next visit.
+        const same = cached && listingSig(cached) === listingSig(l);
+        if (account === listingsOf) cacheListing(ck, same ? cached : l);
+        setListing(same ? cached : l);
         setShownPath(p);
       } catch (err) {
         if (seq !== reqSeq.current) return;
@@ -595,10 +612,9 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
   // A series of episodes in this folder, open as its own page (by key, so
   // it follows later matches; it closes when the group is gone).
   const [seriesKey, setSeriesKey] = useState<string | null>(null);
-  const seriesScroll = useRef(0);
-  const mainScroll = () => document.querySelector<HTMLElement>('[data-main-scroll]');
+  const under = useRef<Place | null>(null);
   const openSeries = (key: string) => {
-    seriesScroll.current = mainScroll()?.scrollTop ?? 0;
+    under.current = takePlace();
     setSeriesKey(key);
     mainScroll()?.scrollTo({ top: 0 });
   };
@@ -606,16 +622,15 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
   // A show's folder open as one page of every season.
   const [folderShow, setFolderShow] = useState<{ path: string; name: string; posterUrl?: string } | null>(null);
   const openFolderShow = (f: DirEntry, posterUrl?: string) => {
-    seriesScroll.current = mainScroll()?.scrollTop ?? 0;
+    under.current = takePlace();
     setFolderShow({ path: f.path, name: f.name, posterUrl });
     mainScroll()?.scrollTo({ top: 0 });
   };
   const closeFolderShow = useCallback(() => setFolderShow(null), []);
   useLayoutEffect(() => {
-    if (seriesKey === null && folderShow === null && seriesScroll.current) {
-      mainScroll()?.scrollTo({ top: seriesScroll.current });
-      seriesScroll.current = 0;
-    }
+    if (seriesKey !== null || folderShow !== null || !under.current) return;
+    toPlace(under.current);
+    under.current = null;
   }, [seriesKey, folderShow]);
   const localDetail = useLocalDetail();
   const [barSlot, setBarSlot] = useState<HTMLElement | null>(null);
@@ -623,16 +638,30 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
   const barRef = useRef<HTMLDivElement | null>(null);
   const bodyAnim = useRef<{ key: string; dir: 'forward' | 'back' }>({ key: '', dir: 'forward' });
 
-  const go = useCallback((p: string) => {
-    setDetail(null);
-    setSeriesKey(null);
-    setFolderShow(null);
-    setPath((cur) => {
-      setDir(p.length >= cur.length && p.startsWith(cur === '/' ? '/' : cur) ? 'forward' : 'back');
-      return p;
-    });
-  }, []);
+  const go = useCallback(
+    (p: string) => {
+      setDetail(null);
+      setSeriesKey(null);
+      setFolderShow(null);
+      const forward = p.length >= path.length && p.startsWith(path);
+      if (shownPath === path) spots.current.set(path, mainScroll()?.scrollTop ?? 0);
+      if (forward) {
+        // Going in starts at the top.
+        spots.current.delete(p);
+        setLaid(({ [p]: _, ...rest }) => rest);
+      }
+      // Going up, the folder come out of takes the focus.
+      const end = path.indexOf('/', p === '/' ? 1 : p.length + 1);
+      cameFrom.current = forward ? '' : end < 0 ? path : path.slice(0, end);
+      setDir(forward ? 'forward' : 'back');
+      setPath(p);
+    },
+    [path, shownPath],
+  );
 
+  const parent = useCallback(() => {
+    if (path !== '/') go(path.replace(/\/[^/]+\/?$/, '') || '/');
+  }, [path, go]);
   const up = useCallback(() => {
     if (detail) {
       setDetail(null);
@@ -646,9 +675,10 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
       setFolderShow(null);
       return;
     }
-    if (path === '/') return;
-    go(path.replace(/\/[^/]+\/?$/, '') || '/');
-  }, [path, go, detail, seriesKey, folderShow]);
+    // Where this page was opened, back leaves it for the one before.
+    if ((path === '/' || path === initialPath) && goBack()) return;
+    parent();
+  }, [path, initialPath, goBack, parent, detail, seriesKey, folderShow]);
 
   // Back goes up a level; a page or dialog open over the folder closes first.
   useBack(up);
@@ -722,6 +752,27 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
     };
   }, [barUp]);
 
+  // The new folder takes the page at once when its listing is slow (the
+  // old one never lingers as if going back a level); a quick listing swaps
+  // in without a skeleton. Either way the body animates in only once.
+  const switching = slow && loading && shownPath !== null && shownPath !== path;
+  const bodyKey = switching ? path : shownPath ?? path;
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const placed = useRef(`${bodyKey}|${switching}`);
+  // After the bar's height is known: the page starts under it.
+  useLayoutEffect(() => {
+    const now = `${bodyKey}|${switching}`;
+    const before = placed.current;
+    if (before === now) return;
+    placed.current = now;
+    if (shownPath === null || before === `${bodyKey}|false`) return;
+    toPlace({ top: switching ? 0 : spots.current.get(bodyKey) ?? 0, focus: null });
+    if (switching || !cameFrom.current) return;
+    const el = bodyRef.current?.querySelector<HTMLElement>(`[data-entry="${CSS.escape(cameFrom.current)}"]`);
+    (el?.tabIndex === 0 ? el : el?.querySelector<HTMLElement>('[role="button"]'))?.focus({ preventScroll: true });
+    cameFrom.current = '';
+  }, [bodyKey, switching, shownPath]);
+
   if (kind === 'server' && !server) {
     return <EmptyState icon="server" title={tr('browser.serverNotFound')} description={tr('browser.maybeRemoved')} />;
   }
@@ -767,15 +818,14 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
     localStorage.setItem('mpg.browser.view', v);
   };
 
-  if (detail) {
-    return <MediaDetail item={detail} onBack={() => setDetail(null)} />;
-  }
-  if (series) {
-    return <LocalSeriesPage group={series} onBack={closeSeries} />;
-  }
-  if (folderShow && coverSrc) {
-    return <FolderShowPage key={folderShow.path} src={coverSrc} path={folderShow.path} name={folderShow.name} posterUrl={folderShow.posterUrl} onBack={closeFolderShow} />;
-  }
+  // Open over the folder, which stays as it is underneath.
+  const over = detail ? (
+    <MediaDetail item={detail} onBack={() => setDetail(null)} />
+  ) : series ? (
+    <LocalSeriesPage group={series} onBack={closeSeries} />
+  ) : folderShow && coverSrc ? (
+    <FolderShowPage key={folderShow.path} src={coverSrc} path={folderShow.path} name={folderShow.name} posterUrl={folderShow.posterUrl} onBack={closeFolderShow} />
+  ) : null;
 
   // A file of a series shown as one card: the series' card in the place of
   // its first episode here, nothing (false, not null: the caller falls back
@@ -790,11 +840,6 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
     return <SeriesCard key={`series:${key}`} group={g} index={index} wide={wide} onOpen={() => openSeries(key)} />;
   };
 
-  // The new folder takes the page at once when its listing is slow (the
-  // old one never lingers as if going back a level); a quick listing swaps
-  // in without a skeleton. Either way the body animates in only once.
-  const switching = slow && loading && shownPath !== null && shownPath !== path;
-  const bodyKey = switching ? path : shownPath ?? path;
   // The body's entry animation is fixed when its content comes: changing the
   // class on the folder still showing (going into the next one) replayed
   // the old folder's animation, as if the page had gone back to it.
@@ -811,7 +856,7 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
 
   const toolbar = (
     <div className="flex flex-wrap items-center gap-2">
-      <IconButton glyph="arrow-left" label={tr('browser.upLevel')} kbd="Backspace" tipSide="bottom" size="sm" disabled={path === '/'} onClick={up} />
+      <IconButton glyph="arrow-left" label={tr('browser.upLevel')} kbd={path === initialPath && pages.length > 1 ? undefined : 'Backspace'} tipSide="bottom" size="sm" disabled={path === '/'} onClick={parent} />
       <Breadcrumbs
         crumbs={crumbs}
         busy={loading && Boolean(listing)}
@@ -860,6 +905,8 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
   );
 
   return (
+    <>
+    <div className={over ? 'hidden' : 'contents'}>
     <div className="min-h-full space-y-4 px-6 pt-1 pb-16" style={barUp ? { paddingTop: 'calc(var(--chrome-extra, 0px) + 4px)' } : undefined} onContextMenu={blankMenu}>
       {/* Toolbar */}
       {barUp && barSlot ? createPortal(<div ref={barRef} className="browse-bar mx-auto w-full max-w-[1680px] px-6 pt-1 pb-3">{toolbar}</div>, barSlot) : toolbar}
@@ -875,7 +922,7 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
       )}
 
       {/* Body */}
-      <div key={bodyKey} className={`${bodyAnim.current.dir === 'forward' ? 'anim-dir-forward' : 'anim-dir-back'} browse-body`}>
+      <div key={bodyKey} ref={bodyRef} className={`${bodyAnim.current.dir === 'forward' ? 'anim-dir-forward' : 'anim-dir-back'} browse-body`}>
         {error && !listing && !switching ? (
           server?.needsLogin && driveKind(server) ? (
           <EmptyState icon="password" title={tr('drives.signInTitle', { name: inSentence(server.name) })} description={tr('drives.signInDesc')}>
@@ -1011,5 +1058,8 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
         )}
       </div>
     </div>
+    </div>
+    {over}
+    </>
   );
 };

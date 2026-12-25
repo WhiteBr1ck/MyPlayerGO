@@ -1,5 +1,6 @@
 import React, { useCallback, useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppStore';
+import { useChanged } from '../lib/pages';
 import { useWatchedMarks } from '../components/watched';
 import { EmptyState } from '../components/ui/Primitives';
 import { Select } from '../components/ui/Select';
@@ -32,7 +33,7 @@ export const SearchView: React.FC = () => {
   const { searchQuery } = useApp();
   const [series, setSeries] = useState<LocalSeriesGroup | null>(null);
   // A new query goes back to the results.
-  useEffect(() => setSeries(null), [searchQuery]);
+  useChanged(() => setSeries(null), [searchQuery]);
   const root = series ? <LocalSeriesPage group={series} onBack={() => setSeries(null)} /> : <SearchResults onSeries={setSeries} />;
   // Pages stacked over the results (a media server's) close for a new query or a series.
   return <MSStack root={root} render={renderMSRoute} resetKey={`${searchQuery}\u0000${series?.key ?? ''}`} />;

@@ -567,12 +567,11 @@ export const IptvView: React.FC = () => {
   }, [barOn]);
 
   // A new list starts at its top (the rail stays put).
-  const firstList = useRef(true);
+  const listShown = useRef(`${list}|${query}|${view}`);
   useLayoutEffect(() => {
-    if (firstList.current) {
-      firstList.current = false;
-      return;
-    }
+    const now = `${list}|${query}|${view}`;
+    if (listShown.current === now) return;
+    listShown.current = now;
     if (pane && pane.scrollTop > 0) pane.scrollTop = 0;
   }, [list, query, view]);
 

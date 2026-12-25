@@ -1,7 +1,11 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DropGuide } from './components/DropGuide';
 import { MediaDetail } from './components/MediaDetail';
-import { closeLocalDetail, openLocalDetail, useLocalDetail } from './lib/detail';
+import { closeLocalDetail, openLocalDetail, setDetailPage, useLocalDetail } from './lib/detail';
+import { useBaseBack } from './lib/back';
+import { PageContext, takePlace, toPlace, type Page, type Place } from './lib/pages';
+import { dropMSPlayed } from './components/ms/msCore';
+import { remoteIdOf } from './lib/historyArt';
 import { AppProvider, useApp } from './context/AppStore';
 import { Sidebar } from './components/Sidebar';
 import { HOME_STYLES, HomeView } from './views/HomeView';
@@ -295,9 +299,12 @@ class PageBoundary extends React.Component<{ resetKey: string; children: React.R
   }
 }
 
-const ViewStage: React.FC<{ onOpenAddServer: () => void; onEditServer: (s: MountServer) => void }> = ({ onOpenAddServer, onEditServer }) => {
-  const { nav, pins, servers, media, isDesktop } = useApp();
-  const scrollRef = useRef<HTMLDivElement | null>(null);
+const serverPage = (nav?: string) => Boolean(nav && /^(server|pin|browse):/.test(nav));
+
+/** One of the kept pages, with the film page open over it. */
+const PageStage: React.FC<{ page: Page; from?: string; shown: boolean; onOpenAddServer: () => void; onEditServer: (s: MountServer) => void }> = ({ page, from, shown, onOpenAddServer, onEditServer }) => {
+  const { pins, servers, isDesktop } = useApp();
+  const nav = page.nav;
   const isMS = (id: string) => {
     const p = servers.find((s) => s.id === id)?.protocol;
     return p === 'Jellyfin' || p === 'Emby' || p === 'Plex';
@@ -305,23 +312,20 @@ const ViewStage: React.FC<{ onOpenAddServer: () => void; onEditServer: (s: Mount
   const msServer = (id: string) => servers.find((s) => s.id === id)!;
   // A file's detail page opens over the page (kept mounted underneath) and
   // closing it brings that page back where it was scrolled to.
-  const detail = useLocalDetail();
-  const pageScroll = useRef(0);
-  useEffect(() => {
-    pageScroll.current = 0;
-    closeLocalDetail();
-    scrollRef.current?.scrollTo({ top: 0 });
-  }, [nav]);
-  useEffect(() => {
-    if (isDesktop) return;
-    const id = new URLSearchParams(window.location.search).get('detail');
-    const item = id ? media.find((m) => m.id === id) : undefined;
-    if (item) openLocalDetail(item);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const detail = useLocalDetail(page.id);
+  const seen = useRef(detail);
+  const under = useRef<Place | undefined>(undefined);
+  // Read while the page still stands: covering it clamps the scroller.
+  if (shown && detail && !seen.current) under.current = takePlace();
   useLayoutEffect(() => {
-    scrollRef.current?.scrollTo({ top: detail ? 0 : pageScroll.current });
+    if (detail === seen.current) return;
+    seen.current = detail;
+    toPlace(detail ? undefined : under.current);
   }, [detail]);
+  // A page come back to is simply there; only a new one moves in.
+  const [quiet] = useState(() => serverPage(from) && serverPage(nav));
+  const kept = useRef(false);
+  if (!shown) kept.current = true;
   let view: React.ReactNode = null;
   if (nav === 'home') view = <HomeView onOpenAddServer={onOpenAddServer} />;
   else if (nav === 'servers') view = <ServersView onAdd={onOpenAddServer} onEdit={onEditServer} />;
@@ -352,15 +356,8 @@ const ViewStage: React.FC<{ onOpenAddServer: () => void; onEditServer: (s: Mount
     );
   }
   return (
-    <div
-      ref={scrollRef}
-      data-main-scroll
-      className="main-scroll scroll-area relative min-h-0 flex-1"
-      onScroll={(e) => {
-        if (!detail) pageScroll.current = e.currentTarget.scrollTop;
-      }}
-    >
-      <div key={nav.startsWith('server:') || nav.startsWith('pin:') || nav.startsWith('browse:') ? 'server' : nav} className="anim-page min-h-full pt-[58px]">
+    <PageContext.Provider value={page.id}>
+      <div className={`${kept.current ? 'anim-back' : quiet ? '' : 'anim-page'} min-h-full pt-[58px]`}>
         <div className="page-frame">
           <PageBoundary resetKey={nav}>
             <div className={detail ? 'hidden' : 'contents'}>{view}</div>
@@ -368,6 +365,50 @@ const ViewStage: React.FC<{ onOpenAddServer: () => void; onEditServer: (s: Mount
           </PageBoundary>
         </div>
       </div>
+    </PageContext.Provider>
+  );
+};
+
+/** The pages one came through: the last is shown, the others wait as they were left. */
+const ViewStage: React.FC<{ onOpenAddServer: () => void; onEditServer: (s: MountServer) => void }> = (props) => {
+  const { pages, goBack, media, isDesktop, history } = useApp();
+  useBaseBack(goBack);
+  const top = pages[pages.length - 1];
+  const places = useRef(new Map<number, Place>());
+  const shownId = useRef(top.id);
+  if (shownId.current !== top.id) places.current.set(shownId.current, takePlace());
+  useLayoutEffect(() => {
+    if (shownId.current === top.id) {
+      setDetailPage(top.id, [top.id]);
+      return;
+    }
+    shownId.current = top.id;
+    const ids = pages.map((p) => p.id);
+    setDetailPage(top.id, ids);
+    toPlace(places.current.get(top.id));
+    for (const id of places.current.keys()) if (!ids.includes(id)) places.current.delete(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [top.id]);
+  useEffect(() => {
+    if (isDesktop) return;
+    const id = new URLSearchParams(window.location.search).get('detail');
+    const item = id ? media.find((m) => m.id === id) : undefined;
+    if (item) openLocalDetail(item);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  // What was just played goes by the server's word again, not by a mark made here before.
+  const last = history[0];
+  useEffect(() => {
+    if (last) dropMSPlayed(last.serverId, remoteIdOf(last));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [last?.playedAt]);
+  return (
+    <div data-main-scroll className="main-scroll scroll-area relative min-h-0 flex-1">
+      {pages.map((p, i) => (
+        <Activity key={p.id} mode={p === top ? 'visible' : 'hidden'}>
+          <PageStage page={p} from={pages[i - 1]?.nav} shown={p === top} {...props} />
+        </Activity>
+      ))}
     </div>
   );
 };

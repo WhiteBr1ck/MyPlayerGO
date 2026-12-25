@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppStore';
+import { onForget } from '../lib/pages';
 import { useContextMenu } from '../components/ui/ContextMenu';
 import { useItemMenus } from '../components/menus';
 import { Button, EmptyState, IconButton } from '../components/ui/Primitives';
@@ -27,6 +28,7 @@ export const StatusDot: React.FC<{ server: MountServer }> = ({ server }) => {
 
 /** What a Jellyfin/Emby server holds, asked once per visit of the page. */
 const countsCache = new Map<string, MSCounts>();
+onForget(() => countsCache.clear());
 function useMSCounts(server: MountServer): MSCounts | null {
   const { isDesktop } = useApp();
   const isMS = server.protocol === 'Jellyfin' || server.protocol === 'Emby' || server.protocol === 'Plex';

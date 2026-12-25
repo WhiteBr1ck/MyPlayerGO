@@ -1,4 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { closePage, dropPages, firstPage, forgetAccount, openPage, type Page } from '../lib/pages';
 import { extLabel, getMessages, normalizeLocale, profileNameLabel, setLocale, t } from '../i18n';
 import {
   DEFAULT_HDR_MAP,
@@ -55,6 +56,10 @@ interface AppContextValue {
 
   nav: MainNavId;
   setNav: (nav: MainNavId) => void;
+  /** The pages one came through, the shown one last. */
+  pages: Page[];
+  /** To the page before; false when there is none. */
+  goBack: () => boolean;
   sidebarCollapsed: boolean;
   setSidebarCollapsed: (v: boolean) => void;
   resolvedTheme: ResolvedTheme;
@@ -268,7 +273,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [portableDir, setPortableDir] = useState('');
   const [gatewayBase, setGatewayBase] = useState('');
 
-  const [nav, setNavState] = useState<MainNavId>(() => (previewParams.get('nav') as MainNavId) || 'home');
+  const [pages, setPages] = useState<Page[]>(() => firstPage((previewParams.get('nav') as MainNavId) || 'home'));
+  const nav = pages[pages.length - 1].nav;
   const [sidebarCollapsed, setSidebarCollapsed] = useState(previewParams.get('collapsed') === '1');
   const [settings, setSettings] = useState<SoftwareSettings>(() => {
     const init: SoftwareSettings = {
@@ -324,7 +330,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   const setNav = useCallback((next: MainNavId) => {
-    setNavState(next);
+    setPages((prev) => openPage(prev, next));
+  }, []);
+  const pagesRef = useRef(pages);
+  pagesRef.current = pages;
+  const goBack = useCallback(() => {
+    if (pagesRef.current.length < 2) return false;
+    setPages(closePage);
+    return true;
   }, []);
 
   // Hydrate from Go.
@@ -406,7 +419,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (!st) return;
       apply(st);
       setMedia([]);
-      setNavState('home');
+      forgetAccount();
+      setPages(firstPage('home'));
       void loadLibrary();
     });
 
@@ -603,7 +617,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setServers((prev) => prev.filter((s) => s.id !== id));
     setMedia((prev) => prev.filter((m) => m.serverId !== id));
     if (isDesktop) void desktopBridge.deleteServer(id).catch(() => {});
-    if (nav === `server:${id}`) setNav('servers');
+    setPages((prev) => dropPages(prev, (n) => n === `server:${id}` || n.startsWith(`browse:${id}:`), 'servers'));
     setPins((prev) => {
       const next = prev.filter((p) => !(p.kind === 'server' && p.serverId === id));
       if (next.length !== prev.length) persistPins(next);
@@ -721,7 +735,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const next = exists ? pins.filter((p) => p !== exists) : [...pins, { ...target, id: `pin-${Date.now().toString(36)}` }];
     setPins(next);
     persistPins(next);
-    if (exists && nav === `pin:${exists.id}`) setNav('home');
+    if (exists) setPages((prev) => dropPages(prev, (n) => n === `pin:${exists.id}`, 'home'));
     showToast(exists ? t('toast.unpinned', { name: target.name }) : t('toast.pinned', { name: target.name }));
   };
   const isHomeFolder = (serverId: string, path: string) => Boolean(servers.find((s) => s.id === serverId)?.libraryPaths?.includes(path));
@@ -780,7 +794,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return next;
     });
     setMedia((prev) => prev.filter((m) => m.shortcutId !== id));
-    if (nav === `shortcut:${id}`) setNav('home');
+    setPages((prev) => dropPages(prev, (n) => n === `shortcut:${id}` || n.startsWith(`browse:sc~${id}:`), 'home'));
     setPins((prev) => {
       const next = prev.filter((p) => !(p.kind === 'shortcut' && p.serverId === id));
       if (next.length !== prev.length) persistPins(next);
@@ -1476,6 +1490,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     booted,
     nav,
     setNav,
+    pages,
+    goBack,
     sidebarCollapsed,
     setSidebarCollapsed,
     resolvedTheme,
