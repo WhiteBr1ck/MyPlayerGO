@@ -136,6 +136,7 @@ func main() {
 		service.StartAgentAPI(api)
 		service.StartUpdater(api)
 		service.StartDownloads(api)
+		go api.AddToStartMenu()
 		if layout.Installed {
 			syncFileAssociation(st)
 		}

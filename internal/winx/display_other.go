@@ -11,8 +11,8 @@ func OnNetwork(string) bool { return false }
 // NameMediaControls is Windows-only.
 func NameMediaControls() {}
 
-// StartEntry is Windows-only.
-func StartEntry(exe string) bool { return false }
+// EnsureStartEntry is Windows-only.
+func EnsureStartEntry(exe string, added bool) (bool, error) { return false, errUnsupported }
 
-// SetStartEntry is Windows-only.
-func SetStartEntry(exe string, on bool) error { return errUnsupported }
+// OnFixedDrive is Windows-only.
+func OnFixedDrive(exe string) bool { return false }

@@ -4,9 +4,11 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"log"
 	"math"
 	"net/http"
 	"os"
+	"path/filepath"
 	"runtime"
 	"strings"
 	"sync"
@@ -220,25 +222,22 @@ func (a *AppAPI) PlayerDisplay() *winx.Display {
 	return nil
 }
 
-// StartMenuEntry says whether this copy is one the Start menu doesn't know
-// by itself (portable, Windows), and whether it was added.
-type StartMenuEntry struct {
-	Offer bool `json:"offer"`
-	On    bool `json:"on"`
-}
-
-func (a *AppAPI) StartMenu() StartMenuEntry {
+// AddToStartMenu gives a portable copy its entry in the Start menu, once
+// (an installed one has the installer's): the system's media controls take
+// the app's name and icon from there. start-entry in the data folder says
+// it was done, so that an entry the user deletes stays deleted.
+func (a *AppAPI) AddToStartMenu() {
 	exe, err := os.Executable()
-	if runtime.GOOS != "windows" || err != nil || appLayout.Installed {
-		return StartMenuEntry{}
+	if runtime.GOOS != "windows" || err != nil || appLayout.Installed || a.isInstance() || os.Getenv("MPG_DEBUG_DIR") != "" || !winx.OnFixedDrive(exe) {
+		return
 	}
-	return StartMenuEntry{Offer: true, On: winx.StartEntry(exe)}
-}
-
-func (a *AppAPI) SetStartMenu(on bool) error {
-	exe, err := os.Executable()
+	mark := filepath.Join(a.store.DataDir, "start-entry")
+	_, err = os.Stat(mark)
+	added := err == nil
+	made, err := winx.EnsureStartEntry(exe, added)
 	if err != nil {
-		return err
+		log.Printf("start menu: %v", err)
+	} else if made && !added {
+		_ = os.WriteFile(mark, nil, 0o644)
 	}
-	return winx.SetStartEntry(exe, on)
 }

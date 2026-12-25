@@ -14,7 +14,7 @@ import (
 )
 
 // AppID is the app in the Start menu's entry (build/windows' installer sets
-// it, SetStartEntry for a portable copy). The media controls take the app's
+// it, EnsureStartEntry for a portable copy). The media controls take the app's
 // name and icon from the entry with the ID of the window they belong to;
 // the ID the shell makes of a program's path they cut down to the file's
 // name, which nothing has (未知应用). The taskbar follows along: windows and
@@ -40,15 +40,20 @@ var (
 	}{windows.GUID{Data1: 0x9f4c2855, Data2: 0x9f79, Data3: 0x4b39, Data4: [8]byte{0xa8, 0xd0, 0xe1, 0xd4, 0x2d, 0xe1, 0xd5, 0xf3}}, 5}
 )
 
+// propText is a PROPVARIANT that holds a text.
+type propText struct {
+	kind uint16
+	_    [3]uint16
+	text *uint16
+	_    uintptr
+}
+
+const vtLPWSTR = 31
+
 // setAppID writes the ID into a property store.
 func setAppID(store uintptr) error {
 	id, _ := windows.UTF16PtrFromString(AppID)
-	v := struct { // PROPVARIANT, VT_LPWSTR
-		kind uint16
-		_    [3]uint16
-		text *uint16
-		_    uintptr
-	}{kind: 31, text: id}
+	v := propText{kind: vtLPWSTR, text: id}
 	if hr := comCall(store, 6, uintptr(unsafe.Pointer(&pkeyAppID)), uintptr(unsafe.Pointer(&v))); int32(hr) < 0 { // SetValue
 		return windows.Errno(hr)
 	}
@@ -91,51 +96,107 @@ func ownWindow(class string) uintptr {
 	}
 }
 
-func startEntryPath() (string, error) {
-	dir, err := windows.KnownFolderPath(windows.FOLDERID_Programs, 0)
-	return filepath.Join(dir, "MyPlayerGO.lnk"), err
+// startEntries are where the Start menu may have the app: the portable
+// copy's entry first, then the installer's.
+func startEntries() []string {
+	var out []string
+	for _, id := range []*windows.KNOWNFOLDERID{windows.FOLDERID_Programs, windows.FOLDERID_CommonPrograms} {
+		if dir, err := windows.KnownFolderPath(id, 0); err == nil {
+			out = append(out, filepath.Join(dir, "MyPlayerGO.lnk"), filepath.Join(dir, "MyPlayerGO", "MyPlayerGO.lnk"))
+		}
+	}
+	return out
 }
 
-// StartEntry says whether the Start menu has the entry a portable copy made
-// for exe.
-func StartEntry(exe string) bool {
-	p, err := startEntryPath()
-	if err != nil {
+// EnsureStartEntry gives the Start menu an entry for exe, a portable copy,
+// when it has none with the app's ID: without one the media controls can't
+// name the app. added: that was done before, so an entry that is gone was
+// taken away by the user and stays away. It reports whether it wrote one.
+func EnsureStartEntry(exe string, added bool) (bool, error) {
+	return ensureStartEntry(startEntries(), exe, added)
+}
+
+func ensureStartEntry(entries []string, exe string, added bool) (bool, error) {
+	if len(entries) == 0 {
+		return false, errors.New("no Start menu")
+	}
+	for _, p := range entries {
+		if to, id := readLink(p); id == AppID && isFile(to) {
+			return false, nil
+		}
+	}
+	own := entries[0]
+	if isFile(own) {
+		// Of this app and its folder was moved, or made by hand for this copy.
+		if to, id := readLink(own); id != AppID && !strings.EqualFold(filepath.Clean(to), filepath.Clean(exe)) {
+			return false, nil
+		}
+	} else if added {
+		return false, nil
+	}
+	err := writeLink(own, exe)
+	return err == nil, err
+}
+
+func isFile(p string) bool {
+	st, err := os.Stat(p)
+	return err == nil && st.Mode().IsRegular()
+}
+
+// OnFixedDrive: exe lies on a disk of this PC that stays, and not in the
+// folder for temporary files (as when started inside a zip).
+func OnFixedDrive(exe string) bool {
+	vol := filepath.VolumeName(exe)
+	if len(vol) != 2 {
 		return false
 	}
-	to := ""
+	if rel, err := filepath.Rel(os.TempDir(), exe); err == nil && !strings.HasPrefix(rel, "..") {
+		return false
+	}
+	p, err := windows.UTF16PtrFromString(vol + `\`)
+	return err == nil && windows.GetDriveType(p) == windows.DRIVE_FIXED
+}
+
+// readLink is what a shortcut opens and the ID it has ("" for none).
+func readLink(path string) (to, id string) {
+	if !isFile(path) {
+		return "", ""
+	}
 	_ = withLink(func(link, file uintptr) error {
-		name, _ := windows.UTF16PtrFromString(p)
+		name, err := windows.UTF16PtrFromString(path)
+		if err != nil {
+			return err
+		}
 		if hr := comCall(file, 5, uintptr(unsafe.Pointer(name)), 0); int32(hr) < 0 { // Load
 			return windows.Errno(hr)
 		}
-		var b [windows.MAX_LONG_PATH]uint16
+		b := make([]uint16, windows.MAX_LONG_PATH)
 		comCall(link, 3, uintptr(unsafe.Pointer(&b[0])), uintptr(len(b)), 0, 0) // GetPath
-		to = windows.UTF16ToString(b[:])
+		to = windows.UTF16ToString(b)
+		var store uintptr
+		if hr := comCall(link, 0, uintptr(unsafe.Pointer(&iidIPropertyStore)), uintptr(unsafe.Pointer(&store))); int32(hr) < 0 {
+			return windows.Errno(hr)
+		}
+		defer comCall(store, vtRelease)
+		var v propText
+		if hr := comCall(store, 5, uintptr(unsafe.Pointer(&pkeyAppID)), uintptr(unsafe.Pointer(&v))); int32(hr) >= 0 && v.kind == vtLPWSTR && v.text != nil { // GetValue
+			id = windows.UTF16PtrToString(v.text)
+			windows.CoTaskMemFree(unsafe.Pointer(v.text))
+		}
 		return nil
 	})
-	return to != "" && strings.EqualFold(filepath.Clean(to), filepath.Clean(exe))
+	return to, id
 }
 
-// SetStartEntry adds exe to the Start menu, or takes that entry away.
-func SetStartEntry(exe string, on bool) error {
-	p, err := startEntryPath()
-	if err != nil {
-		return err
-	}
-	if !on {
-		if !StartEntry(exe) {
-			return nil
-		}
-		return os.Remove(p)
-	}
+// writeLink makes a shortcut to exe with the app's ID.
+func writeLink(path, exe string) error {
 	return withLink(func(link, file uintptr) error {
-		path, err := windows.UTF16PtrFromString(exe)
+		to, err := windows.UTF16PtrFromString(exe)
 		if err != nil {
 			return err
 		}
 		dir, _ := windows.UTF16PtrFromString(filepath.Dir(exe))
-		if hr := comCall(link, 20, uintptr(unsafe.Pointer(path))); int32(hr) < 0 { // SetPath
+		if hr := comCall(link, 20, uintptr(unsafe.Pointer(to))); int32(hr) < 0 { // SetPath
 			return windows.Errno(hr)
 		}
 		comCall(link, 9, uintptr(unsafe.Pointer(dir))) // SetWorkingDirectory
@@ -148,7 +209,7 @@ func SetStartEntry(exe string, on bool) error {
 		if err != nil {
 			return err
 		}
-		name, _ := windows.UTF16PtrFromString(p)
+		name, _ := windows.UTF16PtrFromString(path)
 		if hr := comCall(file, 6, uintptr(unsafe.Pointer(name)), 1); int32(hr) < 0 { // Save
 			return windows.Errno(hr)
 		}

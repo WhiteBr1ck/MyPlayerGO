@@ -57,25 +57,6 @@ const SECTIONS: { id: Section; labelKey: MessageKey; icon: IconName }[] = [
   { id: 'about', labelKey: 'settings.sections.about', icon: 'info' },
 ];
 
-/** 加入开始菜单, for a portable copy: an installed one is there already. */
-const StartMenuRow: React.FC = () => {
-  const tr = useT();
-  const { showToast } = useApp();
-  const [st, setSt] = useState<{ offer: boolean; on: boolean } | null>(null);
-  React.useEffect(() => {
-    if (desktopBridge.isDesktop()) void desktopBridge.startMenu().then(setSt).catch(() => {});
-  }, []);
-  if (!st?.offer) return null;
-  const set = (on: boolean) => {
-    setSt({ ...st, on });
-    void desktopBridge.setStartMenu(on).catch((e) => {
-      setSt({ ...st, on: !on });
-      showToast(errorMessage(e));
-    });
-  };
-  return <SettingRow icon="app-window" label={tr('settings.general.startMenuLabel')} description={tr('settings.general.startMenuDesc')} control={<Switch checked={st.on} onChange={set} ariaLabel={tr('settings.general.startMenuLabel')} />} />;
-};
-
 /** The languages a track can be preferred in ('orig': the film's own). */
 const LANGS: { id: string; labelKey: MessageKey }[] = [
   { id: 'orig', labelKey: 'media.langs.orig' },
@@ -1020,9 +1001,9 @@ const ExtSheet: React.FC<{ open: boolean; onClose: () => void; ext?: ExtensionIt
 };
 
 /** 蓝光菜单: the runtime, the disc menu options and 卸载. */
-const BdjSheet: React.FC<{ open: boolean; onClose: () => void; ext?: ExtensionItem; status: BdjState }> = ({ open, onClose, ext, status }) => {
+const BdjSheet: React.FC<{ open: boolean; onClose: () => void; onUninstall: () => void; ext?: ExtensionItem; status: BdjState }> = ({ open, onClose, onUninstall, ext, status }) => {
   const tr = useT();
-  const { isDesktop, settings, updateSettings, uninstallExtension } = useApp();
+  const { isDesktop, settings, updateSettings } = useApp();
   return (
     <ExtSheet open={open} onClose={onClose} ext={ext} subtitle={tr('settings.lab.bdj.sheetSubtitle')}>
       <SettingRow icon="disc" label={tr('settings.lab.bdj.runtimeLabel')} description={status.desc} control={<Badge tone={status.ok ? 'ok' : 'warn'}>{status.label}</Badge>} />
@@ -1069,10 +1050,7 @@ const BdjSheet: React.FC<{ open: boolean; onClose: () => void; ext?: ExtensionIt
             <Button
               size="sm"
               variant="danger"
-              onClick={() => {
-                onClose();
-                uninstallExtension(BDJ_ID);
-              }}
+              onClick={onUninstall}
             >
               {tr('common.uninstall')}
             </Button>
@@ -1135,9 +1113,9 @@ const OnlineSubKeys: React.FC = () => {
 };
 
 /** 字幕翻译: who translates, into what, and 卸载. */
-const SubTransSheet: React.FC<{ open: boolean; onClose: () => void; ext?: ExtensionItem }> = ({ open, onClose, ext }) => {
+const SubTransSheet: React.FC<{ open: boolean; onClose: () => void; onUninstall: () => void; ext?: ExtensionItem }> = ({ open, onClose, onUninstall, ext }) => {
   const tr = useT();
-  const { isDesktop, settings, updateSettings, uninstallExtension } = useApp();
+  const { isDesktop, settings, updateSettings } = useApp();
   const langs = useSubTransLangs();
   const ai = settings.subTransEngine === 'ai';
   const protocol = SUBTRANS_PROTOCOLS.find((p) => p.value === settings.subTransProtocol) ?? SUBTRANS_PROTOCOLS[0];
@@ -1226,10 +1204,7 @@ const SubTransSheet: React.FC<{ open: boolean; onClose: () => void; ext?: Extens
             <Button
               size="sm"
               variant="danger"
-              onClick={() => {
-                onClose();
-                uninstallExtension(SUBTRANS_ID);
-              }}
+              onClick={onUninstall}
             >
               {tr('common.uninstall')}
             </Button>
@@ -1243,9 +1218,9 @@ const SubTransSheet: React.FC<{ open: boolean; onClose: () => void; ext?: Extens
 const NO_FEATURES: EnhanceFeatures = { anime4k: true, anime4kInstalled: false, sdrToHdr: true, hdrToSdr: true, interp: true, rtx: true };
 
 /** 画面增强: one row per part, and 卸载. */
-const EnhanceSheet: React.FC<{ open: boolean; onClose: () => void; ext?: ExtensionItem; noRtx: boolean }> = ({ open, onClose, ext, noRtx }) => {
+const EnhanceSheet: React.FC<{ open: boolean; onClose: () => void; onUninstall: () => void; ext?: ExtensionItem; noRtx: boolean }> = ({ open, onClose, onUninstall, ext, noRtx }) => {
   const tr = useT();
-  const { uninstallExtension, setEnhanceFeature } = useApp();
+  const { setEnhanceFeature } = useApp();
   const f = ext?.enhance ?? NO_FEATURES;
   const toggle = (key: EnhanceFeatureKey, label: string) => (
     <Slot w={40}>
@@ -1277,10 +1252,7 @@ const EnhanceSheet: React.FC<{ open: boolean; onClose: () => void; ext?: Extensi
             <Button
               size="sm"
               variant="danger"
-              onClick={() => {
-                onClose();
-                uninstallExtension(ENHANCE_ID);
-              }}
+              onClick={onUninstall}
             >
               {tr('common.uninstall')}
             </Button>
@@ -1313,9 +1285,9 @@ function useNvidiaInterp() {
 }
 
 /** NVIDIA AI 插帧: the card, NVIDIA's files (its licence first) and 卸载. */
-const NvidiaInterpSheet: React.FC<{ open: boolean; onClose: () => void; ext?: ExtensionItem; status: ReturnType<typeof useNvidiaInterp> }> = ({ open, onClose, ext, status: { st, prog } }) => {
+const NvidiaInterpSheet: React.FC<{ open: boolean; onClose: () => void; onUninstall: () => void; ext?: ExtensionItem; status: ReturnType<typeof useNvidiaInterp> }> = ({ open, onClose, onUninstall, ext, status: { st, prog } }) => {
   const tr = useT();
-  const { uninstallExtension, showToast } = useApp();
+  const { showToast } = useApp();
   const [accepted, setAccepted] = useState(false);
   const link = (label: string, url?: string) => (
     <button type="button" className="underline-offset-2 hover:underline" onClick={() => url && void desktopBridge.openExternal(url).catch(() => {})}>
@@ -1373,10 +1345,7 @@ const NvidiaInterpSheet: React.FC<{ open: boolean; onClose: () => void; ext?: Ex
           <Button
             size="sm"
             variant="danger"
-            onClick={() => {
-              onClose();
-              uninstallExtension(NV_INTERP_ID);
-            }}
+            onClick={onUninstall}
           >
             {tr('common.uninstall')}
           </Button>
@@ -1469,6 +1438,15 @@ const ExtensionList: React.FC<{ list: ExtensionItem[] }> = ({ list }) => {
     };
   }, []);
   const [dialog, setDialog] = useState<string | null>(null);
+  // 卸载 asks first; the name stays while the question fades out.
+  const [removing, setRemoving] = useState<string | null>(null);
+  const asked = useRef('');
+  const askUninstall = (id: string) => {
+    asked.current = id;
+    setDialog(null);
+    setRemoving(id);
+  };
+  const removed = extensions.find((e) => e.id === asked.current);
 
   const offer = (id: string) => cat?.items.find((i) => i.id === id);
   const hasSheet = (e: ExtensionItem) => e.id === BDJ_ID || e.id === ENHANCE_ID || e.id === SUBTRANS_ID || e.id === NV_INTERP_ID;
@@ -1574,7 +1552,7 @@ const ExtensionList: React.FC<{ list: ExtensionItem[] }> = ({ list }) => {
                     {hasSheet(ext) ? (
                       <IconButton icon="settings" label={tr('common.settings')} size="sm" onClick={() => setDialog(ext.id)} />
                     ) : (
-                      ext.kind === 'download' && <IconButton icon="trash" label={tr('common.uninstall')} size="sm" tone="danger" onClick={() => uninstallExtension(ext.id)} />
+                      ext.kind === 'download' && <IconButton icon="trash" label={tr('common.uninstall')} size="sm" tone="danger" onClick={() => askUninstall(ext.id)} />
                     )}
                   </Slot>
                 )}
@@ -1584,10 +1562,35 @@ const ExtensionList: React.FC<{ list: ExtensionItem[] }> = ({ list }) => {
           })}
         </SettingGroup>
       )}
-      <BdjSheet open={dialog === BDJ_ID} onClose={() => setDialog(null)} ext={extensions.find((e) => e.id === BDJ_ID)} status={bdj} />
-      <SubTransSheet open={dialog === SUBTRANS_ID} onClose={() => setDialog(null)} ext={extensions.find((e) => e.id === SUBTRANS_ID)} />
-      <EnhanceSheet open={dialog === ENHANCE_ID} onClose={() => setDialog(null)} ext={extensions.find((e) => e.id === ENHANCE_ID)} noRtx={noRtx} />
-      <NvidiaInterpSheet open={dialog === NV_INTERP_ID} onClose={() => setDialog(null)} ext={extensions.find((e) => e.id === NV_INTERP_ID)} status={nvidia} />
+      <Sheet
+        open={removing !== null}
+        onClose={() => setRemoving(null)}
+        width={440}
+        title={removed ? tr('settings.lab.uninstallTitle', { name: extLabel(removed.id, removed.name) }) : undefined}
+        footer={
+          <>
+            <span className="flex-1" />
+            <Button onClick={() => setRemoving(null)}>{tr('common.cancel')}</Button>
+            <Button
+              variant="danger"
+              onClick={() => {
+                if (removing) uninstallExtension(removing);
+                setRemoving(null);
+              }}
+            >
+              {tr('common.uninstall')}
+            </Button>
+          </>
+        }
+      >
+        <div className="t-base" style={{ color: 'var(--ink-2)' }}>
+          {tr('settings.lab.uninstallBody')}
+        </div>
+      </Sheet>
+      <BdjSheet open={dialog === BDJ_ID} onClose={() => setDialog(null)} onUninstall={() => askUninstall(BDJ_ID)} ext={extensions.find((e) => e.id === BDJ_ID)} status={bdj} />
+      <SubTransSheet open={dialog === SUBTRANS_ID} onClose={() => setDialog(null)} onUninstall={() => askUninstall(SUBTRANS_ID)} ext={extensions.find((e) => e.id === SUBTRANS_ID)} />
+      <EnhanceSheet open={dialog === ENHANCE_ID} onClose={() => setDialog(null)} onUninstall={() => askUninstall(ENHANCE_ID)} ext={extensions.find((e) => e.id === ENHANCE_ID)} noRtx={noRtx} />
+      <NvidiaInterpSheet open={dialog === NV_INTERP_ID} onClose={() => setDialog(null)} onUninstall={() => askUninstall(NV_INTERP_ID)} ext={extensions.find((e) => e.id === NV_INTERP_ID)} status={nvidia} />
     </>
   );
 };
@@ -2085,10 +2088,12 @@ export const SettingsView: React.FC = () => {
                 icon="languages"
                 label={tr('settings.general.languageLabel')}
                 control={
-                  <Segmented<Locale>
-                    value={settings.language}
+                  <Select<Locale>
+                    ariaLabel={tr('settings.general.languageLabel')}
+                    width={200}
+                    value={settings.language as Locale}
                     onChange={(language) => updateSettings({ language })}
-                    options={[...LOCALE_OPTIONS]}
+                    options={LOCALE_OPTIONS.map((o) => ({ ...o }))}
                   />
                 }
               />
@@ -2144,7 +2149,6 @@ export const SettingsView: React.FC = () => {
                 description={tr(isMacOS() ? 'settings.general.closeToTrayDescMac' : 'settings.general.closeToTrayDesc')}
                 control={<Switch checked={settings.closeToTray} onChange={(closeToTray) => updateSettings({ closeToTray })} ariaLabel={tr(isMacOS() ? 'settings.general.closeToTrayLabelMac' : 'settings.general.closeToTrayLabel')} />}
               />
-              <StartMenuRow />
               {!notWindows() && (
                 <SettingRow icon="link" label={tr('settings.general.fileAssocLabel')} description={tr('settings.general.fileAssocDesc')} control={<Switch checked={settings.fileAssociation} onChange={(fileAssociation) => updateSettings({ fileAssociation })} ariaLabel={tr('settings.general.fileAssocLabel')} />} />
               )}

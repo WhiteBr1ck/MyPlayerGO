@@ -22,8 +22,8 @@
   line-gap-override: 0%;
 }
 
-/* Traditional Chinese: OPPO Sans draws the mainland forms, so the system's
-   Taiwanese face goes before it (tokens.css), with the same line metrics. */
+/* Traditional Chinese: characters OPPO Sans lacks (in film titles) come from
+   the system's Taiwanese face (tokens.css), with the same line metrics. */
 @font-face {
   font-family: 'MPG TC';
   src: local('Microsoft JhengHei UI'), local('Microsoft JhengHei'), local('PingFangTC-Regular'), local('PingFang TC'), local('NotoSansCJKtc-Regular'), local('Noto Sans CJK TC'), local('Noto Sans TC');
