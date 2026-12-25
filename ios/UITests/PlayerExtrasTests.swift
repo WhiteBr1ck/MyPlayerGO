@@ -122,12 +122,20 @@ final class PlayerExtrasTests: XCTestCase {
         XCTAssertNotNil(count.label.rangeOfCharacter(from: .decimalDigits), count.label)
     }
 
+    /// Controls that are there already may go under the tap: fresh ones stay for three seconds.
+    private func openSubtitles(_ app: XCUIApplication) {
+        let b = app.buttons["player.subtitles"].firstMatch, card = any(app, "player.card")
+        _ = app.buttons["player.play"].waitForNonExistence(timeout: 6)
+        controls(app)
+        b.tap()
+        card.appear()
+    }
+
     func testAppliesOnlineSubtitle() throws {
         let app = launch(["-fresh", "-lab", "Jellyfin", "-show", "lab-jellyfin/星际穿越"])
         app.buttons["detail.play"].appear(40).tap(until: any(app, "player.picture"))
         sleep(5)
-        controls(app); app.buttons["player.subtitles"].tap()
-        any(app, "player.card").appear()
+        openSubtitles(app)
         app.buttons["player.subtitles.online"].settled()
         if !app.buttons["player.subtitles.online"].isHittable { any(app, "player.card").swipeUp() }
         app.buttons["player.subtitles.online"].tap()
@@ -139,8 +147,7 @@ final class PlayerExtrasTests: XCTestCase {
         snap("online-applied")
         button(app, "关闭", "Close").tap()
         sleep(1)
-        controls(app); app.buttons["player.subtitles"].tap()
-        any(app, "player.card").appear(); sleep(1)
+        openSubtitles(app); sleep(1)
         snap("online-in-list")
         XCTAssertFalse(app.buttons["player.subtitle.off"].isSelected)
     }

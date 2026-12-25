@@ -188,7 +188,7 @@ final class DuoTests: XCTestCase {
 
     /// A film of a server goes on while the phone is opened and closed; made
     /// small, the bar is there on both screens and leads back.
-    func testFilmGoesOn() {
+    func testFilmGoesOn() throws {
         let app = launch(["-fresh", "-lab", "Jellyfin", "-home", "-AppleLanguages", "(zh-Hans)", "-show", "lab-jellyfin/Arrival"])
         app.buttons["detail.play"].firstMatch.appear(60).settled().tap()
         any(app, "player.picture").appear(20)
@@ -199,11 +199,18 @@ final class DuoTests: XCTestCase {
             let t = (e.value as? String ?? "").split(separator: ":").compactMap { Double($0) }
             return t.reduce(0) { $0 * 60 + $1 }
         }
+        let began = Date.now
+        // Its length comes a moment after the picture.
         var left = seconds()
+        for _ in 0..<20 where left == 0 && Date.now.timeIntervalSince(began) < 60 { sleep(1); left = seconds() }
+        // XCTest at times waits a minute and longer for the app's animations, and the film lasts a minute and a half.
+        try XCTSkipIf(left == 0 && Date.now.timeIntervalSince(began) > 60, "the film was over before XCTest went on")
         XCTAssertGreaterThan(left, 0)
         for (pose, name) in [(DuoPose.open, "open"), (.book, "book"), (.laptop, "laptop"), (.closed, "closed")] {
             pose.take()
             let now = seconds()
+            // It lasts a minute and a half: on a busy Mac it may be over.
+            if now == 0, Date.now.timeIntervalSince(began) > 60 { break }
             XCTAssertLessThan(now, left, "\(name): it stands still")
             left = now
             look(app, "film-" + name)

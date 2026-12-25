@@ -91,8 +91,11 @@ final class PlayerTests: XCTestCase {
         // The controls may go between looking for the button and pressing it:
         // then the finger brought them back instead.
         for _ in 0..<4 {
+            _ = app.buttons["player.play"].waitForNonExistence(timeout: 6) // fresh ones stay for three seconds
             controls(app)
-            app.buttons["player.lock"].tap()
+            let lock = app.buttons["player.lock"].firstMatch
+            guard lock.exists else { continue }
+            app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: lock.frame.midX, dy: lock.frame.midY)).tap()
             if app.buttons["player.play"].waitForNonExistence(timeout: 2.5) { break }
         }
         // The disc stays for a moment only, and reading a wide screen takes long.

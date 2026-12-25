@@ -127,12 +127,20 @@ private struct LookChoices: View {
             .padding(.horizontal, 16).padding(.vertical, 14).card()
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) { name; Spacer(minLength: 8); languages.fixedSize() }
-                VStack(alignment: .leading, spacing: 10) { name; languages }.frame(maxWidth: .infinity, alignment: .leading)
+                VStack(alignment: .leading, spacing: 10) { name; languages.fixedSize() }.frame(maxWidth: .infinity, alignment: .leading)
+                // Large letters: one under the other, out of a button.
+                VStack(alignment: .leading, spacing: 4) { name; menu }.frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.leading, 16).padding(.trailing, 12).padding(.vertical, 10).card()
         }
     }
     private var name: some View { Text(L("onboarding.language")).font(.label).foregroundStyle(.ink1).contentTransition(.opacity) }
+    private var menu: some View {
+        Picker(L("onboarding.language"), selection: Binding { language } set: { l in withMotion(.layout) { model.settings.language = l.rawValue } }) {
+            ForEach(Language.Code.allCases) { Text(verbatim: $0.name).tag($0) }
+        }
+        .labelsHidden().pickerStyle(.menu).padding(.leading, -12)
+    }
     private var languages: some View {
         Segmented(Binding { language.rawValue } set: { l in withMotion(.layout) { model.settings.language = l } }, Language.Code.allCases.map { ($0.rawValue, $0.name) })
             .dynamicTypeSize(...DynamicTypeSize.accessibility1)
