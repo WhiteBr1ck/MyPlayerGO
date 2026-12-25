@@ -248,9 +248,12 @@ func (a *AppAPI) ensurePlayerWindow(title string) (*mygo.Window, *winx.VideoHost
 	ps.showVideo = false
 	ps.lastFS, ps.lastMax, ps.curtainOn = false, false, false
 	ps.popup, ps.popupWant, ps.hot = "", "", nil
-	in := ps.insets
+	in, onTop := ps.insets, ps.onTop
 	ps.mu.Unlock()
 	host.SetInsets(in)
+	if onTop {
+		w.SetAlwaysOnTop(true)
+	}
 	if playerHidden {
 		w.Show()
 	}

@@ -370,7 +370,7 @@ export const EnhancePanel: React.FC<{ ctl: Pick<PlayerController, 'snap'>; maxH:
                   ...(nvidiaInterp ? [{ value: 'nvidia' as const, label: tr('player.enhance.interpNvidia') }] : []),
                 ]}
               />
-              {interp === 'nvidia' && upTo1080 && (
+              {(interp === 'nvidia' ? upTo1080 : interp === 'motion' && !notWindows()) && (
                 <Choice label={tr('player.enhance.interpRate')}>
                   <Segmented<'2' | '4'>
                     darkSurface

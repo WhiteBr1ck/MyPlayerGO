@@ -584,6 +584,7 @@ export const desktopBridge = {
   mpvSeekFast: (seconds: number) => rpc<void>('MpvSeekFast', seconds),
   mpvSeekKeyframe: (dir: 1 | -1) => rpc<void>('MpvSeekKeyframe', dir),
   mpvSetVolume: (vol: number, muted: boolean) => rpc<void>('MpvSetVolume', vol, muted),
+  mpvFrameStep: (back: boolean) => rpc<void>('MpvFrameStep', back),
   mpvSetSpeed: (speed: number) => rpc<void>('MpvSetSpeed', speed),
   mpvSetReverse: (on: boolean) => rpc<void>('MpvSetReverse', on),
   mpvSetTrack: (kind: 'audio' | 'sub' | 'sub2', id: number) => rpc<void>('MpvSetTrack', kind, id),
@@ -617,7 +618,7 @@ export const desktopBridge = {
 
   playerSetInsets: (top: number, right: number, bottom: number, left: number) =>
     rpc<void>('PlayerSetInsets', top, right, bottom, left),
-  playerWindowAction: (action: 'minimize' | 'maximize' | 'close' | 'fullscreen' | 'exit-fullscreen' | 'library' | 'start-drag' | 'background') =>
+  playerWindowAction: (action: 'minimize' | 'maximize' | 'close' | 'fullscreen' | 'exit-fullscreen' | 'library' | 'start-drag' | 'background' | 'ontop') =>
     rpc<void>('PlayerWindowAction', action),
   playerPopupLayer: (mode: 'off' | 'passive' | 'interactive') => rpc<void>('PlayerPopupSet', mode, nextBlurSeq()),
   playerPopupHot: (rects: { x: number; y: number; width: number; height: number }[]) => rpc<void>('PlayerPopupHot', rects, nextBlurSeq()),

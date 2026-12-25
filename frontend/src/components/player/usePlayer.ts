@@ -19,7 +19,7 @@ import type {
   SubtitleStyleSettings,
 } from '../../types/app';
 
-export type WindowAction = 'minimize' | 'maximize' | 'close' | 'fullscreen' | 'exit-fullscreen' | 'library' | 'start-drag' | 'background';
+export type WindowAction = 'minimize' | 'maximize' | 'close' | 'fullscreen' | 'exit-fullscreen' | 'library' | 'start-drag' | 'background' | 'ontop';
 
 /**
  * The playhead, kept outside React: mpv reports the time a few times a

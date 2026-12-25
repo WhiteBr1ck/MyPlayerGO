@@ -1275,9 +1275,9 @@ export interface EnhanceSettings {
   nvidiaVsr: boolean;
   nvidiaHdr: boolean;
   intelVsr: boolean;
-  /** 插帧: off, mpv's own up to the display's rate, AMD's driver (twice the film's rate), or NVIDIA AI 插帧. */
+  /** 插帧: off, mpv's own in step with the display, AMD's driver (twice the film's rate), or NVIDIA AI 插帧. */
   interp: '' | 'motion' | 'amd' | 'nvidia';
-  /** How many times the film's rate NVIDIA AI 插帧 makes (4: up to 1080p). */
+  /** How many times the film's rate NVIDIA AI 插帧 makes (4: up to 1080p), and the least mpv's own does. */
   interpRate?: 2 | 4;
 }
 

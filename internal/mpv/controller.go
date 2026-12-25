@@ -1789,6 +1789,14 @@ func (c *Controller) RawCommand(args ...any) (json.RawMessage, error) {
 	return c.conn().call(3*time.Second, args...)
 }
 
+// FrameStep pauses and shows the next frame, or the one before.
+func (c *Controller) FrameStep(back bool) error {
+	if back {
+		return c.send("frame-back-step")
+	}
+	return c.send("frame-step")
+}
+
 func (c *Controller) SetPause(paused bool) error { return c.send("set_property", "pause", paused) }
 
 // SetLogo gives the playing title a logo found after it started, when the

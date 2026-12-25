@@ -1178,6 +1178,9 @@ func (c *Controller) Stats() map[string]json.RawMessage {
 	if in := c.interpNow(); in != "" {
 		mode, _, _ := strings.Cut(in, ":")
 		out["mpg-interp"], _ = json.Marshal(mode)
+		if n := motionEvery(in); n > 1 {
+			out["mpg-interp-every"], _ = json.Marshal(n)
+		}
 		if mode == "nvidia" {
 			out["mpg-interp-runs"], _ = json.Marshal(c.nvidiaInterpRuns())
 		}

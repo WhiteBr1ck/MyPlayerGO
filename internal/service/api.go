@@ -873,6 +873,7 @@ func (a *AppAPI) MpvSetVolume(vol float64, muted bool) error {
 	return a.mpv.SetVolume(vol, muted)
 }
 func (a *AppAPI) MpvSetSpeed(speed float64) error       { return a.mpv.SetSpeed(speed) }
+func (a *AppAPI) MpvFrameStep(back bool) error { return a.mpv.FrameStep(back) }
 func (a *AppAPI) MpvSetTrack(kind string, id int) error { return a.mpv.SetTrack(kind, id) }
 func (a *AppAPI) MpvAddSubtitle(path string) error      { return a.mpv.AddSubtitle(path) }
 func (a *AppAPI) MpvApplySubtitleStyle(s store.SubtitleStyleSettings) error {
