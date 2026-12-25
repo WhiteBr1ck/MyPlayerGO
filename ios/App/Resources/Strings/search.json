@@ -1,8 +1,8 @@
 {
-"search.prompt": ["影片、人物、文件", "Films, People, Files"],
-"search.suggestions": ["推荐", "Suggestions"],
-"search.group.settings": ["设置", "Settings"],
-"search.genres": ["类型", "Genres"],
-"search.scopeServers": ["服务器", "Servers"],
-"search.scopeOnline": ["TMDB", "TMDB"]
+"search.prompt": ["影片、人物、文件", "Films, People, Files", "影片、人物、檔案"],
+"search.suggestions": ["推荐", "Suggestions", "建議"],
+"search.group.settings": ["设置", "Settings", "設定"],
+"search.genres": ["类型", "Genres", "類型"],
+"search.scopeServers": ["服务器", "Servers", "伺服器"],
+"search.scopeOnline": ["TMDB", "TMDB", "TMDB"]
 }

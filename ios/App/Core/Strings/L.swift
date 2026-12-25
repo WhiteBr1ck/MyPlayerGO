@@ -2,39 +2,46 @@ import Foundation
 import Observation
 
 /// The interface's language: the one chosen in the settings, kept by the
-/// backend ("zh-CN", "en-US").
+/// backend ("zh-CN", "zh-TW", "en-US").
 @Observable
 final class Language {
     static let shared = Language()
 
     enum Code: String, CaseIterable, Identifiable {
         case chinese = "zh-CN"
+        case traditional = "zh-TW"
         case english = "en-US"
         var id: String { rawValue }
-        var name: String { self == .chinese ? "简体中文" : "English" }
-        var locale: Locale { Locale(identifier: self == .chinese ? "zh-Hans" : "en") }
+        var name: String { switch self { case .chinese: "简体中文"; case .traditional: "繁體中文"; case .english: "English" } }
+        var locale: Locale { switch self { case .chinese: Locale(identifier: "zh-Hans"); case .traditional: Locale(identifier: "zh-Hant-TW"); case .english: Locale(identifier: "en") } }
     }
 
     var code: Code = .preferred {
-        didSet { StringTable.shared.set(english: code == .english) }
+        didSet { StringTable.shared.set(column: code.column) }
     }
 
-    init() { StringTable.shared.set(english: Code.preferred == .english) }
+    init() { StringTable.shared.set(column: Code.preferred.column) }
 }
 
 extension Language.Code {
+    /// Its place in the tables.
+    nonisolated var column: Int { switch self { case .chinese: 0; case .english: 1; case .traditional: 2 } }
+
     /// The language for a setting: a PC of the same account may be set to one
-    /// this app's screens don't have ("zh-TW").
-    init(setting: String) { self = setting.hasPrefix("en") ? .english : .chinese }
+    /// that this version doesn't have yet.
+    init(setting: String) { self = Self(rawValue: setting) ?? (setting.hasPrefix("en") ? .english : .chinese) }
 
     /// What the phone is set to; Chinese when it is neither.
     static var preferred: Language.Code {
         let first = Locale.preferredLanguages.first ?? "zh"
-        return first.hasPrefix("en") ? .english : .chinese
+        if first.hasPrefix("en") { return .english }
+        // "zh-Hant-TW", "zh-HK": what the phone says without a script, too.
+        let l = Locale.Language(identifier: first).maximalIdentifier
+        return l.hasPrefix("zh-Hant") ? .traditional : .chinese
     }
 }
 
-/// Every text of the app: Resources/Strings/*.json, {"key": ["中文", "English"]}.
+/// Every text of the app: Resources/Strings/*.json, {"key": ["中文", "English", "繁體中文"]}.
 /// `desktop.json` is written from the desktop app's tables; each feature
 /// has a file of its own, whose keys win.
 nonisolated final class StringTable: @unchecked Sendable {
@@ -57,7 +64,7 @@ nonisolated final class StringTable: @unchecked Sendable {
         entries = all
     }
 
-    func set(english: Bool) { lock.withLock { column = english ? 1 : 0 } }
+    func set(column c: Int) { lock.withLock { column = c } }
 
     func text(_ key: String) -> String {
         let i = lock.withLock { column }

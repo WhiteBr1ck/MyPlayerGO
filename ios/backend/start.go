@@ -20,6 +20,7 @@ import (
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/buildinfo"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/fonts"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/mpv"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/service"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
@@ -78,6 +79,7 @@ func start(c startConfig) error {
 		send(0, 2, "mpg:open-url", b)
 	}
 	winx.Light.Store(c.Light)
+	i18n.HostTag = c.Language // before the first settings are made
 	setProxy(c.Proxy)
 	if err := moveContainer(c); err != nil {
 		log.Printf("moving the paths to the new container failed: %v", err)

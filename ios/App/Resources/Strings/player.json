@@ -2,291 +2,291 @@
   "pl.elapsed": [
     "已播放 {time}",
     "{time} elapsed"
-  ],
+  , "已播放 {time}"],
   "pl.fit": [
     "完整画面",
     "Fit"
-  ],
+  , "完整畫面"],
   "pl.fill": [
     "裁切填满",
     "Fill"
-  ],
+  , "裁切填滿"],
   "pl.lock": [
     "锁定控制",
     "Lock Controls"
-  ],
+  , "鎖定控制"],
   "pl.unlock": [
     "解锁",
     "Unlock"
-  ],
+  , "解鎖"],
   "pl.lockOrientation": [
     "锁定方向",
     "Lock Orientation"
-  ],
+  , "鎖定方向"],
   "pl.landscape": [
     "横屏",
     "Landscape"
-  ],
+  , "橫向"],
   "pl.portrait": [
     "竖屏",
     "Portrait"
-  ],
+  , "直向"],
   "pl.minimize": [
     "收起播放器",
     "Minimize Player"
-  ],
+  , "收起播放器"],
   "pl.stop": [
     "停止播放",
     "Stop Playback"
-  ],
+  , "停止播放"],
   "pl.airplay": [
     "隔空播放",
     "AirPlay"
-  ],
+  , "AirPlay"],
   "pl.pip": [
     "画中画",
     "Picture in Picture"
-  ],
+  , "子母畫面"],
   "pl.brightness": [
     "亮度",
     "Brightness"
-  ],
+  , "亮度"],
   "pl.nextEpisode": [
     "下一集",
     "Next Episode"
-  ],
+  , "下一集"],
   "pl.previousEpisode": [
     "上一集",
     "Previous Episode"
-  ],
+  , "上一集"],
   "pl.second": [
     "第二字幕",
     "Second Subtitle"
-  ],
+  , "第二字幕"],
   "pl.controls": [
     "播放控制",
     "Playback Controls"
-  ],
+  , "播放控制"],
   "pl.keyframes": [
     "{n} 个关键帧",
     "{n, plural, one {# keyframe} other {# keyframes}}"
-  ],
+  , "{n} 個關鍵影格"],
   "pl.seconds": [
     "{n} 秒",
     "{n, plural, one {# second} other {# seconds}}"
-  ],
+  , "{n} 秒"],
   "pl.episodes": [
     "剧集",
     "Episodes"
-  ],
+  , "集數"],
   "pl.queue": [
     "播放队列",
     "Queue"
-  ],
+  , "播放佇列"],
   "pl.picture": [
     "画面",
     "Picture"
-  ],
+  , "畫面"],
   "pl.discTitle": [
     "光盘标题",
     "Disc Title"
-  ],
+  , "光碟標題"],
   "pl.danmaku.none": [
     "没有匹配到",
     "No match"
-  ],
+  , "找不到相符的彈幕"],
   "pl.danmaku.density": [
     "密度",
     "Density"
-  ],
+  , "密度"],
   "pl.fel.title": [
     "Dolby Vision Profile 7 FEL",
     "Dolby Vision Profile 7 FEL"
-  ],
+  , "Dolby Vision Profile 7 FEL"],
   "pl.fel.curveFold": [
     "亮度曲线折叠",
     "Luminance Curve Folding"
-  ],
+  , "亮度曲線摺疊"],
   "pl.fel.profile81": [
     "转换为 Profile 8.1",
     "Convert to Profile 8.1"
-  ],
+  , "轉換為 Profile 8.1"],
   "pl.fel.dualLayer": [
     "双层合成（实验性）",
     "Dual-Layer Composition (Experimental)"
-  ],
+  , "雙層合成（實驗性）"],
   "pl.fel.noPiP": [
     "不能用系统画中画",
     "No system Picture in Picture"
-  ],
+  , "不能用系統的子母畫面"],
   "pl.fel.noAtmos": [
     "杜比全景声变为普通多声道",
     "Dolby Atmos becomes plain multichannel"
-  ],
+  , "杜比全景聲變為一般多聲道"],
   "pl.fel.power": [
     "更耗电",
     "Uses more power"
-  ],
+  , "更耗電"],
   "pl.sleep": [
     "睡眠定时器",
     "Sleep Timer"
-  ],
+  , "睡眠計時器"],
   "pl.sleepEnd": [
     "播完这一部",
     "End of This Title"
-  ],
+  , "播完這一部"],
   "pl.minutes": [
     "{n} 分钟",
     "{n} minutes"
-  ],
+  , "{n} 分鐘"],
   "pl.shotSaved": [
     "截图已存到相册",
     "Screenshot saved to Photos"
-  ],
+  , "截圖已儲存到照片"],
   "pl.shotDenied": [
     "请在系统设置里允许把截图存到相册",
     "Allow saving to Photos in Settings"
-  ],
+  , "請在系統設定裡允許將截圖儲存到照片"],
   "pl.info.bitDepth": [
     "位深",
     "Bit Depth"
-  ],
+  , "位元深度"],
   "pl.info.scan": [
     "扫描方式",
     "Scan"
-  ],
+  , "掃描方式"],
   "pl.info.interlaced": [
     "隔行",
     "Interlaced"
-  ],
+  , "交錯"],
   "pl.info.progressive": [
     "逐行",
     "Progressive"
-  ],
+  , "逐行"],
   "pl.info.track": [
     "名称",
     "Name"
-  ],
+  , "名稱"],
   "pl.info.channels": [
     "声道",
     "Channels"
-  ],
+  , "聲道"],
   "pl.info.sampleRate": [
     "采样率",
     "Sample Rate"
-  ],
+  , "取樣率"],
   "pl.info.container": [
     "封装格式",
     "Container"
-  ],
+  , "封裝格式"],
   "pl.info.duration": [
     "时长",
     "Duration"
-  ],
+  , "片長"],
   "pl.info.bitrate": [
     "总码率",
     "Overall Bitrate"
-  ],
+  , "總位元率"],
   "pl.replay": [
     "重新播放",
     "Play Again"
-  ],
+  , "重新播放"],
   "pl.live.back": [
     "回到直播",
     "Back to Live"
-  ],
+  , "回到直播"],
   "pl.repeat.off": [
     "不循环",
     "Repeat Off"
-  ],
+  , "不循環"],
   "pl.repeat.all": [
     "列表循环",
     "Repeat All"
-  ],
+  , "清單循環"],
   "pl.repeat.one": [
     "单曲循环",
     "Repeat One"
-  ],
+  , "單曲循環"],
   "pl.shuffle": [
     "随机播放",
     "Shuffle"
-  ],
+  , "隨機播放"],
   "pl.stat.path": [
     "播放方式",
     "Playback Path"
-  ],
+  , "播放方式"],
   "pl.stat.native": [
     "AVPlayer，经引擎转封装",
     "AVPlayer, remuxed by the engine"
-  ],
+  , "AVPlayer，經引擎重新封裝"],
   "pl.stat.nativeDirect": [
     "AVPlayer 直接播放",
     "AVPlayer directly"
-  ],
+  , "AVPlayer 直接播放"],
   "pl.stat.software": [
     "引擎解码并绘制",
     "Decoded and drawn by the engine"
-  ],
+  , "引擎解碼並繪製"],
   "pl.stat.audioOnly": [
     "仅音频",
     "Audio only"
-  ],
+  , "僅音訊"],
   "pl.stat.hardware": [
     "硬件",
     "Hardware"
-  ],
+  , "硬體"],
   "pl.stat.softwareDecoder": [
     "软件",
     "Software"
-  ],
+  , "軟體"],
   "pl.stat.passthrough": [
     "原码输出",
     "As in the file"
-  ],
+  , "原始輸出"],
   "pl.stat.converted": [
     "转为 {codec}",
     "Converted to {codec}"
-  ],
+  , "轉為 {codec}"],
   "pl.stat.convertedUnknown": [
     "转码输出",
     "Converted"
-  ],
+  , "轉碼輸出"],
   "pl.stat.decoded": [
     "引擎解码",
     "Decoded by the engine"
-  ],
+  , "引擎解碼"],
   "pl.stat.system": [
     "系统解码",
     "Decoded by the system"
-  ],
+  , "系統解碼"],
   "pl.stat.unplayable": [
     "无法播放",
     "Cannot be played"
-  ],
+  , "無法播放"],
   "pl.stat.output": [
     "输出",
     "Output"
-  ],
+  , "輸出"],
   "pl.stat.bitrate": [
     "实时码率",
     "Bitrate"
-  ],
+  , "即時位元率"],
   "pl.stat.average": [
     "平均码率",
     "Average Bitrate"
-  ],
+  , "平均位元率"],
   "pl.stat.memory": [
     "内存",
     "Memory"
-  ],
+  , "記憶體"],
   "pl.stat.dropped": [
     "丢帧",
     "Dropped Frames"
-  ],
+  , "掉格"],
   "pl.sample": [
     "字幕",
     "Subtitle"
-  ],
-  "pl.timeLeft": ["剩余时长", "Time Left"],
-  "pl.totalTime": ["总时长", "Total Time"]
+  , "字幕"],
+  "pl.timeLeft": ["剩余时长", "Time Left", "剩餘時間"],
+  "pl.totalTime": ["总时长", "Total Time", "總時間"]
 }

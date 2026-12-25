@@ -76,7 +76,7 @@ final class WalletController: UIViewController, UICollectionViewDelegate {
             let d = cal.dateComponents([.year, .month], from: t.ended), year = d.year ?? 0, key = year * 100 + (d.month ?? 0)
             if out.last?.key == key { out[out.count - 1].tickets.append(t); continue }
             let mine = all.filter { cal.component(.year, from: $0.ended) == year }, hours = mine.reduce(0) { $0 + $1.durationSec } / 3600
-            out.append(Month(key: key, title: t.ended.formatted(.dateTime.month(Language.shared.code == .chinese ? .abbreviated : .wide).locale(locale)), year: seen.insert(year).inserted ? String(year) : nil,
+            out.append(Month(key: key, title: t.ended.formatted(.dateTime.month(Language.shared.code == .english ? .wide : .abbreviated).locale(locale)), year: seen.insert(year).inserted ? String(year) : nil,
                              summary: hours >= 1 ? L("ticket.wallet.yearSummary", ["count": mine.count, "hours": Int(hours.rounded())]) : L("ticket.wallet.yearSummaryMin", ["count": mine.count, "min": max(1, Int((hours * 60).rounded()))]), tickets: [t]))
         }
         // The oldest lies at the back.

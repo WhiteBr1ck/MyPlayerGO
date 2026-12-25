@@ -19,7 +19,7 @@ Swift 6 toolchain, Swift 5 language mode with `@MainActor` as default isolation 
 
 ## Text
 
-- Chinese is the first language, English complete. Every string goes through `L("key")` (tables in `App/Core/Strings`), and says the same as the desktop's `frontend/src/i18n` where that has it.
+- Chinese is the first language, English and Traditional Chinese (Taiwanese terms) complete. Every string goes through `L("key")` (tables in `App/Core/Strings`), and says the same as the desktop's `frontend/src/i18n` where that has it.
 - Never the middle dot 「·」 as a separator (in either language). Use a gap, a line break, or separate views.
 - No text that explains, reassures or describes what happens behind the scenes. A label, a value, an error that says what to do.
 - Media information uses full names (Dolby Vision Profile 5, HEVC (H.265), Dolby Digital Plus (E-AC-3) + Dolby Atmos). Short forms only on badges.

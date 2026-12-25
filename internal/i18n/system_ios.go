@@ -1,4 +1,7 @@
 package i18n
 
-// The app says its language when it starts the backend.
-func systemTag() string { return "" }
+// HostTag is the phone's language ("zh-TW"), which the app says before it
+// starts the backend.
+var HostTag string
+
+func systemTag() string { return HostTag }

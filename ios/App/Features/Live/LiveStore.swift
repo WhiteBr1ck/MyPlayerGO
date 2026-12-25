@@ -331,7 +331,7 @@ nonisolated enum LiveTime {
     static func day(_ d: Date) -> String {
         if Calendar.current.isDateInToday(d) { return L("live.today") }
         if Calendar.current.isDateInTomorrow(d) { return L("live.tomorrow") }
-        return d.formatted(.dateTime.month().day().weekday().locale(StringTable.shared.text("live.locale") == "en" ? Locale(identifier: "en") : Locale(identifier: "zh-Hans")))
+        return d.formatted(.dateTime.month().day().weekday().locale(Language.shared.code.locale))
     }
 }
 

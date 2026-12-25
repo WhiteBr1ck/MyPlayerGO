@@ -1,4 +1,4 @@
 {
-  "kit.watched": ["已看", "Watched"],
-  "kit.loading": ["正在载入", "Loading"]
+  "kit.watched": ["已看", "Watched", "已看"],
+  "kit.loading": ["正在载入", "Loading", "正在載入"]
 }

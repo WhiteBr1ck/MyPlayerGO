@@ -15,11 +15,11 @@ final class BackendTests: XCTestCase {
         } catch { XCTAssertFalse(error.localizedDescription.isEmpty) }
     }
 
-    func testEveryTextHasBothLanguages() {
+    func testEveryTextHasEveryLanguage() {
         XCTAssertGreaterThan(StringTable.shared.entries.count, 2000)
         for (key, row) in StringTable.shared.entries {
-            XCTAssertEqual(row.count, 2, key)
-            XCTAssertFalse(row[0].isEmpty, key) // English may need no word (a counter)
+            XCTAssertEqual(row.count, 3, key)
+            XCTAssertFalse(row[0].isEmpty || row[2].isEmpty, key) // English may need no word (a counter)
         }
     }
 
@@ -32,15 +32,18 @@ final class BackendTests: XCTestCase {
         XCTAssertEqual(L("browser.itemsCount", ["count": 3]), "3 项")
     }
 
-    /// A PC of the same account may be set to a language the app's screens don't have.
+    /// A PC of the same account may be set to another language, some day to one the app's screens don't have.
     @MainActor func testLanguageOfAPC() async throws {
         let model = AppModel.shared, before = model.settings.language
         defer { model.settings.language = before; Language.shared.code = .chinese }
         model.settings.language = "en-US"
         XCTAssertEqual(Language.shared.code, .english)
         model.settings.language = "zh-TW"
+        XCTAssertEqual(Language.shared.code, .traditional)
+        XCTAssertEqual(L("shell.servers"), "伺服器")
+        model.settings.language = "ja-JP"
         XCTAssertEqual(Language.shared.code, .chinese)
-        XCTAssertEqual(model.settings.language, "zh-TW", "the PC's setting stays")
+        XCTAssertEqual(model.settings.language, "ja-JP", "the PC's setting stays")
     }
 
     @MainActor func testExportLeavesSecretsOut() throws {

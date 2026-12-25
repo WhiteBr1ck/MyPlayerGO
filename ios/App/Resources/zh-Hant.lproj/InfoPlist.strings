@@ -1,0 +1,2 @@
+NSLocalNetworkUsageDescription = "用來連接你家裡的 NAS、電腦和媒體伺服器。";
+NSPhotoLibraryAddUsageDescription = "用來將截圖儲存到照片。";
