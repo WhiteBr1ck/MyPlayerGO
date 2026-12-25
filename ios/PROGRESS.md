@@ -210,6 +210,9 @@ Good to know about `UITabBarController` (iOS 27.2): every tab at the root needs 
 - Pictures are in `Listing.images`, never among the entries (`ServerTests.testPicturesStayOut`). Not in the app: pictures, stills, live subtitles, lyrics, the desktop's page of extensions.
 - Data of v0.1.0 (schema 19) opened by this version in a simulator: servers, history, watched, matches, the translation's data and the moved download folder are all there, schema 20.
 
+- FTP after a change of network or a suspension: the pool kept its idle, closed connections, and a folder that got two of them said that the connection failed. They leave the pool at once now (`hostdrop.go`, `TestDropConnectionsFTP`).
+- `LookTests.testPlayStandsStill`, `LibraryTests.testOtherAddresses` and `testMatchShowByHand` need Bangumi: while it doesn't answer, a file's search ends after some 17 s without a match, as in v0.1.0. The unit tests take the lab's SMB away for a while: never run them beside the UI tests.
+
 ## Open
 
 - `LiveTests/testPlays` on a phone waits up to four minutes and fails in about one of three runs since the tabs are UIKit's (never in six runs before): the fading of the list's refresh ring under the open player doesn't end, and XCTest waits for it. The app is idle meanwhile (seen with `lldb` and `sample`), nothing of it shows.

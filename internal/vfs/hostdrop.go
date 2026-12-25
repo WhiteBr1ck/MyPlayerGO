@@ -6,6 +6,7 @@ import (
 	"context"
 	"net"
 	"net/http"
+	"slices"
 	"sync"
 )
 
@@ -65,8 +66,17 @@ func DropConnections() {
 
 	rfsPool.Lock()
 	var pooled []*rfsEntry
-	for _, l := range rfsPool.m {
+	for k, l := range rfsPool.m {
 		pooled = append(pooled, l...)
+		// FTP's that nobody holds go at once: a folder tries only twice, and
+		// must not be given one dead connection after the other.
+		rfsPool.m[k] = slices.DeleteFunc(slices.Clone(l), func(e *rfsEntry) bool {
+			if e.shared || e.busy {
+				return false
+			}
+			e.broken = true
+			return true
+		})
 	}
 	rfsPool.Unlock()
 	for _, e := range pooled {

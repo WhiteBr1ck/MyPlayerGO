@@ -4,6 +4,7 @@ package vfs
 
 import (
 	"bytes"
+	"io/fs"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -107,5 +108,37 @@ func TestHostDiskCacheWithoutMap(t *testing.T) {
 	}
 	if !bytes.Equal(got, block) {
 		t.Fatal("written, but never read again")
+	}
+}
+
+type closedConn struct{}
+
+func (closedConn) ReadDir(string) ([]fs.FileInfo, error) { return nil, net.ErrClosed }
+func (closedConn) Stat(string) (fs.FileInfo, error)      { return nil, net.ErrClosed }
+func (closedConn) Open(string) (rfsFile, error)          { return nil, net.ErrClosed }
+func (closedConn) Close() error                          { return nil }
+
+// FTP keeps several connections. With two dead ones left in the pool a
+// folder got one and then the other, and said that the connection failed.
+func TestDropConnectionsFTP(t *testing.T) {
+	srv := store.MountServer{ID: "dropftp", Protocol: "FTP", Host: "127.0.0.1", Port: 1}
+	key := rfsKey(srv)
+	slot := make(chan struct{}, rfsMaxExclusive)
+	slot <- struct{}{} // the busy one's
+	busy := &rfsEntry{key: key, c: closedConn{}, busy: true, lastUsed: time.Now()}
+	rfsPool.Lock()
+	rfsPool.slots[key] = slot
+	rfsPool.m[key] = []*rfsEntry{{key: key, c: closedConn{}, lastUsed: time.Now()}, busy, {key: key, c: closedConn{}, lastUsed: time.Now()}}
+	rfsPool.Unlock()
+	DropConnections()
+	rfsPool.Lock()
+	left := append([]*rfsEntry(nil), rfsPool.m[key]...)
+	rfsPool.Unlock()
+	if len(left) != 1 || left[0] != busy {
+		t.Fatalf("%d connections left, want only the one in use", len(left))
+	}
+	rfsDrop(busy) // as who holds it does
+	if len(slot) != 0 {
+		t.Fatal("its place isn't free again")
 	}
 }
