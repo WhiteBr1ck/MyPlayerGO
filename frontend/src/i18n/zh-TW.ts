@@ -426,7 +426,7 @@ export const zhTW = {
       sectionLimits: '存取限制',
       reqRate: '請求頻率',
       reqParallel: '同時請求',
-      rescan: '更新首頁',
+      rescan: '檢查新影片',
       autoIs: '自動（{v}）',
       perSec: '每秒 {n} 次',
       perTwoSec: '每 2 秒 1 次',

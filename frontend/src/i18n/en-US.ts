@@ -425,7 +425,7 @@ export const enUS = {
       sectionLimits: 'Access Limits',
       reqRate: 'Request Rate',
       reqParallel: 'At the Same Time',
-      rescan: 'Refresh Home',
+      rescan: 'Check for New Films',
       autoIs: 'Auto ({v})',
       perSec: '{n} per second',
       perTwoSec: '1 per 2 seconds',
