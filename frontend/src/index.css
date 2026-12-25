@@ -431,6 +431,13 @@ input::-ms-clear { display: none; }
   cursor: grabbing;
 }
 
+/* The same list in 设置 › 首页与侧栏. */
+.side-row { transition: background-color var(--dur-2) var(--ease-out); }
+.side-row:hover { background: var(--row-hover); }
+.side-row[data-dragging] { background: var(--bg-raised); box-shadow: 0 0 0 0.5px var(--line), 0 10px 24px -10px rgba(0, 0, 0, 0.35); }
+.side-grip { color: var(--ink-4); cursor: grab; transition: color var(--dur-2) var(--ease-out); }
+.side-row:hover .side-grip, .side-grip:focus-visible { color: var(--ink-2); }
+
 /* ---------- Tooltip layer ---------- */
 .tip-layer {
   position: fixed;

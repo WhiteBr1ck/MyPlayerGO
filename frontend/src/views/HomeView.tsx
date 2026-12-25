@@ -81,19 +81,6 @@ export const HOME_STYLES: { id: HomeStyle; readonly label: string; icon: IconNam
   { id: 'media', get label() { return t('home.styles.media'); }, icon: 'tv' },
 ];
 
-/** The home styles on offer (设置 › 常规), at least one. */
-export function shownHomeStyles(hide: HomeStyle[] = []) {
-  const left = HOME_STYLES.filter((s) => !hide.includes(s.id));
-  return left.length ? left : HOME_STYLES;
-}
-
-/** The style in use: the one picked, or the first on offer when that is hidden. */
-export function homeStyleOf(s: { homeStyle?: HomeStyle; homeHide?: HomeStyle[] }): HomeStyle {
-  const left = shownHomeStyles(s.homeHide);
-  const pick = s.homeStyle || 'library';
-  return left.some((x) => x.id === pick) ? pick : left[0].id;
-}
-
 const ActionCard: React.FC<{ icon: IconName; hue: string; title: string; text: string; onClick: () => void; index: number; kbd?: string }> = ({ icon, hue, title, text, onClick, index, kbd }) => (
   <button
     type="button"
@@ -760,12 +747,10 @@ export const HomeView: React.FC<{ onOpenAddServer: () => void }> = ({ onOpenAddS
   const tr = useT();
   const { settings, updateSettings } = useApp();
   const menu = useContextMenu();
-  const style = homeStyleOf(settings);
-  const styles = shownHomeStyles(settings.homeHide);
+  const style = settings.homeStyle || 'library';
   const onContextMenu = (e: React.MouseEvent) => {
     if ((e.target as HTMLElement).closest('.media-card, button, [role="button"], a, input')) return;
-    if (styles.length < 2) return;
-    menu.open(e, [{ type: 'label', label: tr('header.homeStyle') }, ...styles.map((s) => ({ label: s.label, icon: s.icon, checked: style === s.id, onSelect: () => updateSettings({ homeStyle: s.id }) }))]);
+    menu.open(e, [{ type: 'label', label: tr('header.homeStyle') }, ...HOME_STYLES.map((s) => ({ label: s.label, icon: s.icon, checked: style === s.id, onSelect: () => updateSettings({ homeStyle: s.id }) }))]);
   };
   let body: React.ReactNode;
   if (style === 'welcome') body = <WelcomeHome onOpenAddServer={onOpenAddServer} />;

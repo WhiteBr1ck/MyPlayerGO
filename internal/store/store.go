@@ -322,9 +322,9 @@ type SoftwareSettings struct {
 	// HomeWrap lays the home's posters out downwards instead of in rows
 	// that scroll sideways.
 	HomeWrap bool `json:"homeWrap,omitempty"`
-	// HomeHide are the home styles not offered, SidebarHide the entries of
-	// the sidebar not shown, WelcomeRecentOff the welcome page without 最近播放.
-	HomeHide         []string `json:"homeHide,omitempty"`
+	// SidebarMain is the order of the sidebar's own entries, SidebarHide
+	// those not shown, WelcomeRecentOff the welcome page without 最近播放.
+	SidebarMain      []string `json:"sidebarMain,omitempty"`
 	SidebarHide      []string `json:"sidebarHide,omitempty"`
 	WelcomeRecentOff bool     `json:"welcomeRecentOff,omitempty"`
 	// 实时生成字幕: SpeechLang is what is spoken ("" to find out),

@@ -864,8 +864,8 @@ export interface SoftwareSettings {
   playerGlass?: boolean;
   /** The home's posters go downwards instead of sideways. */
   homeWrap?: boolean;
-  /** Home styles not offered, entries of the sidebar not shown. */
-  homeHide?: HomeStyle[];
+  /** The sidebar's own entries: their order, and those not shown. */
+  sidebarMain?: SidebarEntry[];
   sidebarHide?: SidebarEntry[];
   /** The welcome page without 最近播放. */
   welcomeRecentOff?: boolean;
@@ -1005,8 +1005,8 @@ export type FullscreenHide = 'never' | '1' | '2' | '3' | '5' | 'edge';
 
 /** welcome: a launch page; library: your own shelves; media: media servers first. */
 export type HomeStyle = 'welcome' | 'library' | 'media';
-/** The sidebar's own entries that may be hidden (首页 and 设置 stay). */
-export type SidebarEntry = 'servers' | 'history' | 'favorites' | 'downloads' | 'iptv';
+/** The sidebar's own entries (lib/sidebarEntries.ts). */
+export type SidebarEntry = 'home' | 'servers' | 'history' | 'favorites' | 'downloads' | 'iptv';
 
 export type DrawerTabId = 'subtitle' | 'audio' | 'hdr-map' | 'hdr-analysis' | 'chapters';
 

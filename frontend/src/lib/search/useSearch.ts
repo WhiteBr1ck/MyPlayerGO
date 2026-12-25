@@ -48,6 +48,7 @@ function actionDefs(): ActionDef[] {
   return [
     sec('appearance', 'appearance', '外观 主题 深色 浅色 强调色 颜色 一致性 theme dark light accent color appearance'),
     sec('general', 'settings', '通用 语言 托盘 启动 多开 缓存 language tray startup general cache'),
+    sec('home', 'home', '首页 主页 欢迎页 片库 媒体中心 海报 最近播放 侧栏 侧边栏 顺序 排序 隐藏 home welcome library sidebar order hide'),
     sec('playback', 'play', '播放 音频 声道 HDR 色调映射 亮度 跳转 快进 快退 解码 截图 结束 全屏 隐藏 界面 控制栏 边缘 audio tone mapping seek decode screenshot playback fullscreen hide controls'),
     sec('media', 'images', '图片 照片 音频 音乐 歌词 封面 唱片 显示器 亮度 HDR EDID pictures photos music lyrics cover record display brightness'),
     sec('shortcuts', 'text-cursor', '快捷键 键盘 按键 shortcuts hotkeys keyboard keys'),

@@ -299,26 +299,6 @@ export const SettingRow: React.FC<SettingRowProps> = ({ label, meta, description
   </div>
 );
 
-/** Chips that are each on or off. */
-export function ChipToggles<T extends string>({ options, on, onToggle, ariaLabel }: { options: { value: T; label: string }[]; on: (v: T) => boolean; onToggle: (v: T) => void; ariaLabel: string }) {
-  return (
-    <div role="group" aria-label={ariaLabel} className="flex max-w-[480px] flex-wrap justify-end gap-1.5">
-      {options.map((o) => (
-        <button
-          key={o.value}
-          type="button"
-          aria-pressed={on(o.value)}
-          onClick={() => onToggle(o.value)}
-          className="ease-ui t-xs h-7 rounded-full px-3 font-medium"
-          style={{ background: on(o.value) ? 'var(--accent)' : 'var(--ctl-base)', color: on(o.value) ? 'var(--accent-fg)' : 'var(--ink-3)' }}
-        >
-          {o.label}
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export const SettingGroup: React.FC<{ title?: string; children: React.ReactNode; action?: React.ReactNode }> = ({ title, children, action }) => (
   <section className="space-y-2" data-setting-group={title || undefined}>
     {(title || action) && (

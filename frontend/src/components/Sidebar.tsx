@@ -39,6 +39,7 @@ import logoDark from '../assets/brand/logo-dark.png';
 import logoLight from '../assets/brand/logo-light.png';
 import { isCloudAccount } from '../lib/syncLocation';
 import { useSidebarReorder } from './sidebarReorder';
+import { sidebarEntries, withShown } from '../lib/sidebarEntries';
 
 interface SidebarProps {
   onEditServer: (s: MountServer) => void;
@@ -162,11 +163,20 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
   const serverKeys = pinned.map((s) => `server:${s.id}`);
   const folderKeys = folders.map((f) => f.key);
   const orderKey = [...serverKeys, ...folderKeys].join('|');
-  const commitOrder = (group: string, keys: string[]) => saveSidebarOrder(group === 'servers' ? [...keys, ...folderKeys] : [...serverKeys, ...keys]);
+  // The app's own entries, of which the user may hide and move any.
+  const hidden = settings.sidebarHide ?? [];
+  const allMain = sidebarEntries(settings.sidebarMain);
+  const main = allMain.filter((e) => e.id === 'home' || !hidden.includes(e.id));
+  const mainKeys = main.map((e) => e.id as string);
+  const commitOrder = (group: string, keys: string[]) => {
+    if (group === 'main') updateSettings({ sidebarMain: withShown(allMain.map((e) => e.id), keys as SidebarEntry[]) });
+    else savePinOrder(group, keys);
+  };
+  const savePinOrder = (group: string, keys: string[]) => saveSidebarOrder(group === 'servers' ? [...keys, ...folderKeys] : [...serverKeys, ...keys]);
   const reorderProps = useSidebarReorder(listRef, commitOrder);
   // 上移 / 下移 / 移到最前, for those who don't drag (and the keyboard).
-  const moveEntries = (group: 'servers' | 'folders', key: string): MenuEntry[] => {
-    const keys = group === 'servers' ? serverKeys : folderKeys;
+  const moveEntries = (group: 'main' | 'servers' | 'folders', key: string): MenuEntry[] => {
+    const keys = group === 'main' ? mainKeys : group === 'servers' ? serverKeys : folderKeys;
     const i = keys.indexOf(key);
     const move = (to: number) => {
       const next = keys.slice();
@@ -185,8 +195,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
   const collapsed = sidebarCollapsed;
   const isMac = getDesktopPlatform() === 'darwin';
 
-  const hidden = settings.sidebarHide ?? [];
-  const listActive = useGlideActive(listRef, shownNav === 'settings' ? null : shownNav, [collapsed, orderKey, hidden.join()]);
+  const listActive = useGlideActive(listRef, shownNav === 'settings' ? null : shownNav, [collapsed, orderKey, mainKeys.join()]);
   const listHover = useGlideHover(listRef);
   const footActive = useGlideActive(footRef, shownNav === 'settings' ? 'settings' : null, [collapsed]);
   const footHover = useGlideHover(footRef);
@@ -239,11 +248,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
     );
   };
 
-  /** One of the app's own entries, which the user may hide. */
-  const own = (id: SidebarEntry, label: string, icon: IconName, trailing?: React.ReactNode) =>
-    hidden.includes(id)
-      ? null
-      : item(id, label, icon, trailing, undefined, () => [
+  /** One of the app's own entries. */
+  const own = (id: SidebarEntry, label: string, icon: IconName, trailing?: React.ReactNode) => (
+    <div key={id} {...reorderProps('main', id)}>
+      {item(id, label, icon, trailing, undefined, () => {
+        const moves = moveEntries('main', id);
+        if (id === 'home') return moves.slice(1);
+        return [
           {
             label: t('nav.hideEntry'),
             icon: 'eye-off',
@@ -252,7 +263,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
               showToast(t('nav.hiddenEntry', { name: label }));
             },
           },
-        ]);
+          ...moves,
+        ];
+      })}
+    </div>
+  );
 
   const count = (n: number) =>
     n > 0 ? (
@@ -260,6 +275,13 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
         {n}
       </span>
     ) : undefined;
+
+  const trailing: Partial<Record<SidebarEntry, React.ReactNode>> = {
+    servers: count(servers.length),
+    history: count(history.length),
+    favorites: count(favoriteIds.size),
+    downloads: <DownloadsNavMark />,
+  };
 
   const section = (title: string, add?: { label: string; onClick: () => void }) =>
     collapsed ? (
@@ -332,12 +354,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
             }}
           />
           <div className="space-y-[2px]">
-            {item('home', t('nav.home'), 'home')}
-            {own('servers', t('nav.servers'), 'server-rack', count(servers.length))}
-            {own('history', t('nav.history'), 'history', count(history.length))}
-            {own('favorites', t('nav.favorites'), 'heart', count(favoriteIds.size))}
-            {own('downloads', t('nav.downloads'), 'download', <DownloadsNavMark />)}
-            {own('iptv', t('iptv.nav'), 'tv')}
+            {main.map((e) => own(e.id, t(e.labelKey), e.icon, trailing[e.id]))}
             {/* 搜索 lives in the top bar (Ctrl K); restore this line to list it here again. */}
             {/* {item('search', t('nav.search'), 'search')} */}
           </div>

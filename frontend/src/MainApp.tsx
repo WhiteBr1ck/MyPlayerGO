@@ -8,7 +8,7 @@ import { dropMSPlayed } from './components/ms/msCore';
 import { remoteIdOf } from './lib/historyArt';
 import { AppProvider, useApp } from './context/AppStore';
 import { Sidebar } from './components/Sidebar';
-import { HOME_STYLES, HomeView, homeStyleOf, shownHomeStyles } from './views/HomeView';
+import { HOME_STYLES, HomeView } from './views/HomeView';
 import { ServersView } from './views/ServersView';
 import { BrowserView } from './views/BrowserView';
 import { HistoryView } from './views/HistoryView';
@@ -42,13 +42,10 @@ import type { HomeStyle, MountServer } from './types/app';
 
 /** The home page's title doubles as its style switch: the app's own
  * dropdown (the same Popover and rows as every Select), under the title. */
-const HomeStylePicker: React.FC<{ value: HomeStyle; hide?: HomeStyle[]; onChange: (id: HomeStyle) => void }> = ({ value, hide, onChange }) => {
+const HomeStylePicker: React.FC<{ value: HomeStyle; onChange: (id: HomeStyle) => void }> = ({ value, onChange }) => {
   const t = useT();
-  const styles = shownHomeStyles(hide);
   const btn = useRef<HTMLButtonElement | null>(null);
   const [open, setOpen] = useState(false);
-  // Only one on offer: a plain title.
-  if (styles.length < 2) return <span className="t-lg font-semibold">{t('nav.home')}</span>;
   return (
     <>
       <button
@@ -69,7 +66,7 @@ const HomeStylePicker: React.FC<{ value: HomeStyle; hide?: HomeStyle[]; onChange
       </button>
       <Popover open={open} onClose={() => setOpen(false)} anchor={btn.current} width={220} align="start">
         <div role="listbox" aria-label={t('header.homeStyle')}>
-          {styles.map((s) => (
+          {HOME_STYLES.map((s) => (
             <MenuItem
               key={s.id}
               active={s.id === value}
@@ -171,7 +168,7 @@ const Header: React.FC = () => {
       <ProgressiveBlur />
       {nav === 'home' ? (
         <div className="min-w-0 flex-1">
-          <HomeStylePicker value={homeStyleOf(settings)} hide={settings.homeHide} onChange={(id) => updateSettings({ homeStyle: id })} />
+          <HomeStylePicker value={settings.homeStyle} onChange={(id) => updateSettings({ homeStyle: id })} />
         </div>
       ) : (
         <h1 key={title} className="t-lg anim-fade min-w-0 flex-1 truncate font-semibold">

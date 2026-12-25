@@ -6,7 +6,7 @@ import { forgetCovers } from '../lib/folderCover';
 import { onSettingsSection, takeSettingsSection } from '../lib/settingsNav';
 import { firstTransLang, useSubTransLangs } from '../lib/subTransLangs';
 import { formatBytes } from '../lib/servers';
-import { Badge, Button, ChipToggles, IconButton, Segmented, SettingGroup, SettingRow, Slider, Switch, TextField } from '../components/ui/Primitives';
+import { Badge, Button, IconButton, Segmented, SettingGroup, SettingRow, Slider, Switch, TextField } from '../components/ui/Primitives';
 import { Glyph, Icon, type IconName } from '../components/icons/Icon';
 import { useContextMenu } from '../components/ui/ContextMenu';
 import { Popover, Sheet } from '../components/ui/Overlay';
@@ -20,15 +20,16 @@ import { SearchExcludeList } from '../components/SearchExcludeList';
 import { Select } from '../components/ui/Select';
 import { AccountSettings } from '../components/AccountSettings';
 import { findSettings, jumpToSetting, settingsQuery, SettingsFindResults, useCjkVersion, useHarvest, type FindEntry, type FindSection } from '../components/SettingsFind';
-import { HOME_STYLES, homeStyleOf, shownHomeStyles } from './HomeView';
-import type { AudioOutput, BDJStatus, EndAction, EnhanceFeatureKey, EnhanceFeatures, ExtensionCatalog, ExtensionCategory, ExtensionItem, ExtensionProgress, FullscreenHide, HomeStyle, SidebarEntry, NvidiaInterpStatus, ThemePreference } from '../types/app';
+import { HOME_STYLES } from './HomeView';
+import { SidebarSettings } from '../components/SidebarSettings';
+import type { AudioOutput, BDJStatus, EndAction, EnhanceFeatureKey, EnhanceFeatures, ExtensionCatalog, ExtensionCategory, ExtensionItem, ExtensionProgress, FullscreenHide, HomeStyle, NvidiaInterpStatus, ThemePreference } from '../types/app';
 import { AboutSection } from '../components/AboutSection';
 import { appApi, vLabel } from '../lib/appUpdate';
 import { downloadsApi, useDownloads } from '../lib/downloads';
 import { AgentSettings } from '../components/AgentSettings';
 import { extDescLabel, extLabel, extTagLabel, LOCALE_OPTIONS, t, useLocale, useT, type Locale, type MessageKey } from '../i18n';
 
-type Section = 'appearance' | 'general' | 'playback' | 'media' | 'shortcuts' | 'fonts' | 'lab' | 'library' | 'account' | 'agent' | 'about';
+type Section = 'appearance' | 'general' | 'home' | 'playback' | 'media' | 'shortcuts' | 'fonts' | 'lab' | 'library' | 'account' | 'agent' | 'about';
 
 const CATEGORY_ICON: Record<ExtensionCategory, IconName> = {
   quality: 'wand',
@@ -47,6 +48,7 @@ function extProgressLabel(p: ExtensionProgress): string {
 const SECTIONS: { id: Section; labelKey: MessageKey; icon: IconName }[] = [
   { id: 'appearance', labelKey: 'settings.sections.appearance', icon: 'appearance' },
   { id: 'general', labelKey: 'settings.sections.general', icon: 'settings' },
+  { id: 'home', labelKey: 'settings.sections.home', icon: 'home' },
   { id: 'playback', labelKey: 'settings.sections.playback', icon: 'play' },
   { id: 'media', labelKey: 'settings.sections.media', icon: 'images' },
   { id: 'fonts', labelKey: 'settings.sections.fonts', icon: 'subtitles' },
@@ -1861,9 +1863,6 @@ const AudioOutSettings: React.FC = () => {
   );
 };
 
-/** list with v taken out, or put in when it wasn't there. */
-const toggled = <T,>(list: T[] | undefined, v: T): T[] => (list?.includes(v) ? list.filter((x) => x !== v) : [...(list ?? []), v]);
-
 export const SettingsView: React.FC = () => {
   const tr = useT();
   const app = useApp();
@@ -2134,16 +2133,23 @@ export const SettingsView: React.FC = () => {
                 control={<Switch checked={settings.standaloneOnOpen} onChange={(standaloneOnOpen) => updateSettings({ standaloneOnOpen })} ariaLabel={tr('settings.general.standaloneAria')} />}
               />
             </SettingGroup>
-            <SettingGroup title={tr('settings.general.groupHome')}>
+            <DownloadSettings />
+            <ResetGroup scopes={['player', 'app', 'all']} onDone={onReset} />
+          </>
+        )}
+
+        {section === 'home' && (
+          <>
+            <SettingGroup title={tr('settings.home.groupHome')}>
               <SettingRow
                 icon="home"
                 label={tr('settings.general.homeStyleLabel')}
-                description={homeStyleOf(settings) === 'welcome' ? tr('settings.general.homeWelcomeDesc') : homeStyleOf(settings) === 'media' ? tr('settings.general.homeMediaDesc') : tr('settings.general.homeLibraryDesc')}
+                description={settings.homeStyle === 'welcome' ? tr('settings.general.homeWelcomeDesc') : settings.homeStyle === 'media' ? tr('settings.general.homeMediaDesc') : tr('settings.general.homeLibraryDesc')}
                 control={
                   <Segmented<HomeStyle>
-                    value={homeStyleOf(settings)}
+                    value={settings.homeStyle}
                     onChange={(homeStyle) => updateSettings({ homeStyle })}
-                    options={shownHomeStyles(settings.homeHide).map((s) => ({ value: s.id, label: s.label }))}
+                    options={HOME_STYLES.map((s) => ({ value: s.id, label: s.label }))}
                   />
                 }
               />
@@ -2162,48 +2168,13 @@ export const SettingsView: React.FC = () => {
                 }
               />
               <SettingRow
-                icon="library"
-                label={tr('settings.general.homeShownLabel')}
-                description={tr('settings.general.homeShownDesc')}
-                control={
-                  <ChipToggles<HomeStyle>
-                    ariaLabel={tr('settings.general.homeShownLabel')}
-                    options={HOME_STYLES.map((s) => ({ value: s.id, label: s.label }))}
-                    on={(v) => !settings.homeHide?.includes(v)}
-                    onToggle={(v) => {
-                      const hide = toggled(settings.homeHide, v);
-                      if (hide.length < HOME_STYLES.length) updateSettings({ homeHide: hide });
-                    }}
-                  />
-                }
-              />
-              <SettingRow
                 icon="history"
-                label={tr('settings.general.welcomeRecentLabel')}
-                control={<Switch checked={!settings.welcomeRecentOff} onChange={(on) => updateSettings({ welcomeRecentOff: !on })} ariaLabel={tr('settings.general.welcomeRecentLabel')} />}
-              />
-              <SettingRow
-                icon="sidebar"
-                label={tr('settings.general.sidebarLabel')}
+                label={tr('settings.home.welcomeRecentLabel')}
                 last
-                control={
-                  <ChipToggles<SidebarEntry>
-                    ariaLabel={tr('settings.general.sidebarLabel')}
-                    options={[
-                      { value: 'servers', label: tr('nav.servers') },
-                      { value: 'history', label: tr('nav.history') },
-                      { value: 'favorites', label: tr('nav.favorites') },
-                      { value: 'downloads', label: tr('nav.downloads') },
-                      { value: 'iptv', label: tr('iptv.nav') },
-                    ]}
-                    on={(v) => !settings.sidebarHide?.includes(v)}
-                    onToggle={(v) => updateSettings({ sidebarHide: toggled(settings.sidebarHide, v) })}
-                  />
-                }
+                control={<Switch checked={!settings.welcomeRecentOff} onChange={(on) => updateSettings({ welcomeRecentOff: !on })} ariaLabel={tr('settings.home.welcomeRecentLabel')} />}
               />
             </SettingGroup>
-            <DownloadSettings />
-            <ResetGroup scopes={['player', 'app', 'all']} onDone={onReset} />
+            <SidebarSettings />
           </>
         )}
 
