@@ -164,7 +164,7 @@ func ftpInfo(e *ftp.Entry, name string) rfsInfo {
 		// A link's kind isn't listed: a name with a media extension is
 		// taken for a file, anything else for a folder.
 		ext := strings.ToLower(path.Ext(name))
-		dir = !(videoExts[ext] || audioExts[ext] || ext == ".nfo" || ext == ".jpg" || ext == ".png" || dlSubtitleExt(ext))
+		dir = !(listedExt(ext) || ext == ".nfo" || dlSubtitleExt(ext))
 	}
 	return rfsInfo{name: name, size: int64(e.Size), mod: e.Time, dir: dir}
 }

@@ -52,6 +52,7 @@ type PlaylistState struct {
 	Next    []PlaylistItem `json:"next"`
 	Playing *PlaylistItem  `json:"playing,omitempty"`
 	Audio   bool           `json:"audio"`
+	Image   bool           `json:"image,omitempty"`
 	Loading bool           `json:"loading,omitempty"`
 	HasPrev bool           `json:"hasPrev"`
 	HasNext bool           `json:"hasNext"`
@@ -150,6 +151,12 @@ func (a *AppAPI) playlistState() PlaylistState {
 	if p.queued != nil {
 		q := *p.queued
 		st.Current, st.Playing = -1, &q
+	}
+	switch {
+	case st.Playing != nil:
+		st.Image = vfs.IsImageFile(st.Playing.Path)
+	case p.at >= 0 && p.at < len(p.items):
+		st.Image = vfs.IsImageFile(p.items[p.at].Path)
 	}
 	if st.Items == nil {
 		st.Items = []PlaylistItem{}
@@ -345,14 +352,29 @@ func (a *AppAPI) playlistOf(req mpv.PlayRequest, audio bool) (string, []Playlist
 	if !ok {
 		serverID = "local"
 	}
+	// A film's poster isn't one of the folder's pictures, unless it is what
+	// was opened.
+	art := func(string) bool { return false }
+	if own := fileOf(req.DisplayPath); vfs.IsImageFile(own) {
+		names := make([]string, len(files))
+		for i, f := range files {
+			names[i] = f.name
+		}
+		if is := vfs.Artwork(names); !is(own) {
+			art = is
+		}
+	}
 	var items []PlaylistItem
 	for _, f := range files {
-		if strings.HasPrefix(f.name, ".") || vfs.IsAudioFile(f.name) != audio || !vfs.IsMediaFile(f.name) || strings.EqualFold(extOf(f.name), ".iso") {
+		if art(f.name) || strings.HasPrefix(f.name, ".") || fileClass(f.name) != fileClass(fileOf(req.DisplayPath)) || strings.EqualFold(extOf(f.name), ".iso") {
 			continue
 		}
 		it := PlaylistItem{Path: f.addr, ServerID: serverID, MediaID: store.MediaID(f.addr)}
 		if audio {
 			it.Title = vfs.AudioTitle(f.name)
+		} else if vfs.IsImageFile(f.name) {
+			it.Title, it.PlayTitle = f.name, f.name
+			it.ThumbURL = a.imageThumbURL(serverID, f.addr)
 		} else {
 			it.Title = strings.TrimSuffix(f.name, extOf(f.name))
 			it.PlayTitle = vfs.PrettyTitle(f.name)
@@ -361,6 +383,27 @@ func (a *AppAPI) playlistOf(req mpv.PlayRequest, audio bool) (string, []Playlist
 		items = append(items, it)
 	}
 	return a.folderTitle(req), items
+}
+
+// fileClass keeps films, music and pictures to lists of their own.
+func fileClass(name string) string {
+	switch {
+	case vfs.IsAudioFile(name):
+		return "audio"
+	case vfs.IsImageFile(name):
+		return "image"
+	case vfs.IsMediaFile(name):
+		return "video"
+	}
+	return ""
+}
+
+// imageThumbURL is the address of a small copy of a picture.
+func (a *AppAPI) imageThumbURL(serverID, p string) string {
+	if a.gateway == nil {
+		return ""
+	}
+	return a.gateway.BaseURL + "/thumb/image?server=" + url.QueryEscape(serverID) + "&path=" + url.QueryEscape(p)
 }
 
 // frameThumbURL is the address of a frame of a file, "" where the setting

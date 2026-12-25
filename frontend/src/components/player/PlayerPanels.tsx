@@ -837,6 +837,17 @@ export const ChaptersPanel: React.FC<{ ctl: PlayerController; maxH: number }> = 
 
 /* ---------- Media information ---------- */
 
+const InfoRows: React.FC<{ rows: [string, string][] }> = ({ rows }) => (
+  <div className="overflow-hidden rounded-[14px]" style={{ background: 'rgba(255,255,255,0.05)', boxShadow: 'inset 0 0 0 0.5px rgba(255,255,255,0.06)' }}>
+    {rows.map(([k, v], i) => (
+      <div key={k} className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${i < rows.length - 1 ? 'border-b border-white/[0.06]' : ''}`}>
+        <span className="t-xs shrink-0 text-white/50">{k}</span>
+        <span className="t-xs t-num min-w-0 text-right text-white/90 [overflow-wrap:anywhere]">{v}</span>
+      </div>
+    ))}
+  </div>
+);
+
 export const InfoPanel: React.FC<{ ctl: PlayerController; maxH: number }> = ({ ctl, maxH }) => {
   const tr = useT();
   const s = ctl.snap;
@@ -908,6 +919,26 @@ export const InfoPanel: React.FC<{ ctl: PlayerController; maxH: number }> = ({ c
     ...(audio && !audio.external && !s.live ? [[tr('player.info.audioBitrate'), rate(rates?.audio?.[audioAt])] as [string, string]] : []),
     [tr('player.info.hwdec'), s.hwdecCurrent || tr('common.off')],
   ];
+  if (s.image) {
+    const side = ((s.videoRotate ?? 0) / 90) % 2 !== 0;
+    const [w, h] = side ? [s.videoHeight, s.videoWidth] : [s.videoWidth, s.videoHeight];
+    return (
+      <div className="flex flex-col" style={{ maxHeight: maxH }}>
+        <PanelHead title={tr('player.cards.info')} />
+        <div className="scroll-area min-h-0 flex-1 px-3 pb-3" style={{ scrollbarGutter: 'auto' }}>
+          <InfoRows
+            rows={[
+              [tr('player.picture.name'), s.title],
+              [tr('player.picture.size'), w ? `${w} × ${h}\u2003${((w * h) / 1e6).toFixed(1)} MP` : tr('common.unknown')],
+              [tr('player.picture.format'), (s.path.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i)?.[1] ?? '').toUpperCase() || s.videoCodec],
+              [tr('player.info.dynamicRange'), dynamicRangeFull(s.hdrFormat, s.doviProfile, s.transfer)],
+              [tr('player.info.gamut'), s.primaries ? primariesFull(s.primaries) : tr('common.unknown')],
+            ]}
+          />
+        </div>
+      </div>
+    );
+  }
   return (
     <div className="flex flex-col" style={{ maxHeight: maxH }}>
       <PanelHead title={tr('player.cards.info')}>
@@ -958,14 +989,7 @@ export const InfoPanel: React.FC<{ ctl: PlayerController; maxH: number }> = ({ c
             <ToggleRow label={tr('player.info.pinNetSpeed')} checked={ctl.netSpeedPinned} onChange={ctl.setNetSpeedPinned} />
           </Plate>
         </Group>
-        <div className="overflow-hidden rounded-[14px]" style={{ background: 'rgba(255,255,255,0.05)', boxShadow: 'inset 0 0 0 0.5px rgba(255,255,255,0.06)' }}>
-          {rows.map(([k, v], i) => (
-            <div key={k} className={`flex items-center justify-between gap-3 px-3.5 py-2.5 ${i < rows.length - 1 ? 'border-b border-white/[0.06]' : ''}`}>
-              <span className="t-xs shrink-0 text-white/50">{k}</span>
-              <span className="t-xs t-num min-w-0 text-right text-white/90">{v}</span>
-            </div>
-          ))}
-        </div>
+        <InfoRows rows={rows} />
       </div>
     </div>
   );

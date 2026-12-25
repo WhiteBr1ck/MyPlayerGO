@@ -532,7 +532,7 @@ func (s *agentServer) resumeAt(path, mediaID string) (float64, store.HistoryEntr
 // that could point anywhere.
 func agentPlayable(p string) bool {
 	low := strings.ToLower(p)
-	return vfs.IsVideoFile(p) || vfs.IsAudioFile(p) || strings.HasSuffix(low, ".iso") || strings.Contains(low, "bdmv")
+	return vfs.IsVideoFile(p) || vfs.IsAudioFile(p) || vfs.IsImageFile(p) || strings.HasSuffix(low, ".iso") || strings.Contains(low, "bdmv")
 }
 
 func (s *agentServer) launch(req mpv.PlayRequest, p map[string]any) (any, error) {
@@ -766,7 +766,7 @@ func agentFullscreenAction(s *agentServer, p map[string]any) (any, error) {
 
 func agentScreenshotAction(s *agentServer, _ map[string]any) (any, error) {
 	snap := withAudio(s.a.mpv.Snapshot())
-	if !snap.Running || snap.Audio {
+	if !snap.Running || snap.Audio || snap.Image {
 		return nil, agentErr(http.StatusConflict, "not_playing", "no video is playing")
 	}
 	dir := expandUserPath(s.a.store.Snapshot().Settings.ScreenshotFolder)

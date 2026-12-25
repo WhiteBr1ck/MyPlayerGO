@@ -593,6 +593,8 @@ export const desktopBridge = {
   playerThumbnailNear: (sec: number) => rpc<string>('PlayerThumbnailNear', sec),
   playerPreviewEnabled: () => rpc<boolean>('PlayerPreviewEnabled'),
   /** The playing music file's tags and cover (read once per file). */
+  /** Lays out the picture shown: zoom in powers of two over its first size, the pan in parts of its size, quarter turns. */
+  playerImageView: (v: { zoom: number; panX: number; panY: number; rotate: number }) => rpc<void>('PlayerImageView', v),
   playerLyrics: () => rpc<SongLyrics>('PlayerLyrics'),
   playerSetMusicStyle: (style: '' | 'cover') => rpc<void>('PlayerSetMusicStyle', style),
   playerSetLyrics: (on: boolean) => rpc<void>('PlayerSetLyrics', on),

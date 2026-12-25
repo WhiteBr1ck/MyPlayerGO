@@ -221,7 +221,7 @@ func (ts *ticketService) saveLocked() error {
 // observe follows mpv's state: which file this sitting plays, how much of
 // it really played, and whether it got to the end.
 func (ts *ticketService) observe(s mpv.LiveSnapshot, req func() mpv.PlayRequest) {
-	if !s.Running || s.Path == "" || s.Audio || s.Live || s.DiscMenuActive {
+	if !s.Running || s.Path == "" || s.Audio || s.Image || s.Live || s.DiscMenuActive {
 		return
 	}
 	ts.mu.Lock()
@@ -303,7 +303,7 @@ func (ts *ticketService) take() *TicketPrompt {
 // really watched, not already given one. It ends when the film will, at
 // this speed. retry: only too little has played yet (more may do).
 func (ts *ticketService) cue(s mpv.LiveSnapshot, r mpv.PlayRequest, now time.Time) (prompt *TicketPrompt, retry bool) {
-	if !s.Running || s.Path == "" || s.Audio || s.Live || s.DiscMenuActive || s.Duration < ticketMinDuration || r.Live {
+	if !s.Running || s.Path == "" || s.Audio || s.Image || s.Live || s.DiscMenuActive || s.Duration < ticketMinDuration || r.Live {
 		return nil, false
 	}
 	p := r.Path

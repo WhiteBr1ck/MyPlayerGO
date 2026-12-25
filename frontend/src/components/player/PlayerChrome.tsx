@@ -21,6 +21,8 @@ import { enhanceActive, useEnhance, useEnhanceSync } from './EnhancePanel';
 import { extList, extState, HDR_ID, useExtensions } from './playerExt';
 import { MusicStage } from './MusicStage';
 import { lyricsMissing } from './lyrics';
+import { usePictureView } from './pictureView';
+import { usePlaylist } from '../../lib/playlist';
 import { LiveBar, handleLiveKey, switchChannel } from './LiveBar';
 import { TicketCue } from '../ticket/TicketCue';
 import { cueHitAt, driveCue, useCue, useCueMaker, useCueRects } from '../ticket/cueState';
@@ -33,6 +35,11 @@ import { useBlurOff } from '../../lib/blurPref';
 export type ChromeSurface = 'window' | 'overlay' | 'sim' | 'unified';
 
 const SYSTEM_GLASS = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('glass') === '1';
+
+/** The shortcuts that mean something for a picture. */
+const PICTURE_ACTIONS = new Set(['fullscreen', 'nextFile', 'prevFile', 'screenshot', 'panelInfo', 'panelPlaylist', 'statsOverlay', 'close']);
+/** A notch of the wheel, or a press of + and −, in powers of two. */
+const ZOOM_STEP = 0.4;
 
 /** The windowed player's top bar; the caption buttons sit in it. */
 const TOP_H = 50;
@@ -176,8 +183,16 @@ export const PlayerChrome: React.FC<{
     const t = window.setTimeout(() => setSlowSeek(true), 350);
     return () => window.clearTimeout(t);
   }, [s.seeking]);
+  // A picture is there in a moment, over the one before it: only a slow one says so.
+  const [slowPicture, setSlowPicture] = useState(false);
+  const pictureComing = Boolean(s.image) && s.loading;
+  useEffect(() => {
+    if (!pictureComing) return setSlowPicture(false);
+    const t = window.setTimeout(() => setSlowPicture(true), 450);
+    return () => window.clearTimeout(t);
+  }, [pictureComing, s.path]);
   const [busyNet, setBusyNet] = useState('');
-  const busyOn = !s.error && s.running && !s.loading && (s.buffering || slowSeek);
+  const busyOn = !s.error && s.running && (s.image ? slowPicture : !s.loading && (s.buffering || slowSeek));
   useTicker(() => {
     if (!busyOn) return;
     const n = ctl.live().netSpeed;
@@ -222,7 +237,7 @@ export const PlayerChrome: React.FC<{
   // The HDR format mark, drawn by the popup layer while windowed: keep the
   // layer up while it plays (once per film, again for a Dolby Vision or
   // HDR10+ upgrade, as HdrSplash itself does).
-  const splash = splashFormat(s, ctl.prefs.hdrSplash !== false);
+  const splash = splashFormat(s, ctl.prefs.hdrSplash !== false && !s.image);
   const splashKind = hdrKind(splash);
   const splashSeen = useRef({ key: '', kind: null as string | null });
   useEffect(() => {
@@ -770,11 +785,52 @@ export const PlayerChrome: React.FC<{
     [toggleCard],
   );
 
+  /* ---------- A picture (看图) ---------- */
+  const pictureBox = useCallback(() => (overlayLayout ? rootRef.current : videoBoxRef.current)?.getBoundingClientRect() ?? null, [overlayLayout]);
+  // The desktop's player window and its full-screen page: whichever is used.
+  const pic = usePictureView(ctl, pictureBox, Boolean(s.image) && ctl.kind === 'mpv' && !transitioning && (surface !== 'window' || !fullscreen));
+  const picRef = useRef(pic);
+  picRef.current = pic;
+  const list = usePlaylist();
+  const listRef = useRef(list);
+  listRef.current = list;
+  const nextPicture = useCallback(
+    (dir: 1 | -1) => {
+      const l = listRef.current;
+      if (l && !(dir > 0 ? l.hasNext : l.hasPrev)) return flash(t(dir > 0 ? 'player.picture.last' : 'player.picture.first'), 'image');
+      void desktopBridge.playlistStep(dir).catch(() => {});
+    },
+    [flash],
+  );
+  /** The keys of a picture; the rest falls through to the shortcuts that fit one. */
+  const pictureKey = (e: KeyboardEvent): boolean => {
+    if (e.ctrlKey || e.altKey || e.metaKey) return false;
+    const p = picRef.current;
+    const l = listRef.current;
+    switch (e.key) {
+      case 'ArrowRight': case 'PageDown': case ' ': nextPicture(1); return true;
+      case 'ArrowLeft': case 'PageUp': case 'Backspace': nextPicture(-1); return true;
+      case 'Home': case 'End': {
+        const to = e.key === 'Home' ? 0 : (l?.items.length ?? 0) - 1;
+        if (l && to >= 0 && to !== l.current) void desktopBridge.playlistPlay(to, false).catch(() => {});
+        return true;
+      }
+      case 'ArrowUp': case '+': case '=': p.zoomBy(ZOOM_STEP); return true;
+      case 'ArrowDown': case '-': case '_': p.zoomBy(-ZOOM_STEP); return true;
+      case '0': p.reset(); return true;
+      case '1': p.actual(); return true;
+      case 'r': p.turn(1); return true;
+      case 'R': p.turn(-1); return true;
+      default: return false;
+    }
+  };
+
   /* ---------- Shared action dispatch (keyboard and wheel bindings) ---------- */
   const runAction = useCallback(
     (act: string | undefined): boolean => {
       if (!act) return false;
       const c = ctlRef.current;
+      if (c.snap.image && !PICTURE_ACTIONS.has(act)) return false;
       switch (act) {
         case 'playPause': actions.togglePause(); return true;
         case 'seekForward': actions.step(1); return true;
@@ -925,13 +981,18 @@ export const PlayerChrome: React.FC<{
         if (overlayLayout) poke();
         return;
       }
+      if (c.snap.image && pictureKey(e)) {
+        e.preventDefault();
+        if (overlayLayout) poke();
+        return;
+      }
       // S skips while the 跳过片头/片尾 pill shows (else it opens the subtitles).
       if ((k === 's' || k === 'S') && !e.ctrlKey && !e.altKey && !e.metaKey && pillSkip(c, c.snap.path)) {
         e.preventDefault();
         if (overlayLayout) poke();
         return;
       }
-      if (k === 'MediaPlayPause') actions.togglePause();
+      if (k === 'MediaPlayPause' && !c.snap.image) actions.togglePause();
       else if ((k === 'm' || k === 'M') && mod && (c.snap.discMenuMode || c.snap.hasBlurayMenu)) {
         if (c.snap.discMenuMode) {
           c.discNav('menu');
@@ -987,6 +1048,36 @@ export const PlayerChrome: React.FC<{
     const { x, y } = pictureNorm(e);
     ctlRef.current.discNav('mouse-move', x, y);
   };
+  /** A picture larger than the window is moved in it, not the window. */
+  const [dragging, setDragging] = useState(false);
+  const dragPicture = (e: React.PointerEvent) => {
+    let x = e.clientX;
+    let y = e.clientY;
+    let far = false;
+    const onMove = (ev: PointerEvent) => {
+      if (!far && Math.hypot(ev.clientX - x, ev.clientY - y) < 4) return;
+      if (!far) setDragging(true);
+      far = true;
+      picRef.current.drag(ev.clientX - x, ev.clientY - y);
+      x = ev.clientX;
+      y = ev.clientY;
+    };
+    const done = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', done);
+      window.removeEventListener('pointercancel', done);
+      if (far) suppressClickUntil.current = performance.now() + 350;
+      setDragging(false);
+    };
+    try {
+      e.currentTarget.setPointerCapture(e.pointerId);
+    } catch {
+      /* a click forwarded by the host has no live pointer */
+    }
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', done);
+    window.addEventListener('pointercancel', done);
+  };
   const onPicturePointerDown = (e: React.PointerEvent) => {
     if (ctlRef.current.snap.discMenuActive) return;
     if (statsHit(e.clientX, e.clientY)) return;
@@ -994,6 +1085,7 @@ export const PlayerChrome: React.FC<{
     if (remote && cueHitAt(ctlRef.current.snap.path, e.clientX - origin().x, e.clientY - origin().y, false)) return;
     // The popup layer's 跳过 pill, likewise.
     if (remote && pillHitAt(ctlRef.current, e.clientX - origin().x, e.clientY - origin().y, false)) return;
+    if (ctlRef.current.snap.image && picRef.current.loose && e.button === 0) return dragPicture(e);
     if (!desktopWin || fullscreen || e.button !== 0 || card) return;
     const x0 = e.clientX;
     const y0 = e.clientY;
@@ -1050,7 +1142,8 @@ export const PlayerChrome: React.FC<{
   const onPictureContext = (e: React.MouseEvent) => {
     e.preventDefault();
     setCard(null);
-    actions.togglePause();
+    if (ctlRef.current.snap.image) picRef.current.toggle(e.clientX, e.clientY);
+    else actions.togglePause();
   };
   const onPictureWheel = (e: React.WheelEvent) => {
     // A wheel direction with a bound action (e.g. WheelUp → seek forward) runs
@@ -1058,6 +1151,11 @@ export const PlayerChrome: React.FC<{
     const act = actionForSpec(ctlRef.current.prefs.playerKeys, wheelSpec(e));
     const px = wheelPixels(e);
     if (!px) return;
+    if (ctlRef.current.snap.image && !(act && PICTURE_ACTIONS.has(act))) {
+      // Two fingers apart on a trackpad come as a wheel with Ctrl held, in small steps.
+      picRef.current.zoomBy(-Math.max(-1, Math.min(1, (px / 100) * (e.ctrlKey ? 5 : 1))) * ZOOM_STEP, e.clientX, e.clientY);
+      return;
+    }
     {
       const dir = px < 0 ? -1 : 1;
       const now = performance.now();
@@ -1092,7 +1190,8 @@ export const PlayerChrome: React.FC<{
 
   const volume = volDrag ?? (s.muted ? 0 : Math.round(s.volume));
   const volIcon: IconName = s.muted || volume === 0 ? 'volume-off' : 'volume';
-  const features = useMemo(() => featuresFromSnapshot(s), [s]);
+  // A picture's size isn't a film's format: of its marks only HDR stays.
+  const features = useMemo(() => featuresFromSnapshot(s).filter((f) => !s.image || ['dv', 'hdr10plus', 'hdr10', 'hlg'].includes(f.kind)), [s]);
   const title = s.title || tr('player.openingEllipsis');
   const tipMode = remote ? 'remote' : undefined;
   const hover = {
@@ -1160,7 +1259,7 @@ export const PlayerChrome: React.FC<{
       {...hover}
     >
       <div className={`player-title-fade min-w-0 flex-1 ${transitioning ? 'player-title-hidden' : ''}`}>{titleBlock}</div>
-      {desktopWin && !s.discMenuActive && (
+      {desktopWin && !s.discMenuActive && !s.image && (
         <button
           type="button"
           onClick={() => ctl.windowAction('background')}
@@ -1178,12 +1277,52 @@ export const PlayerChrome: React.FC<{
   // A menu-mode disc can report a position past its title's end (BD-J
   // seeking on its own): no timeline rather than a wrong one.
   const discTimeBad = Boolean(s.discMenuMode) && s.duration > 0 && s.timePos > s.duration + 2;
+  const pod = `pod ${overlayLayout ? 'glass' : ''}`;
+  const place = list?.image && list.current >= 0 && list.items.length > 1 ? `${list.current + 1} / ${list.items.length}` : '';
+  /** A picture has no time and no sound: turning the pages, its size, its turn. */
+  const pictureRow = (
+    <div className="flex items-center gap-2">
+      <div className="pointer-events-auto flex shrink-0 items-center gap-2" {...hover}>
+        <div className={pod}>
+          <IconButton glyph="arrow-left" label={tr('player.picture.prev')} kbd="←" size="md" disabled={list ? !list.hasPrev : true} onClick={() => nextPicture(-1)} />
+          {place && <span className="t-num min-w-[68px] px-1 text-center text-[12.5px] font-medium text-white/85">{place}</span>}
+          <IconButton glyph="arrow-right" label={tr('player.picture.next')} kbd="→" size="md" disabled={list ? !list.hasNext : true} onClick={() => nextPicture(1)} />
+        </div>
+      </div>
+      <HintLine {...hint} />
+      <div className="pointer-events-auto flex shrink-0 items-center gap-2" {...hover}>
+        <div className={pod}>
+          <IconButton icon="zoom-out" label={tr('player.picture.zoomOut')} kbd="−" disabled={pic.first} onClick={() => pic.zoomBy(-ZOOM_STEP * 1.5)} />
+          <button
+            type="button"
+            data-tip={tr(pic.first ? 'player.picture.actual' : 'player.picture.fit')}
+            data-tip-kbd={pic.first ? '1' : '0'}
+            onClick={() => pic.toggle()}
+            className="btn pod-btn app-no-drag t-num h-[34px] min-w-[60px] px-2 text-[12px] font-semibold text-white"
+          >
+            {pic.percent}%
+          </button>
+          <IconButton icon="zoom-in" label={tr('player.picture.zoomIn')} kbd="+" onClick={() => pic.zoomBy(ZOOM_STEP * 1.5)} />
+          <IconButton icon="rotate-cw" label={tr('player.picture.turn')} kbd="R" onClick={() => pic.turn(1)} />
+        </div>
+        <div className={pod}>
+          {s.hdrFormat && s.hdrFormat !== 'SDR' && <MenuButton kind="picture" icon="sliders" label={tr('player.cards.picture')} open={card?.kind === 'picture'} onToggle={toggleCard} />}
+          <MenuButton kind="playlist" icon="playlist" label={tr('player.playlist.title')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelPlaylist')} open={card?.kind === 'playlist'} onToggle={toggleCard} />
+          <MenuButton kind="info" icon="info" label={tr('player.cards.info')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelInfo')} open={card?.kind === 'info'} onToggle={toggleCard} />
+        </div>
+        <div className={pod}>
+          <IconButton icon={fullscreen ? 'minimize' : 'maximize'} label={fullscreen ? tr('player.exitFullscreen') : tr('player.fullscreen')} kbd={primaryKbd(ctl.prefs.playerKeys, 'fullscreen')} onClick={actions.fullscreen} />
+        </div>
+      </div>
+    </div>
+  );
   const bottomBar = (
     <div
       ref={bottomRef}
       className={`relative z-20 shrink-0 px-3 pt-2 pb-3 ${overlayLayout ? `pointer-events-none chrome-fade px-4 pb-4 ${chromeShown && !transitioning ? '' : 'chrome-hidden-bottom'} ${transitioning ? 'chrome-snap' : ''}` : 'player-bar player-bar-bottom'}`}
       data-tip-mode={tipMode}
     >
+      {s.image ? pictureRow : <>
       <div className={`pod scrub-pod pointer-events-auto relative ${overlayLayout ? 'glass' : ''}`} {...hover}>
         {/* In a Blu-ray menu the timeline means nothing: the menu's own
             controls take its place (the scrubber stays laid out, hidden,
@@ -1346,11 +1485,12 @@ export const PlayerChrome: React.FC<{
           </div>
         </div>
       </div>
+      </>}
     </div>
   );
 
   const stateCard =
-    s.error || s.loading || !s.running ? (
+    s.error || (s.loading && !s.image) || !s.running ? (
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-4 text-white">
         {s.error ? (
           <>
@@ -1399,6 +1539,8 @@ export const PlayerChrome: React.FC<{
     </>
   ) : null;
 
+  const pictureCursor = s.image && pic.loose && chromeShown ? { cursor: dragging ? 'grabbing' : 'grab' } : undefined;
+
   /* ---------- Layouts ---------- */
   if (overlayLayout) {
     return (
@@ -1417,7 +1559,7 @@ export const PlayerChrome: React.FC<{
           {surface !== 'sim' && <DanmakuLayer ctl={ctl} title={chromeShown && !transitioning} />}
           {/* The picture: everything the islands leave free takes the
               clicks (double click, right click, wheel). */}
-          <div className="absolute inset-0" onPointerMove={onPicturePointerMove} onPointerDown={onPicturePointerDown} onClick={onPictureClick} onContextMenu={onPictureContext} onWheel={onPictureWheel} />
+          <div className="absolute inset-0" style={pictureCursor} onPointerMove={onPicturePointerMove} onPointerDown={onPicturePointerDown} onClick={onPictureClick} onContextMenu={onPictureContext} onWheel={onPictureWheel} />
           {/* Above that layer: the lyrics take clicks, all else lets them through. */}
           {s.audio && <MusicStage ctl={ctl} layer="full" />}
           {(s.loading || s.error) && stateCard}
@@ -1447,7 +1589,7 @@ export const PlayerChrome: React.FC<{
         <div ref={videoBoxRef} className="relative min-h-0 flex-1 overflow-hidden" style={{ background: s.audio || surface === 'unified' ? 'transparent' : '#000' }}>
           {video}
           {surface === 'unified' && <DanmakuLayer ctl={ctl} />}
-          <div className="absolute inset-0" onPointerMove={onPicturePointerMove} onPointerDown={onPicturePointerDown} onClick={onPictureClick} onContextMenu={onPictureContext} onWheel={onPictureWheel} />
+          <div className="absolute inset-0" style={pictureCursor} onPointerMove={onPicturePointerMove} onPointerDown={onPicturePointerDown} onClick={onPictureClick} onContextMenu={onPictureContext} onWheel={onPictureWheel} />
           {s.audio && !(fullscreen && surface === 'window') && <MusicStage ctl={ctl} layer="deck" />}
           {stateCard}
           {!remote && <StatsOverlay open={statsOn} top={TOP_H + 12} left={12} kbd={primaryKbd(ctl.prefs.playerKeys, 'statsOverlay')} />}

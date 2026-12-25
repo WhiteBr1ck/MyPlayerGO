@@ -36,6 +36,7 @@ type frameThumbs struct {
 	cancel context.CancelFunc
 	dir    string
 	sem    chan struct{}
+	pics   chan struct{}
 	mu     sync.Mutex
 	busy   map[string]*sync.WaitGroup
 	fail   map[string]time.Time // recently failed keys, not retried at once
@@ -48,12 +49,14 @@ func (a *AppAPI) startFrameThumbs() {
 		cancel: cancel,
 		dir:    filepath.Join(a.store.DataDir, "thumbs"),
 		sem:    make(chan struct{}, 2),
+		pics:   make(chan struct{}, 4),
 		busy:   map[string]*sync.WaitGroup{},
 		fail:   map[string]time.Time{},
 	}
 	_ = os.MkdirAll(ft.dir, 0o755)
 	a.frames = ft
 	a.gateway.HandleFunc("/thumb/frame", a.handleFrameThumb)
+	a.gateway.HandleFunc("/thumb/image", a.handleFrameThumb)
 	go ft.trim()
 }
 
@@ -93,7 +96,8 @@ func isLocalFile(serverID, p string) bool {
 func (a *AppAPI) handleFrameThumb(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	serverID, path := q.Get("server"), q.Get("path")
-	if path == "" || a.frames == nil || !a.frameThumbAllowed(serverID, path) {
+	image := vfs.IsImageFile(path)
+	if path == "" || a.frames == nil || !image && !a.frameThumbAllowed(serverID, path) {
 		http.NotFound(w, r)
 		return
 	}
@@ -143,16 +147,23 @@ func (ft *frameThumbs) get(ctx context.Context, a *AppAPI, serverID, path string
 		wg.Done()
 	}()
 
+	sem := ft.sem
+	if vfs.IsImageFile(path) {
+		sem = ft.pics // a folder of photos doesn't wait for films
+	}
 	select {
-	case ft.sem <- struct{}{}:
+	case sem <- struct{}{}:
 	case <-ctx.Done():
 		return "", ctx.Err()
 	}
-	defer func() { <-ft.sem }()
+	defer func() { <-sem }()
 
 	req, err := a.resolvePlayable(mpv.PlayRequest{Path: path, ServerID: serverID})
 	if err != nil {
 		return "", err
+	}
+	if vfs.IsImageFile(path) && quickThumb(ctx, req.Path, file) == nil {
+		return file, nil
 	}
 	if err := ft.grab(a.mpv.Exe(), req.Path, file); err != nil {
 		ft.mu.Lock()
@@ -183,6 +194,12 @@ func (ft *frameThumbs) grab(exe, src, dst string) error {
 		"--no-config", "--vo=image", "--vo-image-format=jpg", "--vo-image-jpeg-quality=82",
 		"--vo-image-outdir=" + tmp, "--frames=1", "--start=33%", "--ao=null", "--aid=no", "--sid=no",
 		"--hwdec=no", "--hr-seek=no", "--vf=scale=480:-2", "--msg-level=all=no"}
+	if vfs.IsImageFile(src) {
+		args = []string{
+			"--no-config", "--vo=image", "--vo-image-format=jpg", "--vo-image-jpeg-quality=82",
+			"--vo-image-outdir=" + tmp, "--frames=1", "--ao=null", "--aid=no", "--sid=no", "--hwdec=no",
+			"--vf=lavfi=[scale=w='min(480,iw)':h=-2:flags=area]", "--msg-level=all=no"}
+	}
 	if ua := streamua.For(src); ua != "" {
 		args = append(args, "--user-agent="+ua)
 	}

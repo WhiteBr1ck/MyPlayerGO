@@ -34,7 +34,7 @@ func openedFile(st store.State, path string, standalone, newWindow bool) mpv.Pla
 		if h.ServerID != "" {
 			req.ServerID = h.ServerID
 		}
-		if st.Settings.RememberProgress && !vfs.IsAudioFile(path) && h.DurationSec > 0 && h.PositionSec < h.DurationSec-20 {
+		if st.Settings.RememberProgress && !vfs.IsAudioFile(path) && !vfs.IsImageFile(path) && h.DurationSec > 0 && h.PositionSec < h.DurationSec-20 {
 			req.StartSec = math.Floor(h.PositionSec)
 		}
 		break
@@ -49,3 +49,6 @@ func samePath(a, b string) bool {
 	}
 	return a == b
 }
+
+// PlayerImageView lays out the picture the player shows.
+func (a *AppAPI) PlayerImageView(v mpv.ImageView) error { return a.mpv.SetImageView(v) }

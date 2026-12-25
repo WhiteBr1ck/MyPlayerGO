@@ -151,6 +151,9 @@ func FormatBytes(n int64) string {
 func BuildMediaItemFromPath(fullPath, displayName string, size int64, serverID, shortcutID, streamURL string, isBDMV bool) MediaItem {
 	lower := strings.ToLower(displayName + " " + fullPath)
 	ext := strings.ToLower(filepath.Ext(fullPath))
+	if !isBDMV && imageExts[ext] {
+		return buildImageItem(fullPath, displayName, size, serverID, shortcutID, streamURL)
+	}
 	if !isBDMV && audioExts[ext] {
 		return buildAudioItem(fullPath, displayName, size, serverID, shortcutID, streamURL)
 	}
@@ -364,7 +367,7 @@ func listLocalLike(srv store.MountServer, p string) ([]Entry, error) {
 			continue
 		}
 		ext := strings.ToLower(filepath.Ext(name))
-		if !videoExts[ext] && !audioExts[ext] {
+		if !listedExt(ext) {
 			continue
 		}
 		m := BuildMediaItemFromPath(full, name, size, srv.ID, "", "", false)
@@ -389,11 +392,12 @@ func ListLocalFolder(name, root, p string) (Listing, error) {
 		}
 	}
 	sortEntries(entries)
+	entries, images := splitImages(entries)
 	if entries == nil {
 		entries = []Entry{}
 	}
 	crumbs := pathCrumbs(name, p)
-	return Listing{ServerID: "local", Path: p, Title: crumbs[len(crumbs)-1].Name, Crumbs: crumbs, Entries: entries}, nil
+	return Listing{ServerID: "local", Path: p, Title: crumbs[len(crumbs)-1].Name, Crumbs: crumbs, Entries: entries, Images: images}, nil
 }
 
 var (

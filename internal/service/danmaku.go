@@ -177,7 +177,7 @@ func (a *AppAPI) dmSet(gen int, fn func(sv *dmService)) bool {
 // dmObserve follows the player: a new film's comments are looked for.
 func (a *AppAPI) dmObserve(s mpv.LiveSnapshot) {
 	path := s.Path
-	if !s.Running || s.Live || s.Audio || s.DiscMenuMode || s.Error != "" {
+	if !s.Running || s.Live || s.Audio || s.Image || s.DiscMenuMode || s.Error != "" {
 		path = ""
 	}
 	if path != "" && (s.Loading || s.Duration <= 0) {

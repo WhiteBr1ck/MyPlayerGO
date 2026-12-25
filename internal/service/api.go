@@ -235,9 +235,10 @@ func (a *AppAPI) PickVideoFile() (string, error) {
 		Parent: mw,
 		Title:  i18n.T("dialog.openMedia.title"),
 		Filters: []mygo.FileFilter{
-			{Name: i18n.T("dialog.openMedia.filterAll"), Extensions: []string{"mkv", "mp4", "m4v", "mov", "avi", "ts", "m2ts", "iso", "webm", "flv", "wmv", "mp3", "flac", "m4a", "aac", "alac", "wav", "aif", "aiff", "ape", "ogg", "oga", "opus", "wma", "dsf", "dff", "wv"}},
+			{Name: i18n.T("dialog.openMedia.filterAll"), Extensions: []string{"mkv", "mp4", "m4v", "mov", "avi", "ts", "m2ts", "iso", "webm", "flv", "wmv", "mp3", "flac", "m4a", "aac", "alac", "wav", "aif", "aiff", "ape", "ogg", "oga", "opus", "wma", "dsf", "dff", "wv", "jpg", "jpeg", "jfif", "png", "webp", "avif", "heic", "heif", "hif", "jxl", "gif", "bmp", "tif", "tiff", "psd", "exr", "hdr", "tga", "dds", "jp2", "qoi"}},
 			{Name: i18n.T("dialog.openMedia.filterVideo"), Extensions: []string{"mkv", "mp4", "m4v", "mov", "avi", "ts", "m2ts", "iso", "webm", "flv", "wmv"}},
 			{Name: i18n.T("dialog.openMedia.filterMusic"), Extensions: []string{"mp3", "flac", "m4a", "aac", "alac", "wav", "aif", "aiff", "ape", "ogg", "oga", "opus", "wma", "dsf", "dff", "wv"}},
+			{Name: i18n.T("dialog.openMedia.filterImage"), Extensions: []string{"jpg", "jpeg", "jfif", "png", "webp", "avif", "heic", "heif", "hif", "jxl", "gif", "bmp", "tif", "tiff", "psd", "exr", "hdr", "tga", "dds", "jp2", "qoi"}},
 			{Name: i18n.T("dialog.openMedia.filterAny"), Extensions: []string{"*"}},
 		},
 	})

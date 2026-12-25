@@ -19,9 +19,10 @@ var zhCN = map[string]string{
 
 	// File / folder dialogs
 	"dialog.openMedia.title":       "选择视频、音乐或蓝光 ISO",
-	"dialog.openMedia.filterAll":   "视频、音乐与蓝光镜像",
+	"dialog.openMedia.filterAll":   "视频、音乐、图片与蓝光镜像",
 	"dialog.openMedia.filterVideo": "视频与蓝光镜像",
 	"dialog.openMedia.filterMusic": "音乐",
+	"dialog.openMedia.filterImage": "图片",
 	"dialog.openMedia.filterAny":   "所有文件",
 	"dialog.openFolder.title":      "选择文件夹",
 	"dialog.openSub.title":         "选择外挂字幕文件",

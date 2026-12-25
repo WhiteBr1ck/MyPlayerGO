@@ -1,7 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useT } from '../../i18n';
 import { desktopBridge } from '../../lib/bridge';
-import { useMeta } from '../../lib/meta';
+import { IMAGE, useMeta } from '../../lib/meta';
 import { usePlaylist, type PlaylistItem } from '../../lib/playlist';
 import type { MediaItem } from '../../types/app';
 import { Glyph, Icon } from '../icons/Icon';
@@ -35,6 +35,7 @@ const Row: React.FC<{ it: PlaylistItem; no?: number; audio: boolean; on: boolean
   const sub = ep ? `S${String(ep.season ?? 1).padStart(2, '0')}E${String(ep.episode).padStart(2, '0')}` : it.sub;
   // "01 Song" says its own number.
   const track = audio && !it.remoteId ? /^(\d{1,3})[\s._-]+(?=\S)/.exec(title) : null;
+  const image = IMAGE.test(it.path.split('?')[0]);
   const thumb = meta?.stillUrl || meta?.backdropUrl || it.thumbUrl || '';
   const left = !it.watched && (it.progress ?? 0) > 0.02 ? it.progress! : 0;
   return (
@@ -43,8 +44,8 @@ const Row: React.FC<{ it: PlaylistItem; no?: number; audio: boolean; on: boolean
         <span className="pl-no">{on ? <Bars on={playing} /> : track ? Number(track[1]) : no}</span>
       ) : (
         <span className="pl-thumb">
-          {thumb && thumb !== bad ? <img src={thumb} alt="" draggable={false} loading="lazy" onError={() => setBad(thumb)} /> : <Icon name="film" size={15} still />}
-          {on && (
+          {thumb && thumb !== bad ? <img src={thumb} alt="" draggable={false} loading="lazy" onError={() => setBad(thumb)} /> : <Icon name={image ? 'image' : 'film'} size={15} still />}
+          {on && !image && (
             <span className="pl-now">
               <Bars on={playing} />
             </span>
@@ -175,7 +176,7 @@ export const PlaylistCard: React.FC<{ maxH: number; playing: boolean }> = ({ max
   if (!st) return null;
   const mode = (key: 'auto' | 'shuffle' | 'repeat', on: boolean, repeat = '') => void desktopBridge.playlistSetMode(key, on, repeat).catch(() => {});
   const repeatNext = st.repeat === '' ? 'all' : st.repeat === 'all' ? 'one' : '';
-  const place = at >= 0 ? tr(audio ? 'player.playlist.songOf' : 'player.playlist.fileOf', { n: at + 1, count: n }) : n ? tr(audio ? 'player.playlist.songs' : 'player.playlist.files', { count: n }) : '';
+  const place = at >= 0 ? tr(audio ? 'player.playlist.songOf' : st.image ? 'player.playlist.pictureOf' : 'player.playlist.fileOf', { n: at + 1, count: n }) : n ? tr(audio ? 'player.playlist.songs' : 'player.playlist.files', { count: n }) : '';
   const step = (dir: number) => void desktopBridge.playlistStep(dir).catch(() => {});
   return (
     <div className="flex flex-col" style={{ maxHeight: maxH }}>
@@ -201,7 +202,7 @@ export const PlaylistCard: React.FC<{ maxH: number; playing: boolean }> = ({ max
               onClick={() => mode('repeat', true, repeatNext)}
             />
           </>
-        ) : (
+        ) : st.image ? null : (
           <span className="ml-1.5 flex shrink-0 items-center gap-2 pr-1.5" data-tip={tr('player.playlist.autoHint')}>
             <span className="t-xs text-white/70">{tr('player.playlist.auto')}</span>
             <Switch darkSurface checked={st.auto} onChange={(on) => mode('auto', on)} ariaLabel={tr('player.playlist.auto')} />

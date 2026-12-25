@@ -1118,6 +1118,9 @@ input::-ms-clear { display: none; }
 }
 .folder-tile:hover { transform: translateY(-2px); }
 .sort-field:hover, .sort-dir:hover { background: var(--ctl-hover); }
+.type-filter button { color: var(--ink-4); }
+.type-filter button:hover { background: var(--ctl-hover); color: var(--ink-2); }
+.type-filter button[data-on] { background: var(--accent-soft-strong); color: var(--accent-ink); }
 /* ---------- Home ---------- */
 .home-hero { background: #0c0d10; box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.55); }
 .hero-slide { opacity: 0; transform: scale(1.04); transition: opacity 900ms var(--ease-out), transform 9000ms linear; }

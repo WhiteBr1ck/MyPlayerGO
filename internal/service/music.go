@@ -102,6 +102,7 @@ func isAudioSnapshot(s mpv.LiveSnapshot) bool {
 // withAudio marks a music file's state for the pages.
 func withAudio(s mpv.LiveSnapshot) mpv.LiveSnapshot {
 	s.Audio = isAudioSnapshot(s)
+	s.Image = !s.Audio && vfs.IsImageFile(s.Path)
 	return s
 }
 

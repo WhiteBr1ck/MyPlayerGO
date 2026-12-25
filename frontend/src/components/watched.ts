@@ -9,7 +9,7 @@ export const WATCHED_SHARE = 0.95;
 
 /** Films and episodes can be marked; music can't. */
 export function markable(item: MediaItem): boolean {
-  return item.kind !== 'music' && Boolean(item.path);
+  return item.kind !== 'music' && item.kind !== 'image' && Boolean(item.path);
 }
 
 /**

@@ -24,6 +24,7 @@ import (
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/streamua"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/sysproc"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/vfs"
 )
 
 type TrackInfo struct {
@@ -174,6 +175,13 @@ type LiveSnapshot struct {
 	// Audio: a music file (no picture; the pages show the turntable).
 	// Filled in by package service before the state reaches the pages.
 	Audio bool `json:"audio,omitempty"`
+	// Image: a picture, likewise.
+	Image bool `json:"image,omitempty"`
+	// VideoRotate is the turn the file itself asks for, in degrees (a
+	// photo taken upright).
+	VideoRotate int `json:"videoRotate,omitempty"`
+	// ImageTurn is how far the user turned the picture, in quarter turns.
+	ImageTurn int `json:"imageTurn,omitempty"`
 	// Live: an IPTV channel; ChannelID says which.
 	Live      bool   `json:"live,omitempty"`
 	ChannelID string `json:"channelId,omitempty"`
@@ -375,6 +383,7 @@ type Controller struct {
 	// only a real change re-derives the tone and the analysis.
 	hdr10Plus bool
 	vpKey     string
+	imageView ImageView // as mpv has it
 	// ioSpeed: the network speed is mpv's own read rate (bd://, see
 	// watchDiscRead), not cache-speed.
 	ioSpeed bool
@@ -787,6 +796,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 	} else {
 		target = req.Path
 		fileOpts = append(headerOpts(req), subFileOpts(req.SubFiles)...)
+		fileOpts = append(fileOpts, imageOpts(req.Path)...)
 	}
 
 	var cmd *exec.Cmd
@@ -829,7 +839,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 			args = append(args, target, "--}")
 		} else if target == "bd://" {
 			args = append(args, target)
-		} else if len(req.SubFiles) > 0 || req.UserAgent != "" || req.Referrer != "" || req.Identity != "" || via != "" {
+		} else if len(req.SubFiles) > 0 || req.UserAgent != "" || req.Referrer != "" || req.Identity != "" || via != "" || vfs.IsImageFile(req.Path) {
 			// A per-file group: subtitles and headers belong to this file only.
 			args = append(args, "--{")
 			if via != "" {
@@ -846,6 +856,9 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 			}
 			for _, f := range req.SubFiles {
 				args = append(args, "--sub-file="+f)
+			}
+			for _, o := range imageOpts(req.Path) {
+				args = append(args, "--"+o)
 			}
 			args = append(args, target, "--}")
 		} else {
@@ -900,6 +913,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 	// output (HDR) never reached the fresh snapshot, which then said SDR.
 	c.targetGamma, c.targetPeak = "", 0
 	c.hdr10Plus, c.vpKey = false, ""
+	c.imageView = ImageView{}
 	c.ioSpeed = false
 	c.resetDiscMenu()
 	c.convMu.Lock()
@@ -1095,6 +1109,7 @@ func (c *Controller) loadInto(req PlayRequest) error {
 	c.discStreams = indexDiscStreams(req.DiscStreams)
 	c.discLangApplied = false
 	c.snap.Reverse = false
+	c.snap.ImageTurn, c.imageView = 0, ImageView{}
 	c.doviELDisabled = false
 	c.snap.DoviELDisabled = false
 	c.snap.DoviEL = ""
@@ -1107,6 +1122,7 @@ func (c *Controller) loadInto(req PlayRequest) error {
 	if target != "bd://" && !req.Live {
 		opts = append(opts, headerOpts(req)...)
 		opts = append(opts, subFileOpts(req.SubFiles)...)
+		opts = append(opts, imageOpts(req.Path)...)
 	}
 	if _, err := cc.call(3*time.Second, "loadfile", target, "replace", -1, strings.Join(opts, ",")); err != nil {
 		return err
@@ -1523,15 +1539,17 @@ func (c *Controller) onProperty(name string, raw json.RawMessage) {
 			SceneMaxR float64 `json:"scene-max-r"`
 			SceneMaxG float64 `json:"scene-max-g"`
 			SceneMaxB float64 `json:"scene-max-b"`
+			Rotate    int     `json:"rotate"`
 		}
 		if json.Unmarshal(raw, &vp) == nil {
+			s.VideoRotate = vp.Rotate
 			// HDR10+ shows as its per-scene maxima (mpv maps the dynamic
 			// metadata into video-params); Dolby Vision's RPU doesn't set them.
 			plus := !c.hdr10Plus && strings.EqualFold(vp.Gamma, "pq") && vp.SceneMaxR+vp.SceneMaxG+vp.SceneMaxB > 0
 			if plus {
 				c.hdr10Plus = true
 			}
-			key := fmt.Sprintf("%dx%d|%s|%s|%g|%g|%g|%g", vp.W, vp.H, vp.Primaries, vp.Gamma, vp.SigPeak, vp.MaxCll, vp.MaxFall, vp.MaxLuma)
+			key := fmt.Sprintf("%dx%d %d|%s|%s|%g|%g|%g|%g", vp.W, vp.H, vp.Rotate, vp.Primaries, vp.Gamma, vp.SigPeak, vp.MaxCll, vp.MaxFall, vp.MaxLuma)
 			if key == c.vpKey && !plus {
 				return // only the dynamic metadata moved: nothing to show
 			}

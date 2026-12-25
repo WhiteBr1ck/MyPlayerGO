@@ -465,7 +465,7 @@ func (a *AppAPI) OnlineSubForget(f OnlineSubFilm) error {
 func (a *AppAPI) onlineSubPlaying() (OnlineSubFilm, bool) {
 	s := a.mpv.Snapshot()
 	req := a.mpv.CurrentRequest()
-	if !s.Running || s.Path == "" || s.Live || s.Audio || req.DiscDevice != "" || req.BlurayMenu {
+	if !s.Running || s.Path == "" || s.Live || s.Audio || s.Image || req.DiscDevice != "" || req.BlurayMenu {
 		return OnlineSubFilm{}, false
 	}
 	d := a.dmIdentify(req, s.Duration)

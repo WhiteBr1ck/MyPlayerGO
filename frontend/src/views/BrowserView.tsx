@@ -15,9 +15,10 @@ import { MediaDetail } from '../components/MediaDetail';
 import { groupEpisodes, LocalSeriesPage, SeriesCard, SeriesRow } from '../components/LocalSeries';
 import { useMetaList } from '../lib/meta';
 import { useLocalDetail } from '../lib/detail';
-import { registerFolderItems } from '../lib/queue';
+import { mediaClass, registerFolderItems, type MediaClass } from '../lib/queue';
 import { refreshCovers, useCoverWall, useFolderCover, type FolderSource } from '../lib/folderCover';
 import { WallFolder } from '../components/FolderWall';
+import { PictureGrid, PictureRow } from '../components/Pictures';
 import { FolderShowPage } from '../components/FolderShow';
 import { getLocale, t, useT, type MessageKey } from '../i18n';
 import type { DirEntry, DirListing, MediaItem, MetaView, MountServer } from '../types/app';
@@ -36,6 +37,19 @@ const KIND_ICON: Record<string, IconName> = {
   series: 'tv',
   season: 'layers',
 };
+
+const CLASSES: { id: MediaClass; icon: IconName; label: MessageKey }[] = [
+  { id: 'video', icon: 'film', label: 'browser.types.video' },
+  { id: 'image', icon: 'image', label: 'browser.types.image' },
+  { id: 'audio', icon: 'music', label: 'browser.types.audio' },
+];
+const ALL_CLASSES: MediaClass[] = ['video', 'image', 'audio'];
+
+/** The kinds of files shown, the same in every folder. */
+function loadClasses(): MediaClass[] {
+  const raw = localStorage.getItem('mpg.browser.types');
+  return raw === null ? ALL_CLASSES : ALL_CLASSES.filter((c) => raw.split(',').includes(c));
+}
 
 function loadView(): ViewMode {
   const q = new URLSearchParams(window.location.search).get('view');
@@ -82,7 +96,7 @@ function cacheListing(key: string, l: DirListing) {
 /** What a listing shows, to tell a fresh one that changes nothing from one that does. */
 function listingSig(l: DirListing): string {
   const head = `${l.title}\n${l.crumbs.map((c) => `${c.name}|${c.path}`).join('/')}`;
-  return `${head}\n${l.entries.map((e) => `${e.name}|${e.kind}|${e.path}|${e.size}|${e.modTime}|${e.posterUrl ?? ''}|${e.year ?? ''}|${e.childCount ?? ''}|${e.media ? JSON.stringify(e.media) : ''}`).join('\n')}`;
+  return `${head}\n${(l.images ?? []).map((e) => `${e.path}|${e.size}|${e.modTime}`).join('\n')}\n${l.entries.map((e) => `${e.name}|${e.kind}|${e.path}|${e.size}|${e.modTime}|${e.posterUrl ?? ''}|${e.year ?? ''}|${e.childCount ?? ''}|${e.media ? JSON.stringify(e.media) : ''}`).join('\n')}`;
 }
 
 // How many folders and videos each folder had last time, so its skeleton
@@ -303,6 +317,36 @@ const SortControl: React.FC<{ value: { key: SortKey; dir: SortDir }; onChange: (
   );
 };
 
+/* ---------- Kinds of files ---------- */
+
+/** 视频 / 图片 / 音频: each switched on or off by itself. */
+const TypeFilter: React.FC<{ value: MediaClass[]; onToggle: (c: MediaClass) => void }> = ({ value, onToggle }) => {
+  const tr = useT();
+  return (
+    <div className="type-filter app-no-drag flex h-[30px] items-center gap-0.5 rounded-full p-[3px]" style={{ background: 'var(--ctl-base)' }} role="group" aria-label={tr('browser.types.title')}>
+      {CLASSES.map((c) => {
+        const on = value.includes(c.id);
+        return (
+          <button
+            key={c.id}
+            type="button"
+            aria-pressed={on}
+            aria-label={tr(c.label)}
+            data-tip={tr(on ? 'browser.types.hide' : 'browser.types.show', { what: tr(c.label) })}
+            data-tip-side="bottom"
+            data-kubai-trigger
+            data-on={on || undefined}
+            onClick={() => onToggle(c.id)}
+            className="ease-ui flex h-6 w-[30px] items-center justify-center rounded-full"
+          >
+            <Icon name={c.icon} size={14} />
+          </button>
+        );
+      })}
+    </div>
+  );
+};
+
 /* ---------- Breadcrumbs ---------- */
 
 /**
@@ -426,7 +470,7 @@ const Breadcrumbs: React.FC<{
 
 export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: string; initialPath?: string; onEditServer: (s: MountServer) => void }> = ({ kind, targetId, initialPath = '/', onEditServer }) => {
   const tr = useT();
-  const { servers, shortcuts, listDirectory, isDesktop, media, removeShortcut, toggleHomeFolder, isHomeFolder, togglePin, isPinned, settings, updateSettings } = useApp();
+  const { servers, shortcuts, listDirectory, isDesktop, gatewayBase, media, removeShortcut, toggleHomeFolder, isHomeFolder, togglePin, isPinned, settings, updateSettings } = useApp();
   const menu = useContextMenu();
   const menus = useItemMenus();
   const server = kind === 'server' ? servers.find((s) => s.id === targetId) : undefined;
@@ -451,6 +495,12 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
     setSortState({ at: sortKey, v: s });
     saveSort(sortKey, s);
   };
+  const [classes, setClasses] = useState<MediaClass[]>(loadClasses);
+  const chooseClasses = (next: MediaClass[]) => {
+    setClasses(next);
+    localStorage.setItem('mpg.browser.types', next.join(','));
+  };
+  const toggleClass = (c: MediaClass) => chooseClasses(ALL_CLASSES.filter((x) => (x === c) !== classes.includes(x)));
   const [detail, setDetail] = useState<MediaItem | null>(null);
   const [limit, setLimit] = useState(120);
   const sentinel = useRef<HTMLDivElement | null>(null);
@@ -614,7 +664,7 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
 
   // Remember this folder's shape for its skeleton next time.
   const shapeOf = listing && shownPath !== null && !loading ? `${kind}:${targetId}:${shownPath}` : '';
-  const { folders, files } = useMemo(() => {
+  const { folders, files, images, hidden } = useMemo(() => {
     const entries = listing?.entries ?? [];
     const sign = sort.dir === 'asc' ? 1 : -1;
     const cmp = (a: DirEntry, b: DirEntry) => {
@@ -625,8 +675,13 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
       return r * sign;
     };
     const isFolder = (e: DirEntry) => !e.media;
-    return { folders: entries.filter(isFolder).sort(cmp), files: entries.filter((e) => !isFolder(e)).sort(cmp) };
-  }, [listing, sort]);
+    const shows = (e: DirEntry) => isMediaServer || classes.includes(mediaClass(e.media!));
+    const all = entries.filter((e) => !isFolder(e));
+    const pictures = listing?.images ?? [];
+    const thumb = (e: DirEntry) => (gatewayBase ? `${gatewayBase}/thumb/image?server=${encodeURIComponent(e.media!.serverId)}&path=${encodeURIComponent(e.media!.path)}` : undefined);
+    const shown = { files: all.filter(shows).sort(cmp), images: pictures.filter(shows).sort(cmp).map((e) => ({ ...e, media: { ...e.media!, posterUrl: thumb(e) } })) };
+    return { folders: entries.filter(isFolder).sort(cmp), ...shown, hidden: all.length + pictures.length - shown.files.length - shown.images.length };
+  }, [listing, sort, classes, isMediaServer, gatewayBase]);
   useEffect(() => {
     if (shapeOf) saveShape(shapeOf, wall ? [folders.length, files.length, 1] : [folders.length, files.length]);
   }, [shapeOf, folders.length, files.length, wall]);
@@ -638,8 +693,8 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
   // The folder's files, in its order: previous / next file of what plays from here.
   // (A show's page registers its own while it is open.)
   useEffect(() => {
-    if (!folderShow) registerFolderItems(files.map((f) => f.media!).filter(Boolean));
-  }, [files, folderShow]);
+    if (!folderShow) registerFolderItems([...files, ...images].map((f) => f.media!).filter(Boolean));
+  }, [files, images, folderShow]);
   const metaList = useMetaList(shownMedia);
   const metasRef = useRef<(MetaView | null)[]>([]);
   if (metaList.length !== metasRef.current.length || metaList.some((m, i) => m !== metasRef.current[i])) metasRef.current = metaList;
@@ -698,6 +753,7 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
         { label: tr('browser.sortAsc'), checked: sort.dir === 'asc', onSelect: () => setSort({ ...sort, dir: 'asc' }) },
         { label: tr('browser.sortDesc'), checked: sort.dir === 'desc', onSelect: () => setSort({ ...sort, dir: 'desc' }) },
       ] },
+      ...(isMediaServer ? [] : [{ type: 'sub' as const, label: tr('browser.types.title'), icon: 'eye' as const, items: CLASSES.map((c) => ({ label: tr(c.label), checked: classes.includes(c.id), onSelect: () => toggleClass(c.id) })) }]),
       { label: tr('common.refresh'), icon: 'rotate-cw', kbd: 'F5', onSelect: refresh },
       { type: 'sep' },
       { label: pinned ? tr('browser.unpinThisFolder') : tr('browser.pinThisFolder'), icon: pinned ? 'pin-off' : 'pin', onSelect: () => togglePin({ kind, serverId: targetId, path, name: here }) },
@@ -749,6 +805,9 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
   const tileFolders = view === 'list' ? [] : folders.filter((f) => !posterFolders.includes(f) && !libraryFolders.includes(f) && !(wallFolders.length && f.kind === 'folder'));
   // A wall of many folders grows as it is scrolled, before the files after it.
   const wallMore = wallFolders.length > limit;
+  // The pictures come after the last of the files.
+  const picturesNow = wallMore || files.length > limit ? [] : images.slice(0, limit);
+  const songs = files.filter((f) => mediaClass(f.media!) === 'audio').length;
 
   const toolbar = (
     <div className="flex flex-wrap items-center gap-2">
@@ -766,7 +825,9 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
             </span>
           )
         }
-      />        <SortControl value={sort} onChange={setSort} />
+      />
+      {!isMediaServer && <TypeFilter value={classes} onToggle={toggleClass} />}
+      <SortControl value={sort} onChange={setSort} />
       <Segmented<ViewMode>
         size="sm"
         value={view}
@@ -836,7 +897,13 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
           )
         ) : (loading && !listing) || switching ? (
           firstSlow || switching ? <BrowseSkeleton view={view} shape={loadShapes()[`${kind}:${targetId}:${path}`]} /> : <div className="min-h-[240px]" />
-        ) : folders.length === 0 && files.length === 0 ? (
+        ) : folders.length === 0 && files.length === 0 && images.length === 0 && hidden > 0 ? (
+          <EmptyState icon="eye-off" title={tr('browser.types.allHidden')} description={tr('browser.types.allHiddenDesc', { count: hidden })}>
+            <Button variant="primary" onClick={() => chooseClasses(ALL_CLASSES)}>
+              {tr('browser.types.showAll')}
+            </Button>
+          </EmptyState>
+        ) : folders.length === 0 && files.length === 0 && images.length === 0 ? (
           <EmptyState icon="folder-open" title={tr('browser.emptyTitle')} description={tr('browser.emptyDesc')} />
         ) : view === 'list' ? (
           <div className="card p-1.5">
@@ -861,7 +928,10 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
                 />
               );
             })}
-            {files.length > limit && <div ref={sentinel} className="h-10" />}
+            {picturesNow.map((e, i) => (
+              <PictureRow key={e.path} entry={e} index={i + folders.length + files.length} />
+            ))}
+            {(files.length > limit || images.length > limit) && <div ref={sentinel} className="h-10" />}
           </div>
         ) : (
           <div className="space-y-6">
@@ -887,9 +957,9 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
             )}
             {(posterFolders.length > 0 || wallFolders.length > 0 || files.length > 0) && (
               <section>
-                {(tileFolders.length > 0 || posterFolders.length > 0) && files.length > 0 && (
+                {(tileFolders.length > 0 || posterFolders.length > 0 || images.length > 0) && files.length > 0 && (
                   <div className="t-xs mb-2.5 font-semibold tracking-[0.03em]" style={{ color: 'var(--ink-3)' }}>
-                    {tr('browser.videosHeading')}<span className="section-count">{files.length}</span>
+                    {tr(songs === 0 ? 'browser.videosHeading' : songs === files.length ? 'browser.musicHeading' : 'browser.mixedHeading')}<span className="section-count">{files.length}</span>
                   </div>
                 )}
                 {view === 'poster' ? (
@@ -923,6 +993,18 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
                   </div>
                 )}
                 {(files.length > limit || wallMore) && <div ref={sentinel} className="h-10" />}
+              </section>
+            )}
+            {picturesNow.length > 0 && (
+              <section>
+                {(folders.length > 0 || files.length > 0) && (
+                  <div className="t-xs mb-2.5 font-semibold tracking-[0.03em]" style={{ color: 'var(--ink-3)' }}>
+                    {tr('browser.picturesHeading')}
+                    <span className="section-count">{images.length}</span>
+                  </div>
+                )}
+                <PictureGrid items={picturesNow} names={view === 'icon'} from={Math.min(files.length, 12)} />
+                {images.length > limit && <div ref={sentinel} className="h-10" />}
               </section>
             )}
           </div>

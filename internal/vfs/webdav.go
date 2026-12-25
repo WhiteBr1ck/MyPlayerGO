@@ -233,7 +233,7 @@ func listWebDAV(srv store.MountServer, gatewayBase, p string) ([]Entry, error) {
 			continue
 		}
 		ext := strings.ToLower(path.Ext(name))
-		if !videoExts[ext] && !audioExts[ext] {
+		if !listedExt(ext) {
 			continue
 		}
 		size, _ := strconv.ParseInt(strings.TrimSpace(prop.ContentLength), 10, 64)

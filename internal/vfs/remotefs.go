@@ -559,7 +559,7 @@ func listRFS(srv store.MountServer, gatewayBase, p string) ([]Entry, error) {
 			continue
 		}
 		ext := strings.ToLower(path.Ext(name))
-		if !videoExts[ext] && !audioExts[ext] {
+		if !listedExt(ext) {
 			continue
 		}
 		m := BuildMediaItemFromPath(RemoteAddress(srv, conn), name, fi.Size(), srv.ID, "", RemoteStreamURL(gatewayBase, srv, conn), false)

@@ -76,7 +76,7 @@ func (a *AppAPI) skipPrefs() SkipPrefs {
 func (a *AppAPI) skipObserve(s mpv.LiveSnapshot) {
 	sv := a.skipper()
 	path := s.Path
-	if !s.Running || s.Live || s.Audio || s.DiscMenuMode || s.Error != "" {
+	if !s.Running || s.Live || s.Audio || s.Image || s.DiscMenuMode || s.Error != "" {
 		path = ""
 	}
 	ready := path != "" && !s.Loading && s.Duration > 0

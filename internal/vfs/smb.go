@@ -303,7 +303,7 @@ func listSMB(srv store.MountServer, gatewayBase, p string) ([]Entry, error) {
 			continue
 		}
 		ext := strings.ToLower(path.Ext(name))
-		if !videoExts[ext] && !audioExts[ext] {
+		if !listedExt(ext) {
 			continue
 		}
 		stream := fmt.Sprintf("%s/stream/smb/%s?path=%s", gatewayBase, url.PathEscape(srv.ID), url.QueryEscape(share+"/"+inShare))

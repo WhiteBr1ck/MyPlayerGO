@@ -60,7 +60,7 @@ func (a *AppAPI) sideSubtitles(req mpv.PlayRequest) []string {
 		return nil
 	}
 	srv, ok := a.serverByID(req.ServerID)
-	if !ok || !sideSubsProtocol(srv) || req.Path == req.DisplayPath || vfs.IsAudioFile(req.DisplayPath) {
+	if !ok || !sideSubsProtocol(srv) || req.Path == req.DisplayPath || vfs.IsAudioFile(req.DisplayPath) || vfs.IsImageFile(req.DisplayPath) {
 		return nil
 	}
 	dir, name := vfs.ParentAddress(req.DisplayPath)

@@ -782,8 +782,9 @@ func (a *AppAPI) onMpvState(s mpv.LiveSnapshot, fast bool) {
 	ps := a.playerShell()
 	ps.mu.Lock()
 	host := ps.host
-	// A music file has no picture: the page's turntable shows instead.
-	want := s.Running && !s.Loading && s.Error == "" && !s.Audio
+	// A music file has no picture: the page's turntable shows instead. From
+	// one picture to the next the last one stays until the new one is there.
+	want := s.Running && (!s.Loading || s.Image && ps.showVideo) && s.Error == "" && !s.Audio
 	changed := want != ps.showVideo
 	ps.showVideo = want
 	ps.mu.Unlock()
@@ -804,7 +805,7 @@ func (a *AppAPI) onMpvState(s mpv.LiveSnapshot, fast bool) {
 	a.dmObserve(s) // 弹幕 (danmaku.go)
 
 	// Prepare the scrub preview once the file plays.
-	if !s.Loading && s.Duration > 0 && s.Path != "" && !s.Audio && !s.Live {
+	if !s.Loading && s.Duration > 0 && s.Path != "" && !s.Audio && !s.Image && !s.Live {
 		ps.mu.Lock()
 		warm := ps.warmed != s.Path
 		ps.warmed = s.Path
@@ -855,7 +856,7 @@ func (a *AppAPI) recordHistory(req mpv.PlayRequest, pos, dur float64, broadcast 
 	}
 	// A live channel has no position to resume: its recent list lives in
 	// package iptv (recorded when it starts).
-	if req.Live {
+	if req.Live || vfs.IsImageFile(req.Path) {
 		return
 	}
 	if t := musicTitle(req.Path); t != "" {
@@ -967,6 +968,8 @@ func (a *AppAPI) playMedia(req mpv.PlayRequest, list []PlaylistItem, listed bool
 	req.SubFiles = append(own, a.sideSubtitles(req)...)
 	if vfs.IsAudioFile(req.DisplayPath) && (req.Title == "" || req.Title == fileOf(req.DisplayPath)) {
 		req.Title = vfs.AudioTitle(fileOf(req.DisplayPath))
+	} else if vfs.IsImageFile(req.DisplayPath) {
+		req.Title = fileOf(req.DisplayPath)
 	} else if req.Title == "" || req.Title == filepath.Base(req.DisplayPath) {
 		req.Title = vfs.PrettyTitle(filepath.Base(req.DisplayPath))
 	}
@@ -975,12 +978,16 @@ func (a *AppAPI) playMedia(req mpv.PlayRequest, list []PlaylistItem, listed bool
 		return mpv.LiveSnapshot{}, err
 	}
 	a.saveProgress(true)
+	was := withAudio(a.mpv.Snapshot())
 	ps := a.playerShell()
 	ps.mu.Lock()
-	ps.showVideo = false
+	turning := ps.showVideo && was.Running && was.Image && vfs.IsImageFile(req.DisplayPath)
+	ps.showVideo = turning
 	ps.lastSaved = time.Now()
 	ps.mu.Unlock()
-	host.Hide()
+	if !turning {
+		host.Hide()
+	}
 	snap, err := a.mpv.Launch(req, host.HWND())
 	if err == nil && isAudioSnapshot(snap) {
 		// Read the tags and cover while mpv opens the file.
@@ -1299,7 +1306,7 @@ func (a *AppAPI) PlayerThumbnail(sec float64) (string, error) {
 	mode := a.store.Snapshot().Settings.ScrubPreview
 	path := a.mpv.CurrentRequest().Path
 	remote := strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") || strings.HasPrefix(path, `\\`)
-	if mode == "off" || (mode != "on" && remote) || vfs.IsAudioFile(path) {
+	if mode == "off" || (mode != "on" && remote) || vfs.IsAudioFile(path) || vfs.IsImageFile(path) {
 		return "", nil
 	}
 	img, err := a.mpv.Thumbnail(sec)
@@ -1428,7 +1435,7 @@ func (a *AppAPI) PlayerPreviewEnabled() bool {
 	mode := a.store.Snapshot().Settings.ScrubPreview
 	path := a.mpv.CurrentRequest().Path
 	remote := strings.HasPrefix(path, "http://") || strings.HasPrefix(path, "https://") || strings.HasPrefix(path, `\\`)
-	if vfs.IsAudioFile(path) {
+	if vfs.IsAudioFile(path) || vfs.IsImageFile(path) {
 		return false
 	}
 	return mode == "on" || (mode != "off" && !remote && path != "")

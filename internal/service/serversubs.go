@@ -61,7 +61,7 @@ func (a *AppAPI) addServerSubs(req mpv.PlayRequest, stream string, picked bool) 
 			break
 		}
 	}
-	if s.Audio {
+	if s.Audio || s.Image {
 		return
 	}
 	first := s.SubID

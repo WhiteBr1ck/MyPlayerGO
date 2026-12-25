@@ -18,7 +18,7 @@ export type ProtocolType = 'SMB' | 'WebDAV' | 'NFS' | 'SFTP' | 'FTP' | 'Jellyfin
 
 export type HdrFormat = 'DV P7 FEL' | 'DV P8.1' | 'DV P5' | 'HDR10' | 'SDR';
 export type ContainerType = 'BDMV' | 'ISO' | 'MKV' | 'MP4' | 'FILE';
-export type MediaKind = 'movie' | 'series' | 'anime' | 'music';
+export type MediaKind = 'movie' | 'series' | 'anime' | 'music' | 'image';
 
 export interface MediaTrack {
   id: string;
@@ -248,6 +248,8 @@ export interface DirListing {
   /** Breadcrumb trail from the root to path. */
   crumbs: { name: string; path: string }[];
   entries: DirEntry[];
+  /** The pictures in it that aren't some film's artwork. */
+  images?: DirEntry[];
 }
 
 /** A folder pinned to the sidebar. */
@@ -1077,6 +1079,10 @@ export interface MpvLiveSnapshot {
   hasBlurayMenu: boolean;
   discMenuMode?: boolean;
   discMenuActive?: boolean;
+  /** A picture, how far the file itself is turned (degrees) and how far the user turned it (quarter turns). */
+  image?: boolean;
+  videoRotate?: number;
+  imageTurn?: number;
   /** The menu's feature is being handed over to direct playback. */
   discHandoff?: boolean;
   /** This direct playback came from the disc's menu. */

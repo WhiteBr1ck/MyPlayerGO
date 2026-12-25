@@ -30,6 +30,7 @@ export interface PlaylistState {
   next: PlaylistItem[];
   playing?: PlaylistItem;
   audio: boolean;
+  image?: boolean;
   loading?: boolean;
   hasPrev: boolean;
   hasNext: boolean;

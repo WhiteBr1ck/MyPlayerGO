@@ -19,9 +19,10 @@ var enUS = map[string]string{
 
 	// File / folder dialogs
 	"dialog.openMedia.title":       "Open Video, Music, or Blu-ray ISO",
-	"dialog.openMedia.filterAll":   "Video, Music & Blu-ray Images",
+	"dialog.openMedia.filterAll":   "Video, Music, Pictures & Blu-ray Images",
 	"dialog.openMedia.filterVideo": "Video & Blu-ray Images",
 	"dialog.openMedia.filterMusic": "Music",
+	"dialog.openMedia.filterImage": "Pictures",
 	"dialog.openMedia.filterAny":   "All Files",
 	"dialog.openFolder.title":      "Select Folder",
 	"dialog.openSub.title":         "Select External Subtitle File",

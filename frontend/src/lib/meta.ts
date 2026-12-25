@@ -46,11 +46,15 @@ export function metaKey(item: Pick<MediaItem, 'serverId' | 'path'>): string {
   return `${item.serverId}|${item.path}`;
 }
 
+/** The pictures the player shows (Go: vfs.IsImageFile). */
+export const IMAGE = /\.(jpe?g|jfif|png|webp|avif|heic|heif|hif|jxl|gif|bmp|tiff?|psd|exr|hdr|tga|dds|jp2|qoi)$/i;
+
 /** Whether a file is scraped (files on shares, WebDAV or this PC, not
  * media-server items or URL streams). */
 export function scrapable(item: MediaItem): boolean {
   if (!item.isRealFile || item.remoteId || !item.path) return false;
-  // Films and episodes only: a song is never matched against TMDB.
+  // Films and episodes only: a song or a picture is never matched against TMDB.
+  if (item.kind === 'image' || IMAGE.test(item.path.split('?')[0])) return false;
   if (item.kind === 'music' || /\.(mp3|flac|m4a|aac|alac|wav|aiff?|ape|ogg|oga|opus|wma|dsf|dff|wv)$/i.test(item.path.split('?')[0])) return false;
   return !/^https?:/i.test(item.path) || /\/stream\/webdav\//.test(item.streamUrl ?? '');
 }

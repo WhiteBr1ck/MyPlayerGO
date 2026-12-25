@@ -15,7 +15,7 @@ import (
 type Entry struct {
 	Name       string     `json:"name"`
 	Path       string     `json:"path"`
-	Kind       string     `json:"kind"` // folder share library series season video disc
+	Kind       string     `json:"kind"` // folder share library series season video audio disc image
 	Size       int64      `json:"size"`
 	ModTime    int64      `json:"modTime"`
 	PosterURL  string     `json:"posterUrl,omitempty"`
@@ -36,6 +36,8 @@ type Listing struct {
 	Title    string  `json:"title"`
 	Crumbs   []Crumb `json:"crumbs"`
 	Entries  []Entry `json:"entries"`
+	// Images are the pictures in the folder that aren't some film's artwork.
+	Images []Entry `json:"images,omitempty"`
 }
 
 func joinPath(dir, name string) string {
@@ -48,6 +50,9 @@ func kindForExt(ext string) string {
 	}
 	if audioExts[ext] {
 		return "audio"
+	}
+	if imageExts[ext] {
+		return "image"
 	}
 	return "video"
 }
@@ -100,11 +105,12 @@ func ListDir(srv store.MountServer, gatewayBase, p string) (Listing, error) {
 	if !IsMediaServer(srv.Protocol) {
 		sortEntries(entries)
 	}
+	entries, images := splitImages(entries)
 	if entries == nil {
 		entries = []Entry{}
 	}
 	title := crumbs[len(crumbs)-1].Name
-	return Listing{ServerID: srv.ID, Path: p, Title: title, Crumbs: crumbs, Entries: entries}, nil
+	return Listing{ServerID: srv.ID, Path: p, Title: title, Crumbs: crumbs, Entries: entries, Images: images}, nil
 }
 
 // LibraryRoots are the folders of a server the user added to the home page.
@@ -221,7 +227,7 @@ func scanRoot(srv store.MountServer, gatewayBase, root string, limit int) ([]Med
 			}
 			continue
 		}
-		for _, e := range entries {
+		for _, e := range withoutImages(entries) {
 			if e.Media != nil {
 				m := *e.Media
 				if m.ModTime == 0 {

@@ -115,18 +115,30 @@ export function useItemMenus() {
       ...(scrapable(item) ? scrapeEntries(item) : []),
       { type: 'sep' },
       { label: t('menus.copyPath'), icon: 'copy', onSelect: () => copy(readablePath(item.path)) },
-      ...(local
-        ? [
-            {
-              label: t(isMacOS() ? 'menus.revealInFinder' : isLinux() ? 'menus.revealInFileManager' : 'menus.revealInExplorer'),
-              icon: 'folder-open' as const,
-              onSelect: () => void desktopBridge.revealInExplorer(item.path).catch((e) => showToast(errorMessage(e))),
-            },
-          ]
-        : []),
+      ...revealEntry(item),
       ...(extra.length ? [{ type: 'sep' } as MenuEntry, ...extra] : []),
     ];
   };
+
+  const revealEntry = (item: MediaItem): MenuEntry[] =>
+    isLocalPath(item.path, item.serverId)
+      ? [
+          {
+            label: t(isMacOS() ? 'menus.revealInFinder' : isLinux() ? 'menus.revealInFileManager' : 'menus.revealInExplorer'),
+            icon: 'folder-open',
+            onSelect: () => void desktopBridge.revealInExplorer(item.path).catch((e) => showToast(errorMessage(e))),
+          },
+        ]
+      : [];
+
+  /** A picture's menu. */
+  const picture = (item: MediaItem): MenuEntry[] => [
+    { label: t('common.open'), icon: 'image', onSelect: () => playItem(item) },
+    ...(canDownload(item, servers) ? downloads.itemEntries(item, () => requestFromItem(item)) : []),
+    { type: 'sep' },
+    { label: t('menus.copyPath'), icon: 'copy', onSelect: () => copy(readablePath(item.path)) },
+    ...revealEntry(item),
+  ];
 
   const folder = (target: FolderTarget, extra: MenuEntry[] = []): MenuEntry[] => {
     const pinned = isPinned(target.kind, target.serverId, target.path);
@@ -179,5 +191,5 @@ export function useItemMenus() {
     { label: t('menus.removeServer'), icon: 'trash', danger: true, onSelect: opts.onDelete },
   ];
 
-  return { media, folder, filmFolder, server };
+  return { media, picture, folder, filmFolder, server };
 }
