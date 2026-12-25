@@ -82,7 +82,7 @@
     </td>
     <td>
       <img src="docs/images/card-settings-light.png" alt="Light theme and settings" width="100%" />
-      <p>Light, Dark, and System themes with custom accent colors; 10 settings categories with cross-category search and per-section reset.</p>
+      <p>Light, Dark, and System themes with custom accent colors; 12 settings categories with cross-category search and per-section reset.</p>
     </td>
   </tr>
   <tr>
@@ -231,14 +231,17 @@ The library, network shares, media servers, scraping, subtitles, danmaku, downlo
 | HDR analysis | Yes | Yes | Yes | – |
 | RTX Super Resolution / RTX HDR, Intel super resolution | Yes | – | – | – |
 | NVIDIA AI frame interpolation | RTX 40 / 50 series | – | – | – |
+| Interpolation on any GPU | About 2x or 4x | Up to the refresh rate | Up to the refresh rate | – |
 | Audio passthrough | AC3, E-AC3, DTS, DTS-HD, TrueHD | AC3, E-AC3, DTS | AC3, E-AC3, DTS, DTS-HD, TrueHD | –, E-AC3 Atmos goes out through the system |
 | Blu-ray menus | Yes | Yes | Yes | – |
 | Cloud drives | Yes | Yes | Yes | – |
 | Automatic subtitle sync | Yes | Yes | Yes | – |
 | Live subtitles | Yes | Yes | Yes | – |
-| Picture viewer | Yes, JPEG XR too | Yes | Yes | – |
-| Stills, hover preview | Yes | Yes | Yes | – |
-| Interface languages | Simplified and Traditional Chinese, English | As on Windows | As on Windows | Simplified Chinese, English |
+| Picture viewer | Yes, JPEG XR too | Yes | Yes | Yes |
+| Stills | Yes | Yes | Yes | Yes |
+| Hover preview | Yes | Yes | Yes | – |
+| Keep on top | Yes | Yes | – | – |
+| Interface languages | Simplified and Traditional Chinese, English | As on Windows | As on Windows | As on Windows |
 | Volume leveling, A-B loop | Yes | Yes | Yes | – |
 | Custom shortcuts | Yes | Yes | Yes | – |
 | AI integration | Yes | Yes | Yes | – |
@@ -300,31 +303,25 @@ The full guides are in the **[documentation](https://myplayergo.whitebr1ck.com/e
 
 ## Changelog
 
-### v0.2.0
+### v0.2.1
 
 **Features**
-- **Live subtitles** New extension: writes subtitles from the dialogue on your computer, in Mandarin, Cantonese, English, Japanese and Korean, and translates them if you like
-- **Pictures** Open pictures from any folder, with zoom, rotation, previous and next, and HDR
-- **Lyrics** Scrolling lyrics on the music screen, looked up online when a song has none
-- **Music screen** Two looks: record player or cover
-- **Stills** Film pages show stills; open one to leaf through them
-- **Hover preview** Rest the pointer on a film for a silent clip; off by default
-- **Traditional Chinese** Interface, installer and film information
-- **Network proxy** The system's, your own, or none
-- **Audio device** Choose it in Settings; it is remembered together with passthrough
-- **Speed** Up to 4x (contributed by kanalia7355)
+- **Player** Keep the window on top from the top right corner (T, except on Linux); step to the previous or next frame (`,` and `.`)
+- **Home & Sidebar** A settings page of its own: move or hide sidebar entries, and hide Recently Played on the welcome page
+- **Cloud drives** Choose a start folder: only it is shown and scraped
+- **Access limits** Set the request rate, parallel requests and how often new films are looked for on cloud drives and WebDAV, so drives restrict you less often
+- **iOS** Adds Traditional Chinese, pictures, lyrics and stills
 
 **Improvements & Fixes**
-- **Extension downloads** Go on after a broken connection, switch routes when GitHub is slow, can be cancelled, or installed from a file
-- **Home** Posters can be laid out in full
-- **Player glass** Has a switch of its own, off by default to spare the graphics card
-- **System media controls** Show the app's name and icon on Windows, with previous, next and seeking
-- **Scraping** A re-scrape uses the title you give and reads TMDB ids in paths (contributed by sep-zxy)
-- **Scraping** Episodes in renamed folders are recognized
-- **Emby** Fixed an empty list under Continue Watching (contributed by sep-zxy)
-- **Mac** Smoother scrolling
-- **Linux** Chinese subtitles no longer appear in Japanese letter shapes
-- **iOS** FTP folders open again after a change of network; the other new features aren't in the iOS version yet
+- **SMB** Fixed playback at a few MB/s with constant stutter on some NAS
+- **SMB** Browsing folders during playback no longer fails; servers that require signing are read faster
+- **Speed test** Reads the way playback does, for a truer result
+- **Library** Going back returns to where you were, without reloading
+- **Watch progress** Also shown on the cards of films in folders
+- **Progress bar** Fixed stuck drags, jumps in the next film, and a broken look with many chapters
+- **Interpolation on any GPU** Makes about 2x the frames, or 4x, instead of filling the display's refresh rate (Windows)
+- **Emby / Jellyfin** Playback is reported from the start; fixes missing history on some servers
+- **Cloud drives** Films are no longer opened in the background for the HDR mark on their cards
 
 ---
 
