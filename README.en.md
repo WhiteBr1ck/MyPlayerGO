@@ -318,7 +318,7 @@ The full guides are in the **[documentation](https://myplayergo.whitebr1ck.com/e
 - **Extension downloads** Go on after a broken connection, switch routes when GitHub is slow, can be cancelled, or installed from a file
 - **Home** Posters can be laid out in full
 - **Player glass** Has a switch of its own, off by default to spare the graphics card
-- **System media controls** Previous, next and seeking; the app's name and icon on Windows; now on the Mac too
+- **System media controls** Show the app's name and icon on Windows, with previous, next and seeking
 - **Scraping** A re-scrape uses the title you give and reads TMDB ids in paths (contributed by sep-zxy)
 - **Scraping** Episodes in renamed folders are recognized
 - **Emby** Fixed an empty list under Continue Watching (contributed by sep-zxy)
