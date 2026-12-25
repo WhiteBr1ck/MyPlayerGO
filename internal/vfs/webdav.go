@@ -159,6 +159,7 @@ func propfind(srv store.MountServer, target, depth string) (*davMultistatus, err
 	req.Header.Set("Depth", depth)
 	req.Header.Set("Content-Type", "application/xml; charset=utf-8")
 	davAuth(req, srv)
+	defer davEnter(srv)()
 	resp, err := clientFor(srv).Do(req)
 	if err != nil {
 		return nil, Humanize(err, EndpointOf(srv).Port)

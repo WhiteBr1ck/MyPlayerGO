@@ -334,6 +334,8 @@ type Root struct {
 	List func(path string) ([]Entry, error)
 	// Delay is the pause between two listings (politeness to a NAS).
 	Delay time.Duration
+	// Age is how long a crawl of it holds, when longer than Crawl's maxAge.
+	Age time.Duration
 }
 
 // Crawl limits.
@@ -397,7 +399,7 @@ func (x *Index) Crawl(ctx context.Context, roots []Root, maxAge time.Duration) {
 		x.mu.Lock()
 		last := x.src(r.Src).Crawled[root]
 		x.mu.Unlock()
-		if last > 0 && time.Since(time.UnixMilli(last)) < maxAge {
+		if last > 0 && maxAge > 0 && time.Since(time.UnixMilli(last)) < max(maxAge, r.Age) {
 			continue
 		}
 		if x.crawlRoot(ctx, r, root) {

@@ -56,6 +56,13 @@ type MountServer struct {
 	// page; empty means the configured root (or nothing, for an SMB server
 	// without a share, whose root is just a list of shares).
 	LibraryPaths []string `json:"libraryPaths,omitempty"`
+	// WebDAV and cloud drives: how many folder requests a second and at the
+	// same time (0: the app's choice, -1: no limit), and when the home
+	// folders are read again: "" (the app's choice), "start" (each launch),
+	// "12h", "24h", "7d" or "manual".
+	ReqRate     float64 `json:"reqRate,omitempty"`
+	ReqParallel int     `json:"reqParallel,omitempty"`
+	Rescan      string  `json:"rescan,omitempty"`
 	// NeedsLogin: the server came from the account's sync, which never
 	// carries credentials; the user still has to enter them on this PC.
 	NeedsLogin bool `json:"needsLogin,omitempty"`
@@ -315,6 +322,11 @@ type SoftwareSettings struct {
 	// HomeWrap lays the home's posters out downwards instead of in rows
 	// that scroll sideways.
 	HomeWrap bool `json:"homeWrap,omitempty"`
+	// HomeHide are the home styles not offered, SidebarHide the entries of
+	// the sidebar not shown, WelcomeRecentOff the welcome page without 最近播放.
+	HomeHide         []string `json:"homeHide,omitempty"`
+	SidebarHide      []string `json:"sidebarHide,omitempty"`
+	WelcomeRecentOff bool     `json:"welcomeRecentOff,omitempty"`
 	// 实时生成字幕: SpeechLang is what is spoken ("" to find out),
 	// SpeechTranslate has the lines translated as 字幕翻译 is set.
 	SpeechLang      string `json:"speechLang,omitempty"`

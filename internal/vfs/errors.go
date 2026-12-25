@@ -27,6 +27,8 @@ type UserError struct {
 	// missing: it words a "no such file or folder" error (IsNotFound
 	// still recognises it after the rewording).
 	missing bool
+	// status is the HTTP status it words, if any.
+	status int
 	// signIn: a cloud drive that has to be signed in to (NeedsSignIn).
 	signIn bool
 }
@@ -197,6 +199,12 @@ func statusSaid(resp *http.Response) string {
 }
 
 func httpStatusErr(code int, protocol string) *UserError {
+	e := httpStatusWords(code, protocol)
+	e.status = code
+	return e
+}
+
+func httpStatusWords(code int, protocol string) *UserError {
 	switch {
 	case code == 401:
 		return &UserError{Message: i18n.T("vfs.err.badCredentials"), Detail: fmt.Sprintf("HTTP %d", code)}

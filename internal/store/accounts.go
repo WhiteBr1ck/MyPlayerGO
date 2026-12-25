@@ -46,7 +46,7 @@ const (
 var settingScopes = map[string]Scope{
 	// Appearance and language: the person's.
 	"theme": ScopeAccount, "accent": ScopeAccount, "motion": ScopeAccount, "language": ScopeAccount,
-	"homeStyle": ScopeAccount, "homeWrap": ScopeAccount, "speechLang": ScopeAccount, "speechTranslate": ScopeAccount, "hiddenTips": ScopeAccount, "windowFrameMode": ScopeAccount,
+	"homeStyle": ScopeAccount, "homeWrap": ScopeAccount, "homeHide": ScopeAccount, "sidebarHide": ScopeAccount, "welcomeRecentOff": ScopeAccount, "speechLang": ScopeAccount, "speechTranslate": ScopeAccount, "hiddenTips": ScopeAccount, "windowFrameMode": ScopeAccount,
 	// How the window is drawn and what a slow GPU can afford: this PC's.
 	"windowMaterial": ScopeMachine, "blurOff": ScopeMachine, "playerGlass": ScopeMachine, "hoverPreview": ScopeMachine,
 	// Playback preferences.

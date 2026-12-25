@@ -240,6 +240,9 @@ func NormalizeServer(s store.MountServer) store.MountServer {
 	if !usesHTTP(s.Protocol) {
 		s.UserAgent = ""
 	}
+	if s.Protocol != "WebDAV" {
+		s.ReqRate, s.ReqParallel, s.Rescan = 0, 0, ""
+	}
 	if s.Protocol == "SMB" {
 		s.Path = strings.Trim(strings.ReplaceAll(s.Path, "\\", "/"), "/")
 	}

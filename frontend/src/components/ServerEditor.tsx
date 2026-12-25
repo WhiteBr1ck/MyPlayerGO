@@ -8,6 +8,7 @@ import { ServerLogo, ServerLogoTile } from './ServerLogo';
 import { PlexSignIn } from './PlexSignIn';
 import { DriveExtGate, DriveSignIn } from './DriveSignIn';
 import { DriveMark, DrivePicker, MoreDrives } from './DrivePicker';
+import { Select } from './ui/Select';
 import { driveKind, driveMeta, driveRoot, inSentence, startFolder } from '../lib/drives';
 import {
   PROTOCOLS,
@@ -57,6 +58,47 @@ function detectProtocol(raw: string): ServerProtocol | null {
 
 /** One tile for all the cloud drives; which one comes next. */
 const DRIVES_TILE = { id: 'drives', hue: '#1f6bff', get label() { return tr('drives.extName'); }, get blurb() { return tr('drives.tileHint'); } };
+
+/** How hard a WebDAV server or cloud drive is asked for its folders (vfs/davgate.go has the same defaults). */
+const AccessLimits: React.FC<{ draft: MountServer; drive: string | null; patch: (p: Partial<MountServer>) => void }> = ({ draft, drive, patch }) => {
+  const t = useT();
+  // The 115 drivers send two a second at most, whatever is set here.
+  const slow = Boolean(drive?.startsWith('115'));
+  const rate = (n: number) => (n < 0 ? t('servers.editor.noLimit') : n < 1 ? t('servers.editor.perTwoSec') : t('servers.editor.perSec', { n }));
+  const many = (n: number) => (n < 0 ? t('servers.editor.noLimit') : String(n));
+  const auto = (v: string) => t('servers.editor.autoIs', { v });
+  const rescans = { start: t('servers.editor.rescanStart'), '12h': t('servers.editor.rescan12h'), '24h': t('servers.editor.rescan24h'), '7d': t('servers.editor.rescan7d'), manual: t('servers.editor.rescanManual') };
+  const pick = (label: string, value: string, onChange: (v: string) => void, options: { value: string; label: string }[]) => (
+    <label className="block min-w-0">
+      <span className="field-label">{label}</span>
+      <Select ariaLabel={label} value={value} onChange={onChange} options={options} />
+    </label>
+  );
+  return (
+    <section className="space-y-3">
+      <span className="t-xs block font-semibold tracking-[0.03em]" style={{ color: 'var(--ink-3)' }}>
+        {t('servers.editor.sectionLimits')}
+      </span>
+      <div className="grid grid-cols-3 gap-2.5">
+        {pick(t('servers.editor.reqRate'), String(draft.reqRate ?? 0), (v) => patch({ reqRate: Number(v) }), [
+          { value: '0', label: auto(rate(slow ? 2 : drive ? 5 : -1)) },
+          ...(slow ? [1, 0.5] : [5, 2, 1, 0.5, -1]).map((n) => ({ value: String(n), label: rate(n) })),
+        ])}
+        {pick(t('servers.editor.reqParallel'), String(draft.reqParallel ?? 0), (v) => patch({ reqParallel: Number(v) }), [
+          { value: '0', label: auto(many(drive ? 2 : -1)) },
+          ...[1, 2, 4, -1].map((n) => ({ value: String(n), label: many(n) })),
+        ])}
+        {pick(t('servers.editor.rescan'), draft.rescan ?? '', (v) => patch({ rescan: v as MountServer['rescan'] }), [
+          { value: '', label: auto(drive ? rescans['12h'] : rescans.start) },
+          ...Object.entries(rescans).map(([value, label]) => ({ value, label })),
+        ])}
+      </div>
+      <span className="t-xs block" style={{ color: 'var(--ink-3)' }}>
+        {t('servers.editor.limitsHint')}
+      </span>
+    </section>
+  );
+};
 
 export const ServerEditor: React.FC<ServerEditorProps> = ({ open, server, onClose, protocols, onSaved }) => {
   const t = useT();
@@ -530,6 +572,8 @@ export const ServerEditor: React.FC<ServerEditorProps> = ({ open, server, onClos
 
       </>
       )}
+
+      {draft.protocol === 'WebDAV' && <AccessLimits draft={draft} drive={drive} patch={patch} />}
 
       {/* Display */}
       <section className="space-y-3">

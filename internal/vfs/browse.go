@@ -4,6 +4,7 @@ import (
 	"path"
 	"sort"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
@@ -199,7 +200,7 @@ func scanRoot(srv store.MountServer, gatewayBase, root string, limit int) ([]Med
 	var out []MediaItem
 	var gaps []ScanGap
 	var firstErr error
-	visited := 0
+	visited, refusedNow := 0, 0
 	for len(queue) > 0 && len(out) < limit && visited < 400 {
 		n := queue[0]
 		queue = queue[1:]
@@ -211,6 +212,13 @@ func scanRoot(srv store.MountServer, gatewayBase, root string, limit int) ([]Med
 			entries, err = listSMB(srv, gatewayBase, n.path)
 		case "WebDAV":
 			entries, err = listWebDAV(srv, gatewayBase, n.path)
+			if refused(srv, err) {
+				time.Sleep(davPause)
+				entries, err = listWebDAV(srv, gatewayBase, n.path)
+			}
+			if refusedNow++; !refused(srv, err) {
+				refusedNow = 0
+			}
 		case "NFS", "SFTP", "FTP":
 			entries, err = listRFS(srv, gatewayBase, n.path)
 		default:
@@ -224,6 +232,13 @@ func scanRoot(srv store.MountServer, gatewayBase, root string, limit int) ([]Med
 			}
 			if !IsNotFound(err) {
 				gaps = append(gaps, gap)
+			}
+			if refusedNow >= refusals {
+				// It wants to be left alone: the rest stays as it was.
+				for _, q := range queue {
+					gaps = append(gaps, ScanGap{Root: root, Dir: q.path})
+				}
+				break
 			}
 			continue
 		}

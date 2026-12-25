@@ -64,6 +64,10 @@ func (a *AppAPI) MediaFacts(serverID string, paths []string) map[string]vfs.Vide
 	facts.mu.Lock()
 	a.loadFactsLocked()
 	facts.mu.Unlock()
+	// A cloud drive's files aren't opened for a mark on a card: each one costs
+	// a request for its link.
+	srv, _ := a.serverByID(serverID)
+	closed := vfs.IsDrive(srv)
 	for _, p := range paths {
 		if len(out) > 400 {
 			break
@@ -76,6 +80,9 @@ func (a *AppAPI) MediaFacts(serverID string, paths []string) map[string]vfs.Vide
 			if f.Known {
 				out[p] = f
 			}
+			continue
+		}
+		if closed {
 			continue
 		}
 		wg.Add(1)

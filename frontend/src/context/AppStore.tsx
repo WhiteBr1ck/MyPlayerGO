@@ -562,7 +562,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     }
     try {
       setScanning(true);
-      const scanned = await desktopBridge.scanAllSources();
+      const scanned = await desktopBridge.rescanAllSources();
       setMedia(scanned || []);
       const fresh = await desktopBridge.getState();
       setServers(fresh.servers || []);

@@ -474,7 +474,7 @@ func (a *AppAPI) BrowseServer(serverID, _ string) ([]vfs.MediaItem, error) {
 		}
 		return []vfs.MediaItem{}, nil
 	}
-	items, err := vfs.Scan(srv, a.gateway.BaseURL, vfs.ScanLimit)
+	items, gaps, err := vfs.ScanGaps(srv, a.gateway.BaseURL, vfs.ScanLimit)
 	if err != nil {
 		a.markServer(serverID, err, -1, -1)
 		return []vfs.MediaItem{}, err
@@ -484,6 +484,9 @@ func (a *AppAPI) BrowseServer(serverID, _ string) ([]vfs.MediaItem, error) {
 		items = []vfs.MediaItem{}
 	}
 	tagShows(items)
+	if len(gaps) == 0 && srv.Protocol == "WebDAV" {
+		a.keepScan(srv, items)
+	}
 	return items, nil
 }
 
@@ -492,10 +495,11 @@ func (a *AppAPI) BrowseServer(serverID, _ string) ([]vfs.MediaItem, error) {
 // the launch check and the browser (a scan that asked nothing marked
 // unreachable servers online). What can't be read now stays as old, the
 // library as last indexed, had it: a server that is off keeps its films.
-func (a *AppAPI) listSingleServer(srv store.MountServer, old []vfs.MediaItem) []vfs.MediaItem {
+// whole: all of it was read, but for a folder or two.
+func (a *AppAPI) listSingleServer(srv store.MountServer, old []vfs.MediaItem) (found []vfs.MediaItem, whole bool) {
 	roots := vfs.LibraryRoots(srv)
 	if len(roots) == 0 {
-		return nil
+		return nil, false
 	}
 	items, gaps, err := vfs.ScanGaps(srv, a.gateway.BaseURL, vfs.ScanLimit)
 	if len(gaps) > 0 {
@@ -510,7 +514,7 @@ func (a *AppAPI) listSingleServer(srv store.MountServer, old []vfs.MediaItem) []
 		}
 	}
 	a.markServer(srv.ID, err, -1, len(items))
-	return items
+	return items, err == nil && len(gaps) < 3
 }
 
 // SaveSidebarOrder stores the order of the sidebar's pinned servers and
@@ -597,9 +601,16 @@ func (a *AppAPI) ScanFolder(folderPath, shortcutID string) ([]vfs.MediaItem, err
 	return items, nil
 }
 
-func (a *AppAPI) ScanAllSources() []vfs.MediaItem {
+func (a *AppAPI) ScanAllSources() []vfs.MediaItem { return a.scanSources(false) }
+
+// RescanAllSources is ScanAllSources for the user's own refresh: it also
+// reads the servers whose folders aren't due yet (Rescan).
+func (a *AppAPI) RescanAllSources() []vfs.MediaItem { return a.scanSources(true) }
+
+func (a *AppAPI) scanSources(byUser bool) []vfs.MediaItem {
 	st := a.store.Snapshot()
 	old := a.GetCachedLibrary()
+	known := a.scanNotes()
 	var all []vfs.MediaItem
 	for _, sc := range st.Shortcuts {
 		if (sc.SourceLabel == "本地" || sc.SourceLabel == "") && localPathHere(sc.Path) {
@@ -615,12 +626,20 @@ func (a *AppAPI) ScanAllSources() []vfs.MediaItem {
 	// Servers are scanned at the same time, so one offline NAS does not
 	// hold the others up.
 	results := make([][]vfs.MediaItem, len(st.Servers))
+	scanned := make([]scanNote, len(st.Servers))
 	var wg sync.WaitGroup
 	for i, srv := range st.Servers {
 		wg.Add(1)
 		go func(i int, srv store.MountServer) {
 			defer wg.Done()
-			results[i] = a.listSingleServer(srv, old)
+			if last := known[srv.ID]; !byUser && !rescanDue(srv, last, time.Now()) {
+				results[i], scanned[i] = ofServer(old, srv.ID), last
+				return
+			}
+			var whole bool
+			if results[i], whole = a.listSingleServer(srv, old); whole {
+				scanned[i] = noteScan(srv)
+			}
 		}(i, srv)
 	}
 	wg.Wait()
@@ -631,7 +650,13 @@ func (a *AppAPI) ScanAllSources() []vfs.MediaItem {
 	if all == nil {
 		all = []vfs.MediaItem{}
 	}
-	a.saveLibraryCache(all)
+	notes := map[string]scanNote{}
+	for i, n := range scanned {
+		if n.At > 0 {
+			notes[st.Servers[i].ID] = n
+		}
+	}
+	a.writeLibraryCache(all, notes)
 	return all
 }
 
@@ -642,14 +667,85 @@ type libraryCache struct {
 	Version int             `json:"version"`
 	Gateway string          `json:"gateway"`
 	Items   []vfs.MediaItem `json:"items"`
+	// Scanned is when each server's folders were last read as a whole.
+	Scanned map[string]scanNote `json:"scanned,omitempty"`
+}
+
+// scanNote is a server's last whole scan, and what was scanned.
+type scanNote struct {
+	At int64  `json:"at"`
+	Of string `json:"of"`
+}
+
+func scanOf(srv store.MountServer) string {
+	return strings.Join(append([]string{srv.Host, srv.Path}, srv.LibraryPaths...), "\n")
+}
+
+func noteScan(srv store.MountServer) scanNote {
+	return scanNote{At: time.Now().UnixMilli(), Of: scanOf(srv)}
+}
+
+// rescanDue says whether a launch reads srv's folders again.
+func rescanDue(srv store.MountServer, last scanNote, now time.Time) bool {
+	return last.At == 0 || last.Of != scanOf(srv) || now.Sub(time.UnixMilli(last.At)) >= rescanAge(srv)
+}
+
+// rescanAge is how old what is known of srv's folders may get (Rescan).
+func rescanAge(srv store.MountServer) time.Duration {
+	switch srv.Rescan {
+	case "start":
+		return 0
+	case "12h":
+		return 12 * time.Hour
+	case "24h":
+		return 24 * time.Hour
+	case "7d":
+		return 7 * 24 * time.Hour
+	case "manual":
+		return 100 * 365 * 24 * time.Hour
+	}
+	if vfs.IsDrive(srv) {
+		return 12 * time.Hour
+	}
+	return 0
+}
+
+func ofServer(items []vfs.MediaItem, id string) []vfs.MediaItem {
+	var out []vfs.MediaItem
+	for _, m := range items {
+		if m.ServerID == id {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+func (a *AppAPI) scanNotes() map[string]scanNote {
+	var c libraryCache
+	if raw, err := os.ReadFile(a.libraryCachePath()); err == nil {
+		_ = json.Unmarshal(raw, &c)
+	}
+	if c.Scanned == nil || c.Version != libraryCacheVersion {
+		return map[string]scanNote{}
+	}
+	return c.Scanned
+}
+
+// keepScan puts a scan of one server into the library kept for the next
+// launch, which may not read the server again.
+func (a *AppAPI) keepScan(srv store.MountServer, items []vfs.MediaItem) {
+	kept := slices.DeleteFunc(a.GetCachedLibrary(), func(m vfs.MediaItem) bool { return m.ServerID == srv.ID })
+	notes := a.scanNotes()
+	notes[srv.ID] = noteScan(srv)
+	a.writeLibraryCache(append(kept, items...), notes)
 }
 
 func (a *AppAPI) libraryCachePath() string {
 	return filepath.Join(a.store.AccountDir(), "library-cache.json")
 }
 
-func (a *AppAPI) saveLibraryCache(items []vfs.MediaItem) {
-	raw, err := json.Marshal(libraryCache{Version: libraryCacheVersion, Gateway: a.gateway.BaseURL, Items: items})
+func (a *AppAPI) writeLibraryCache(items []vfs.MediaItem, scanned map[string]scanNote) {
+	raw, err := json.Marshal(libraryCache{Version: libraryCacheVersion, Gateway: a.gateway.BaseURL, Items: items, Scanned: scanned})
 	if err == nil {
 		_ = os.WriteFile(a.libraryCachePath(), raw, 0o644)
 	}

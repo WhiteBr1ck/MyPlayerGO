@@ -505,6 +505,7 @@ export const desktopBridge = {
   clearFrameThumbs: () => rpc<void>('ClearFrameThumbs'),
   scanFolder: (folderPath: string, shortcutId: string) => rpc<MediaItem[]>('ScanFolder', folderPath, shortcutId),
   scanAllSources: () => rpc<MediaItem[]>('ScanAllSources'),
+  rescanAllSources: () => rpc<MediaItem[]>('RescanAllSources'),
   getCachedLibrary: () => rpc<MediaItem[]>('GetCachedLibrary'),
 
   addFontFolder: (folderPath: string) => rpc<FontFolder>('AddFontFolder', folderPath),

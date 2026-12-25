@@ -34,7 +34,7 @@ import { useItemMenus } from './menus';
 import { DownloadRing } from './DownloadControls';
 import { getDesktopPlatform, isLinux } from '../lib/bridge';
 import { downloadsSummary, useDownloadSelect } from '../lib/downloads';
-import type { MainNavId, MountServer } from '../types/app';
+import type { MainNavId, MountServer, SidebarEntry } from '../types/app';
 import logoDark from '../assets/brand/logo-dark.png';
 import logoLight from '../assets/brand/logo-light.png';
 import { isCloudAccount } from '../lib/syncLocation';
@@ -98,6 +98,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
     deleteServer,
     refreshServer,
     settings,
+    updateSettings,
+    showToast,
   } = useApp();
   const menu = useContextMenu();
   const menus = useItemMenus();
@@ -183,7 +185,8 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
   const collapsed = sidebarCollapsed;
   const isMac = getDesktopPlatform() === 'darwin';
 
-  const listActive = useGlideActive(listRef, shownNav === 'settings' ? null : shownNav, [collapsed, orderKey]);
+  const hidden = settings.sidebarHide ?? [];
+  const listActive = useGlideActive(listRef, shownNav === 'settings' ? null : shownNav, [collapsed, orderKey, hidden.join()]);
   const listHover = useGlideHover(listRef);
   const footActive = useGlideActive(footRef, shownNav === 'settings' ? 'settings' : null, [collapsed]);
   const footHover = useGlideHover(footRef);
@@ -235,6 +238,21 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
       </button>
     );
   };
+
+  /** One of the app's own entries, which the user may hide. */
+  const own = (id: SidebarEntry, label: string, icon: IconName, trailing?: React.ReactNode) =>
+    hidden.includes(id)
+      ? null
+      : item(id, label, icon, trailing, undefined, () => [
+          {
+            label: t('nav.hideEntry'),
+            icon: 'eye-off',
+            onSelect: () => {
+              updateSettings({ sidebarHide: [...hidden, id] });
+              showToast(t('nav.hiddenEntry', { name: label }));
+            },
+          },
+        ]);
 
   const count = (n: number) =>
     n > 0 ? (
@@ -315,11 +333,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
           />
           <div className="space-y-[2px]">
             {item('home', t('nav.home'), 'home')}
-            {item('servers', t('nav.servers'), 'server-rack', count(servers.length))}
-            {item('history', t('nav.history'), 'history', count(history.length))}
-            {item('favorites', t('nav.favorites'), 'heart', count(favoriteIds.size))}
-            {item('downloads', t('nav.downloads'), 'download', <DownloadsNavMark />)}
-            {item('iptv', t('iptv.nav'), 'tv')}
+            {own('servers', t('nav.servers'), 'server-rack', count(servers.length))}
+            {own('history', t('nav.history'), 'history', count(history.length))}
+            {own('favorites', t('nav.favorites'), 'heart', count(favoriteIds.size))}
+            {own('downloads', t('nav.downloads'), 'download', <DownloadsNavMark />)}
+            {own('iptv', t('iptv.nav'), 'tv')}
             {/* 搜索 lives in the top bar (Ctrl K); restore this line to list it here again. */}
             {/* {item('search', t('nav.search'), 'search')} */}
           </div>
