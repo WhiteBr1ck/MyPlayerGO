@@ -96,6 +96,15 @@ export function driveKind(s?: { host?: string } | null): string | null {
   return s?.host?.match(DRIVE_HOST)?.[1].toLowerCase() ?? null;
 }
 
+/** The WebDAV path of a drive's own root (drives.DavPath in Go). */
+export const driveRoot = (s: { host: string }) => `/dav/${s.host.toLowerCase().replace(/\.drive\.invalid$/, '')}`;
+
+/** The folder a drive opens with, "" for all of it. */
+export function startFolder(s: { host: string; path?: string }): string {
+  const root = driveRoot(s);
+  return s.path?.startsWith(root) ? s.path.slice(root.length) : '';
+}
+
 /** A drive's name and look; name is OpenList's, for one not known here. */
 export function driveMeta(id: string, name?: string): DriveMeta {
   const own = DRIVES.find((d) => d.id === id);

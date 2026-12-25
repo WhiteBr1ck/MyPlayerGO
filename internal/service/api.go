@@ -310,6 +310,21 @@ func (a *AppAPI) UpsertServer(srv store.MountServer) (store.MountServer, error) 
 	err := a.store.Update(func(st *store.State) {
 		for i := range st.Servers {
 			if st.Servers[i].ID == srv.ID {
+				if old := st.Servers[i]; vfs.IsDrive(srv) && old.Host == srv.Host && old.Path != srv.Path {
+					srv.LibraryPaths = vfs.Rebase(old.Path, srv.Path, srv.LibraryPaths)
+					pins := st.Pins[:0:0]
+					for _, p := range st.Pins {
+						if p.Kind == "server" && p.ServerID == srv.ID {
+							at := vfs.Rebase(old.Path, srv.Path, []string{p.Path})
+							if len(at) == 0 {
+								continue
+							}
+							p.Path = at[0]
+						}
+						pins = append(pins, p)
+					}
+					st.Pins = pins
+				}
 				st.Servers[i] = srv
 				return
 			}

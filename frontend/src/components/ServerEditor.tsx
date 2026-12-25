@@ -8,7 +8,7 @@ import { ServerLogo, ServerLogoTile } from './ServerLogo';
 import { PlexSignIn } from './PlexSignIn';
 import { DriveExtGate, DriveSignIn } from './DriveSignIn';
 import { DriveMark, DrivePicker, MoreDrives } from './DrivePicker';
-import { driveKind, driveMeta, inSentence } from '../lib/drives';
+import { driveKind, driveMeta, driveRoot, inSentence, startFolder } from '../lib/drives';
 import {
   PROTOCOLS,
   defaultPort,
@@ -292,6 +292,19 @@ export const ServerEditor: React.FC<ServerEditorProps> = ({ open, server, onClos
               {draft.needsLogin ? t('drives.signIn') : t('drives.signInAgain')}
             </Button>
           </div>
+          <TextField
+            label={t('drives.startFolder')}
+            mono
+            value={startFolder(draft)}
+            placeholder={t('drives.startFolderPlaceholder')}
+            onChange={(e) => patch({ path: driveRoot(draft) + e.target.value.trim().replace(/\\/g, '/').replace(/^(?=[^/])/, '/') })}
+            hint={t('drives.startFolderHint')}
+            leading={
+              <span style={{ color: 'var(--ink-3)' }}>
+                <Icon name="folder" size={15} still />
+              </span>
+            }
+          />
         </section>
       )}
 

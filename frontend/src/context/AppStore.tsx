@@ -17,6 +17,7 @@ import { isCloudAccount, syncLocationLabel } from '../lib/syncLocation';
 import { desktopBridge, errorMessage, isMyGoDesktop, onDesktopEvent, type BackendStatePayload, type RemoteAccount, type SettingsResetScope } from '../lib/bridge';
 import { applyAccent } from '../lib/accent';
 import { applyBlurOff } from '../lib/blurPref';
+import { driveKind } from '../lib/drives';
 import { listFor } from '../lib/queue';
 import { metaOf } from '../lib/meta';
 import { mockListDirectory, mockTestServer, displayAddress, playablePath } from '../lib/servers';
@@ -572,6 +573,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         return next;
       });
       void refreshServer(saved.id, true);
+      // Another start folder of a drive moves its pinned folders.
+      if (driveKind(saved)) void desktopBridge.getState().then((st) => setPins(st.pins || [])).catch(() => {});
       return saved;
     }
     const saved: MountServer = {
