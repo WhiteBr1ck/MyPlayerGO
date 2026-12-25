@@ -213,6 +213,15 @@ Good to know about `UITabBarController` (iOS 27.2): every tab at the root needs 
 - FTP after a change of network or a suspension: the pool kept its idle, closed connections, and a folder that got two of them said that the connection failed. They leave the pool at once now (`hostdrop.go`, `TestDropConnectionsFTP`).
 - `LookTests.testPlayStandsStill`, `LibraryTests.testOtherAddresses` and `testMatchShowByHand` need Bangumi: while it doesn't answer, a file's search ends after some 17 s without a match, as in v0.1.0. The unit tests take the lab's SMB away for a while: never run them beside the UI tests.
 
+## Caught up with 0.2.0 (`ios-v0.2.1`, 25 December)
+
+- Traditional Chinese (Taiwan) is the third column of every table: the desktop's words come from `zh-TW.ts` by `gen-strings.mjs`, the app's own are in its files. The phone's language decides at the first start (`zh-Hant`, `zh-TW`, `zh-HK`), and the backend hears it before it makes the first settings (`i18n.HostTag`), so that subtitles and film data start in Traditional, too.
+- Pictures (`Features/Pictures`): in a folder after its films, as lines or close together. The viewer is UIKit: it grows out of the small copy, pages, zooms to eight points a pixel, turns, shares; iOS decodes from the whole file (`HostPicture` says where to read it), HDR stays HDR. Small copies of the usual formats are the backend's, of the others (HEIC, AVIF, RAW …) iOS's own from the whole file. JPEG XR isn't read.
+- Stills: a row below the people on every film's page, found as on the desktop.
+- Lyrics (`Features/Player/Lyrics.swift`): in the cover's place while there are some, the cover small beside the title; the button beside AirPlay is the setting 显示歌词. The lines move one after the other as on the desktop, without its blur.
+- Not taken over: the record player look of the music screen, the screen's brightness beside a picture.
+- `UITests/CatchUpTests`. 待真机: HDR photos, how the viewer feels under the finger, very large photos.
+
 ## Open
 
 - `LiveTests/testPlays` on a phone waits up to four minutes and fails in about one of three runs since the tabs are UIKit's (never in six runs before): the fading of the list's refresh ring under the open player doesn't end, and XCTest waits for it. The app is idle meanwhile (seen with `lldb` and `sample`), nothing of it shows.
