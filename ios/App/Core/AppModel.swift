@@ -112,9 +112,8 @@ final class AppModel {
     }
 
     private func apply(old: API.SoftwareSettings?) {
-        if old?.language != settings.language, let c = Language.Code(rawValue: settings.language), Language.shared.code != c {
-            Language.shared.code = c
-        }
+        let c = Language.Code(setting: settings.language)
+        if old?.language != settings.language, !settings.language.isEmpty, Language.shared.code != c { Language.shared.code = c }
     }
 
     private func save(subtitles: Bool) {

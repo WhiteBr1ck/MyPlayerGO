@@ -82,6 +82,7 @@ struct DataSettings: View {
         model.settings.downloadDir = folder
         model.settings.blurayMenuEnabled = false
         model.settings.multiInstance = false
+        model.settings.proxyMode = ""
         await model.saveNow()
     }
 

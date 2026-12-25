@@ -23,6 +23,10 @@ final class Language {
 }
 
 extension Language.Code {
+    /// The language for a setting: a PC of the same account may be set to one
+    /// this app's screens don't have ("zh-TW").
+    init(setting: String) { self = setting.hasPrefix("en") ? .english : .chinese }
+
     /// What the phone is set to; Chinese when it is neither.
     static var preferred: Language.Code {
         let first = Locale.preferredLanguages.first ?? "zh"

@@ -17,7 +17,7 @@ struct TranslationSettings: View {
             Section {
                 SettingsPicker(L("subTrans.engine"), icon: .languages, selection: Binding { model.settings.subTransEngine == "ai" ? "ai" : "" } set: { model.settings.subTransEngine = $0; answer = "" },
                                [("", L("subTrans.microsoft")), ("ai", L("subTrans.custom"))]).setting("subTrans.engine")
-                SettingsPicker(L("subTrans.target"), icon: .type, selection: Binding { model.settings.subTransLang.isEmpty ? "zh-CN" : model.settings.subTransLang } set: { model.settings.subTransLang = $0 },
+                SettingsPicker(L("subTrans.target"), icon: .type, selection: Binding { model.settings.subTransLang.isEmpty ? (model.settings.language == "en-US" ? "en" : model.settings.language) : model.settings.subTransLang } set: { model.settings.subTransLang = $0 },
                                Self.languages.map { ($0.0, L("subTrans.lang.\($0.1)")) }).setting("subTrans.target")
                 SettingsToggle(L("subTrans.both"), icon: .layers, isOn: $model.settings.subTransBoth).setting("subTrans.both")
             }

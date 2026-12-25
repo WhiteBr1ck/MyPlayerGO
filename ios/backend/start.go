@@ -104,6 +104,7 @@ func start(c startConfig) error {
 		s.Settings.DownloadDir = c.DownloadDir
 		s.Settings.BlurayMenuEnabled = false
 		s.Settings.MultiInstance = false
+		s.Settings.ProxyMode = "" // the phone's own; there is no page for another
 	})
 	vfs.SetHostMemoryCache(96 << 20)
 	vfs.SetHostDiskCache(diskCacheDir(), c.DiskCacheMB<<20)
