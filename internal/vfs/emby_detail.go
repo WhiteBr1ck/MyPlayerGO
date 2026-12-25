@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"strconv"
 	"strings"
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
@@ -74,38 +75,41 @@ type MSSource struct {
 // ItemDetail is what a media server knows about a film or episode, for its
 // detail page.
 type ItemDetail struct {
-	ID            string       `json:"id"`
-	Type          string       `json:"type"`
-	Name          string       `json:"name"`
-	OriginalTitle string       `json:"originalTitle"`
-	Overview      string       `json:"overview"`
-	Tagline       string       `json:"tagline"`
-	Genres        []string     `json:"genres"`
-	GenreLinks    []MSLink     `json:"genreLinks"`
-	Studios       []string     `json:"studios"`
-	StudioLinks   []MSLink     `json:"studioLinks"`
-	Tags          []string     `json:"tags"`
-	ExternalLinks []MSLink     `json:"externalLinks"`
-	Year          int          `json:"year"`
-	PremiereDate  string       `json:"premiereDate,omitempty"`
-	EndDate       string       `json:"endDate,omitempty"`
-	DateAdded     string       `json:"dateAdded,omitempty"`
-	Status        string       `json:"status,omitempty"`
-	RuntimeSec    int          `json:"runtimeSec"`
-	Rating        float64      `json:"rating"`
-	CriticRating  float64      `json:"criticRating"`
-	OfficialRate  string       `json:"officialRating"`
-	PosterURL     string       `json:"posterUrl,omitempty"`
-	BackdropURL   string       `json:"backdropUrl,omitempty"`
-	LogoURL       string       `json:"logoUrl,omitempty"`
-	People        []ItemPerson `json:"people"`
-	SeriesName    string       `json:"seriesName,omitempty"`
-	EpisodeLabel  string       `json:"episodeLabel,omitempty"`
-	SeasonCount   int          `json:"seasonCount,omitempty"`
-	EpisodeCount  int          `json:"episodeCount,omitempty"`
-	Played        bool         `json:"played"`
-	PositionSec   int          `json:"positionSec"`
-	Sources       []MSSource   `json:"sources"`
+	ID            string   `json:"id"`
+	Type          string   `json:"type"`
+	Name          string   `json:"name"`
+	OriginalTitle string   `json:"originalTitle"`
+	Overview      string   `json:"overview"`
+	Tagline       string   `json:"tagline"`
+	Genres        []string `json:"genres"`
+	GenreLinks    []MSLink `json:"genreLinks"`
+	Studios       []string `json:"studios"`
+	StudioLinks   []MSLink `json:"studioLinks"`
+	Tags          []string `json:"tags"`
+	ExternalLinks []MSLink `json:"externalLinks"`
+	Year          int      `json:"year"`
+	PremiereDate  string   `json:"premiereDate,omitempty"`
+	EndDate       string   `json:"endDate,omitempty"`
+	DateAdded     string   `json:"dateAdded,omitempty"`
+	Status        string   `json:"status,omitempty"`
+	RuntimeSec    int      `json:"runtimeSec"`
+	Rating        float64  `json:"rating"`
+	CriticRating  float64  `json:"criticRating"`
+	OfficialRate  string   `json:"officialRating"`
+	PosterURL     string   `json:"posterUrl,omitempty"`
+	BackdropURL   string   `json:"backdropUrl,omitempty"`
+	LogoURL       string   `json:"logoUrl,omitempty"`
+	// Backdrops are all of the item's; TmdbID its (an episode's show's) id.
+	Backdrops    []string     `json:"backdrops,omitempty"`
+	TmdbID       int          `json:"tmdbId,omitempty"`
+	People       []ItemPerson `json:"people"`
+	SeriesName   string       `json:"seriesName,omitempty"`
+	EpisodeLabel string       `json:"episodeLabel,omitempty"`
+	SeasonCount  int          `json:"seasonCount,omitempty"`
+	EpisodeCount int          `json:"episodeCount,omitempty"`
+	Played       bool         `json:"played"`
+	PositionSec  int          `json:"positionSec"`
+	Sources      []MSSource   `json:"sources"`
 }
 
 type mbStream struct {
@@ -347,6 +351,16 @@ func MediaServerDetail(srv store.MountServer, gatewayBase, itemID string) (ItemD
 			d.BackdropURL = mbImage(srv, gatewayBase, s, it.ParentBackdropItemID, "Backdrop", it.ParentBackdropImageTags[0])
 		case it.ImageTags.Thumb != "":
 			d.BackdropURL = mbImage(srv, gatewayBase, s, it.ID, "Thumb", it.ImageTags.Thumb)
+		}
+		for i, tag := range it.BackdropImageTags {
+			d.Backdrops = append(d.Backdrops, mbImage(srv, gatewayBase, s, it.ID, "Backdrop", tag)+"&index="+strconv.Itoa(i))
+		}
+		if it.Type == "Movie" || it.Type == "Series" {
+			for k, v := range it.ProviderIds {
+				if strings.EqualFold(k, "tmdb") {
+					d.TmdbID, _ = strconv.Atoi(v)
+				}
+			}
 		}
 		if id, tag := logoItem(it.Type, it.ID, it.ImageTags.Logo, it.ParentLogoItemID, it.ParentLogoImageTag); id != "" {
 			d.LogoURL = mbImage(srv, gatewayBase, s, id, "Logo", tag)

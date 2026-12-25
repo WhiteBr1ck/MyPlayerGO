@@ -970,7 +970,10 @@ func (a *AppAPI) playMedia(ctx context.Context, req mpv.PlayRequest, list []Play
 	if vfs.IsAudioFile(req.DisplayPath) && (req.Title == "" || req.Title == fileOf(req.DisplayPath)) {
 		req.Title = vfs.AudioTitle(fileOf(req.DisplayPath))
 	} else if vfs.IsImageFile(req.DisplayPath) {
-		req.Title = fileOf(req.DisplayPath)
+		// A still of ours has a name, not a file's.
+		if req.Title == "" || !strings.HasPrefix(req.DisplayPath, a.gateway.BaseURL) {
+			req.Title = fileOf(req.DisplayPath)
+		}
 	} else if req.Title == "" || req.Title == filepath.Base(req.DisplayPath) {
 		req.Title = vfs.PrettyTitle(filepath.Base(req.DisplayPath))
 	}

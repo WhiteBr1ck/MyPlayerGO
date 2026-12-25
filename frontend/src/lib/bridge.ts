@@ -84,6 +84,27 @@ export interface LyricLine {
 }
 
 /** The playing song's words (PlayerLyrics); source '' = none found. */
+/** 剧照 (Go: service.Still): a picture of a film, shown on its page. */
+export interface Still {
+  title: string;
+  thumbUrl: string;
+  path: string;
+  serverId: string;
+}
+
+/** Whose stills: a file with its match, or a media server's item. */
+export interface StillsRequest {
+  serverId?: string;
+  path?: string;
+  key?: string;
+  show?: boolean;
+  backdrops?: string[];
+  kind?: 'movie' | 'tv';
+  tmdbId?: number;
+  season?: number;
+  episode?: number;
+}
+
 /** The screen the player is on and its light in nits (Go: winx.Display). */
 export interface ScreenLight {
   name: string;
@@ -614,6 +635,7 @@ export const desktopBridge = {
   /** Lays out the picture shown: zoom in powers of two over its first size, the pan in parts of its size, quarter turns. */
   playerImageView: (v: { zoom: number; panX: number; panY: number; rotate: number }) => rpc<void>('PlayerImageView', v),
   playerDisplay: () => rpc<ScreenLight | null>('PlayerDisplay'),
+  stills: (q: StillsRequest) => rpc<Still[]>('Stills', q),
   startMenu: () => rpc<{ offer: boolean; on: boolean }>('StartMenu'),
   setStartMenu: (on: boolean) => rpc<void>('SetStartMenu', on),
   playerLyrics: () => rpc<SongLyrics>('PlayerLyrics'),

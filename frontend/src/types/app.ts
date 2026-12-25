@@ -423,6 +423,9 @@ export interface ItemDetail {
   posterUrl?: string;
   backdropUrl?: string;
   logoUrl?: string;
+  /** All of a media server's item's backdrops, and its TMDB id. */
+  backdrops?: string[];
+  tmdbId?: number;
   people: ItemPerson[];
   seriesName?: string;
   episodeLabel?: string;

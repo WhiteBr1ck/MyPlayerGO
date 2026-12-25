@@ -16,6 +16,7 @@ import { OnlineSubsButton, OnlineSubsLine, OnlineSubsSheet, useOnlineSubs } from
 import { canDownload, msKey, requestFromMS } from '../../lib/downloads';
 import { useContextMenu } from '../ui/ContextMenu';
 import { PosterArt } from '../PosterArt';
+import { Stills } from '../Stills';
 import { PosterFlow, SectionHead, Shelf } from '../Shelf';
 import { MSLibraryCard, MSPosterCard, MSThumbCard } from './MSCards';
 import { fmtClock, fmtRuntime, linkRoute, msArt, routeFor, useImmersive, useMSActions, useMSItem, useMSNav, useMSOverridesVersion, type MSRoute } from './msCore';
@@ -937,6 +938,7 @@ export const MSItemPage: React.FC<{ serverId: string; id: string; seed?: MSItem 
         />
         {isEp && siblings.length > 1 && <MSRow title={item.seasonName || tr('ms.thisSeason')} meta={tr('detail.series.episodesCount', { count: siblings.length })} kind="thumb" items={siblings} episodeTitles bleed={PAD} />}
         <People serverId={serverId} d={d} />
+        <Stills bleed={PAD} of={d && { backdrops: d.backdrops, tmdbId: d.tmdbId, kind: d.type === 'Series' ? 'tv' : 'movie' }} />
         <LaterFacts item={item} d={d} hasLeft={Boolean(d?.tagline || item.overview || (isEp && item.seriesId))} />
         <MediaInfo d={d} pick={ver} onPick={setVer} />
         <MSRow title={tr('ms.similar')} kind="poster" items={similar} bleed={PAD} />
@@ -1024,6 +1026,7 @@ export const MSSeriesPage: React.FC<{ serverId: string; id: string; seed?: MSIte
           </div>
         </section>
         <People serverId={serverId} d={d} />
+        <Stills bleed={PAD} of={d && { backdrops: d.backdrops, tmdbId: d.tmdbId, kind: d.type === 'Series' ? 'tv' : 'movie' }} />
         <LaterFacts item={item} d={d} hasLeft={Boolean(d?.tagline || item.overview)} />
         <MSRow title={tr('ms.similar')} kind="poster" items={similar} bleed={PAD} />
       </div>

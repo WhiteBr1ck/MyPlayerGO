@@ -989,6 +989,9 @@ func plexDetail(srv store.MountServer, gw, id string) (ItemDetail, error) {
 		}
 	}
 	d.ExternalLinks = externalLinks(nil, ids, d.Type)
+	if m.Type == "movie" || m.Type == "show" {
+		d.TmdbID, _ = strconv.Atoi(ids["tmdb"])
+	}
 	switch m.Type {
 	case "show":
 		d.SeasonCount, d.EpisodeCount = int(m.ChildCount), int(m.LeafCount)

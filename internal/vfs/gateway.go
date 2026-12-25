@@ -208,6 +208,9 @@ func (g *Gateway) handleImageProxy(w http.ResponseWriter, r *http.Request) {
 			width = strconv.Itoa(n)
 		}
 	}
+	if n, err := strconv.Atoi(q.Get("index")); err == nil && n > 0 && kind == "Backdrop" {
+		kind += "/" + strconv.Itoa(n)
+	}
 	target := fmt.Sprintf("%s/Items/%s/Images/%s?maxWidth=%s&quality=90", mbBase(srv), parts[1], kind, width)
 	if q.Get("owner") == "user" {
 		// A user's avatar.

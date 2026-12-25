@@ -24,6 +24,7 @@ import { sourceFromItem } from './ticket/ticketModel';
 import { DownloadButton } from './DownloadControls';
 import { OnlineSubsButton, OnlineSubsLine, OnlineSubsSheet, useOnlineSubs } from './OnlineSubs';
 import { markable, useWatchedMarks } from './watched';
+import { Stills } from './Stills';
 import { canDownload, requestFromItem } from '../lib/downloads';
 
 function runtime(sec: number): string {
@@ -313,6 +314,16 @@ export const MediaDetail: React.FC<{ item: MediaItem; onBack: () => void }> = ({
             </div>
           </section>
         )}
+        <Stills
+          bleed={PAD}
+          of={
+            isMediaServer
+              ? serverDetail && { backdrops: serverDetail.backdrops, tmdbId: serverDetail.tmdbId, kind: serverDetail.type === 'Series' ? 'tv' : 'movie' }
+              : rawItem.isRealFile
+                ? { serverId: rawItem.serverId, path: rawItem.path, key: scraped ? metaKey(rawItem) : undefined, season: scraped?.season, episode: scraped?.episode }
+                : null
+          }
+        />
         {probe && <MediaInfo d={{ sources: probeToSources(rawItem, probe) }} />}
         <section className="ms-facts">
           <div className="ms-fact ms-fact-wide">

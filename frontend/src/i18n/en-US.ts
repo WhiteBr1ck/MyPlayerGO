@@ -689,6 +689,7 @@ export const enUS = {
     unfavorite: 'Remove Favorite',
     mediaInfo: 'Media Info',
     castAndCrew: 'Cast & Crew',
+    stills: 'Stills',
     roleDirector: 'Director',
     roleWriter: 'Writer',
     roleProducer: 'Producer',

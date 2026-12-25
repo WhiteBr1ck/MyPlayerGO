@@ -688,6 +688,7 @@ export const zhCN = {
     unfavorite: '取消收藏',
     mediaInfo: '媒体信息',
     castAndCrew: '演职人员',
+    stills: '剧照',
     roleDirector: '导演',
     roleWriter: '编剧',
     roleProducer: '制片',

@@ -120,6 +120,7 @@ func (a *AppAPI) meta() *metaService {
 			w.Header().Set("Cache-Control", "public, max-age=604800")
 			http.ServeFile(w, r, p)
 		})
+		a.gateway.HandleFunc("/meta/still/", a.handleStill)
 		metaSvc = ms
 		// The corrections in the cache are the active account's.
 		a.claimCorrections(ms)

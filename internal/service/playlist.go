@@ -15,6 +15,7 @@ import (
 
 	"github.com/egoist/mygo"
 
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/mpv"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/vfs"
@@ -299,6 +300,9 @@ func onThisPC(p string) bool { return filepath.IsAbs(p) && !strings.Contains(p, 
 
 // folderTitle names the folder a file lies in.
 func (a *AppAPI) folderTitle(req mpv.PlayRequest) string {
+	if a.gateway != nil && strings.HasPrefix(req.DisplayPath, a.gateway.BaseURL) && vfs.IsImageFile(req.DisplayPath) {
+		return i18n.T("stills.title")
+	}
 	if onThisPC(req.DisplayPath) {
 		return filepath.Base(filepath.Dir(req.DisplayPath))
 	}

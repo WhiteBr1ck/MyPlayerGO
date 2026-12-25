@@ -19,6 +19,8 @@ var enUS = map[string]string{
 
 	// File / folder dialogs
 	"dialog.openMedia.title":       "Open Video, Music, or Blu-ray ISO",
+	"stills.title":                 "Stills",
+	"stills.name":                  "Still %d",
 	"dialog.openMedia.filterAll":   "Video, Music, Pictures & Blu-ray Images",
 	"dialog.openMedia.filterVideo": "Video & Blu-ray Images",
 	"dialog.openMedia.filterMusic": "Music",

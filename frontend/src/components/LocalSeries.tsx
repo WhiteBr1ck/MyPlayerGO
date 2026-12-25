@@ -1,3 +1,4 @@
+import { Stills } from './Stills';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useApp } from '../context/AppStore';
 import { useT } from '../i18n';
@@ -473,6 +474,7 @@ export const LocalSeriesPage: React.FC<{ group: LocalSeriesGroup; onBack: () => 
             ))}
           </div>
         </section>
+        <Stills bleed={PAD} of={{ serverId: group.episodes[0].item.serverId, path: group.episodes[0].item.path, key: metaKey(group.episodes[0].item), show: true }} />
       </div>
     </div>
   );
