@@ -48,7 +48,9 @@
 - **Cloud Drives**: With the Cloud Drives extension, sign in to Quark, 115, Baidu, Aliyun Drive, Tianyi, 123, and UC, then browse, scrape, and play like a network share; More Drives adds OneDrive, China Mobile Cloud, Thunder, and others. Sign-ins stay on this computer and are never synced.
 - **Poster Wall & Scraping**: Automatic artwork and metadata from TMDB, Bangumi, TVmaze, iTunes, and local NFO files (including romaji anime matching on TMDB), with manual rematch, lock, and match removal, and mirror addresses for TMDB and Bangumi. Global search supports Pinyin, Simplified/Traditional Chinese, typo tolerance, year, `SxxExx`, and online TMDB lookup.
 - **Picture Enhancement**: Tunable HDR tone mapping; live HDR luminance stats with nit readouts right beside peak/min markers, CIE 1976 chromaticity scatter plot, luminance waveform, luminance false color, and gamut false color; optional Anime4K, SDR-to-HDR, NVIDIA RTX Video Super Resolution / RTX HDR, and NVIDIA AI interpolation.
-- **Subtitles**: Internal and external ASS, SSA, SRT, VTT, PGS (SUP), and SUB+IDX, with automatic loading of sidecar subtitles next to videos on SMB, WebDAV, NFS, SFTP, and FTP shares; dual subtitles, style overrides, horizontal/vertical scaling, bitmap subtitle position protection, and HDR subtitle dimming. Load local `.ttf / .otf / .ttc / .otc` font folders directly for ASS rendering without installing fonts to the OS. Find subtitles online (Xunlei, ASSRT, OpenSubtitles) from a title's page or in the player, and sync subtitles that are off with one click (extension).
+- **Subtitles**: Internal and external ASS, SSA, SRT, VTT, PGS (SUP), and SUB+IDX, with automatic loading of sidecar subtitles next to videos on SMB, WebDAV, NFS, SFTP, and FTP shares; dual subtitles, style overrides, horizontal/vertical scaling, bitmap subtitle position protection, and HDR subtitle dimming. Load local `.ttf / .otf / .ttc / .otc` font folders directly for ASS rendering without installing fonts to the OS. Find subtitles online (Xunlei, ASSRT, OpenSubtitles) from a title's page or in the player, sync subtitles that are off with one click, or have them written live from the dialogue when there are none (extensions).
+- **Pictures**: Open pictures from any folder in the player: JPEG, PNG, WebP, HEIC, AVIF and more, HDR ones included, with zoom, rotation, previous and next.
+- **Music & Lyrics**: A record player or the album cover, with lyrics that scroll line by line, from the .lrc beside the song, its tags, or LRCLIB.
 - **Live Comments (Danmaku)**: Matched automatically from your own danmu_api-compatible server; XML or ASS files named after the film load by themselves, others can be picked, with style, area, blocked words, and delay settings.
 - **Playlist**: Open a file and see the other videos in its folder, the episodes of the season, or the songs of the album, one click away. Previous / next shortcuts, automatic next (off by default), and play-next queueing; music adds shuffle and repeat.
 - **Volume Leveling**: Clearer dialogue without sudden loud effects, in two strengths; music is left alone.
@@ -60,6 +62,7 @@
 - **Live TV (IPTV)**: Remote or local M3U / M3U8 playlists and XMLTV EPG guides with channel groups, favorites, watch history, live Now / Up Next bars, custom User-Agent, and scheduled refresh.
 - **Accounts & Cloud Sync**: Local multi-profile switching and cross-device cloud sync stored in any SMB, WebDAV, SFTP, NFS, or FTP folder to sync watch history, favorites, servers, and settings across Windows, macOS, Linux, and iOS devices.
 - **AI Integration**: Turn it on and paste the generated prompt into Claude Code, Codex, Cursor, or any script to search your library, play titles, switch audio/subtitle tracks, scrape metadata, or query watch stats.
+- **Network Proxy**: Follow the system's proxy or set your own (HTTP or SOCKS5); devices at home are always reached directly.
 - **Standalone Player Mode**: Works cleanly without building a library. Associate video or audio files to double-click or drag-and-drop directly into a standalone player window without opening the library shell, with optional multi-window playback.
 - **Ready Out of the Box**: Bundles mpv, libplacebo, and MediaInfo so 4K HDR, dual-layer Dolby Vision, and Blu-ray discs play immediately with zero config files or scripts. Includes a first-run setup guide and one-click in-app extensions.
 
@@ -181,10 +184,11 @@
 | HDR Analysis | Pro | ~0.2 MB | Real-time luminance stats (with peak/min nit readouts), CIE 1976 gamut plot, waveform scope, luminance false color, and gamut false color |
 | Cloud Drives | Interaction | ~60 MB | Sign in to Quark, 115, Baidu, Aliyun, Tianyi, 123, UC and other drives and play from them (holds the official OpenList, which runs on this computer only) |
 | Auto-sync Subtitles | Interaction | ~11 MB | Corrects text subtitle timing from the dialogue, for local and network films (powered by LAPSE) |
+| Live Subtitles | Interaction | ~200 MB | Writes subtitles from the dialogue in Mandarin, Cantonese, English, Japanese and Korean, on this computer (powered by SenseVoice); translates them together with Subtitle Translation |
 | Subtitle Translation | Interaction | ~1 KB | Translates text subtitles into another language, with the original alongside if you like; uses Microsoft Translator or your own AI API |
 | NVIDIA AI Interpolation | Quality | ~8 MB | Frame interpolation on RTX 40 / 50 cards, Windows only; about 179 MB more comes from NVIDIA after accepting its license |
 
-> Extensions install on demand from **Settings › Extensions**. Installed extensions update automatically in the background when a new version is out (waiting until playback ends if a video is playing), and auto-updates can be turned off in Settings.
+> Extensions install on demand from **Settings › Extensions**. Installed extensions update automatically in the background when a new version is out (waiting until playback ends if a video is playing), and auto-updates can be turned off in Settings. If a download fails, fetch the zip in your browser and choose **Install from File**.
 
 ---
 
@@ -231,6 +235,10 @@ The library, network shares, media servers, scraping, subtitles, danmaku, downlo
 | Blu-ray menus | Yes | Yes | Yes | – |
 | Cloud drives | Yes | Yes | Yes | – |
 | Automatic subtitle sync | Yes | Yes | Yes | – |
+| Live subtitles | Yes | Yes | Yes | – |
+| Picture viewer | Yes, JPEG XR too | Yes | Yes | – |
+| Stills, hover preview | Yes | Yes | Yes | – |
+| Interface languages | Simplified and Traditional Chinese, English | As on Windows | As on Windows | Simplified Chinese, English |
 | Volume leveling, A-B loop | Yes | Yes | Yes | – |
 | Custom shortcuts | Yes | Yes | Yes | – |
 | AI integration | Yes | Yes | Yes | – |
@@ -244,7 +252,7 @@ The library, network shares, media servers, scraping, subtitles, danmaku, downlo
 
 Download `MyPlayerGO-<version>-windows-x64-setup.exe` from the [website](https://myplayergo.whitebr1ck.com/en/#download) or [Releases](https://github.com/WhiteBr1ck/MyPlayerGO/releases) and finish the three-step installer (Options, Installing, Done). It installs per-user by default with no admin prompt, offers optional video/audio file associations, and launches a short first-run setup guide for appearance, account, and media servers.
 
-Prefer not to install? Get the portable `MyPlayerGO-<version>-windows-x64-portable.zip`: extract it to any writable folder (not Program Files) and open `MyPlayerGO.exe`. Settings and history stay in the `data` folder beside it. The portable version announces new versions but doesn't update itself: quit it and extract the new archive over the old folder, and `data` is left alone. It can't run at the same time as an installed copy.
+Prefer not to install? Get the portable `MyPlayerGO-<version>-windows-x64-portable.zip`: extract it to any writable folder (not Program Files) and open `MyPlayerGO.exe`. Settings and history stay in the `data` folder beside it. The portable version announces new versions but doesn't update itself: quit it and extract the new archive over the old folder, and `data` is left alone. It can't run at the same time as an installed copy. It adds an icon to the Start menu so that the system's media controls know its name; delete it if you don't want it.
 
 ### macOS
 
@@ -292,18 +300,29 @@ The full guides are in the **[documentation](https://myplayergo.whitebr1ck.com/e
 
 ## Changelog
 
-### v0.1.0
+### v0.2.0
 
 **Features**
-- **iOS** First version, for iPhone and iPad on iOS 26; the package is unsigned, so you sign it yourself, and again every 7 days with a free Apple ID
-- **iOS playback** SMB, WebDAV, NFS, SFTP, FTP, Jellyfin, Emby and Plex, with Dolby Vision, HDR10+, ASS subtitles, danmaku and downloads
-- **iOS film draw** Pull the home page down to draw a random film
-- **Linux** First version, as a deb and an AppImage, with nearly all functions of the Windows version and HDR output on Wayland
-- iOS and Linux are test versions for now; reports are welcome
+- **Live subtitles** New extension: writes subtitles from the dialogue on your computer, in Mandarin, Cantonese, English, Japanese and Korean, and translates them if you like
+- **Pictures** Open pictures from any folder, with zoom, rotation, previous and next, and HDR
+- **Lyrics** Scrolling lyrics on the music screen, looked up online when a song has none
+- **Music screen** Two looks: record player or cover
+- **Stills** Film pages show stills; open one to leaf through them
+- **Hover preview** Rest the pointer on a film for a silent clip; off by default
+- **Traditional Chinese** Interface, installer and film information
+- **Network proxy** The system's, your own, or none
+- **Audio device** Choose it in Settings; it is remembered together with passthrough
+- **Speed** Up to 4x (contributed by kanalia7355)
 
 **Improvements & Fixes**
-- **Danmaku** Comments fade out around the title while it shows in full screen
-- **Media servers** Fixed several sign-ins to Jellyfin at once ending one another
+- **Extension downloads** Go on after a broken connection, switch routes when GitHub is slow, can be cancelled, or installed from a file
+- **Home** Posters can be laid out in full
+- **Player glass** Has a switch of its own, off by default to spare the graphics card
+- **System media controls** Show the app's name and icon on Windows, with previous, next and seeking
+- **Scraping** A re-scrape uses the title you give and reads TMDB ids in paths (contributed by sep-zxy)
+- **Scraping** Episodes in renamed folders are recognized
+- **Emby** Fixed an empty list under Continue Watching (contributed by sep-zxy)
+- **Mac** Smoother scrolling
 
 ---
 
