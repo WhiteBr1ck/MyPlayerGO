@@ -924,6 +924,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 	c.islandBlur = false
 	c.subStyle = st.DefaultSubtitleStyle
 	c.subFont = st.Settings.FallbackFont
+	fallbackFont.Store(c.subFont)
 	c.hdr = st.DefaultHdrMap
 	c.styleOverride = ""
 	c.shOpts = map[string]string{}

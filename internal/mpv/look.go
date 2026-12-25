@@ -12,10 +12,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
@@ -105,9 +107,17 @@ func fontSize(sub store.SubtitleStyleSettings) float64 {
 	return float64(sub.FontSize)
 }
 
-// subFont is the text subtitles' font family; empty is mpv's own default.
+// fallbackFont is the setting 后备字体, as the last film started with it.
+var fallbackFont atomic.Value
+
+// subFont is the text subtitles' font family. Without one the system picks a
+// font for Chinese; on Linux that is the first with the characters, often in
+// their Japanese shapes, so there the fallback font is named.
 func subFont(sub store.SubtitleStyleSettings) string {
 	if f := strings.TrimSpace(sub.FontFamily); f != "" {
+		return f
+	}
+	if f, _ := fallbackFont.Load().(string); f != "" && runtime.GOOS == "linux" {
 		return f
 	}
 	return "sans-serif"
@@ -242,7 +252,8 @@ func subPeak(sub store.SubtitleStyleSettings, off string) string {
 	return strconv.Itoa(max(10, int(math.Round(203*float64(level)/100))))
 }
 
-func subtitleArgs(sub store.SubtitleStyleSettings, _ string) []string {
+func subtitleArgs(sub store.SubtitleStyleSettings, font string) []string {
+	fallbackFont.Store(font)
 	var out []string
 	for _, kv := range textStyleOpts(sub, 0) {
 		out = append(out, "--"+kv[0]+"="+kv[1])

@@ -40,10 +40,13 @@ func audioOutArgs(s store.SoftwareSettings) []string {
 }
 
 // offered leaves out the drivers mpv lists that lead nowhere else; on macOS
-// each device comes a second time by AVFoundation, which can't pass through.
+// each device comes a second time by AVFoundation, which can't pass through,
+// and ALSA's are its plugins (alsa/upmix) unless they name a card
+// (alsa/hdmi:CARD=...).
 func offered(list []AudioDevice) []AudioDevice {
 	return slices.DeleteFunc(list, func(d AudioDevice) bool {
-		return d.Name == "openal" || d.Name == "sdl" || strings.HasPrefix(d.Name, "avfoundation/")
+		return d.Name == "openal" || d.Name == "sdl" || strings.HasPrefix(d.Name, "avfoundation/") ||
+			strings.HasPrefix(d.Name, "alsa/") && !strings.Contains(d.Name, ":")
 	})
 }
 

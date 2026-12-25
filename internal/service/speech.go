@@ -568,6 +568,7 @@ func (a *AppAPI) speechShow(ctx context.Context, r *speechRun, eng *subtrans.Eng
 	loaded, busy, off := false, false, 0
 	var wrote, again time.Time
 	shown := -1.0 // how far the file on screen goes from the playhead
+	last := 0.0   // where the playhead was
 	back := make(chan error, 1)
 	for {
 		select {
@@ -604,6 +605,10 @@ func (a *AppAPI) speechShow(ctx context.Context, r *speechRun, eng *subtrans.Eng
 			}
 		}
 		pos := a.mpv.Snapshot().TimePos
+		if pos < last-1 {
+			shown = -1 // gone back: what is said there may not be in the file yet
+		}
+		last = pos
 		ready, _ := r.need(pos)
 		r.mu.Lock()
 		lines := r.notes.Lines

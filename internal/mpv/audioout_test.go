@@ -13,6 +13,10 @@ func TestAudioDevices(t *testing.T) {
 	if !slices.Equal(list, want) {
 		t.Fatalf("%v", list)
 	}
+	list = append(list, parseAudioDevices("  'alsa' (Default (alsa))\n  'alsa/upmix' (Plugin for channel upmix)\n  'alsa/hdmi:CARD=NVidia,DEV=0' (HDMI)\n")...)
+	if len(list) != 4 || list[2].Name != "alsa" || list[3].Name != "alsa/hdmi:CARD=NVidia,DEV=0" {
+		t.Errorf("%v", list)
+	}
 	for _, c := range [][2]string{{"", ""}, {"wasapi/{1-a}", "wasapi/{1-a}"}, {"wasapi/{gone}", "auto"}} {
 		if got := deviceFor(c[0], list); got != c[1] {
 			t.Errorf("%q: %q, want %q", c[0], got, c[1])

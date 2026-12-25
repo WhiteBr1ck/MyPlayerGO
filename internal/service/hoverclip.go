@@ -45,6 +45,15 @@ const (
 	clipDolby = "lavfi=[fps=24,libplacebo=w=640:h=-2:colorspace=bt709:color_primaries=bt709:color_trc=bt709:range=tv:format=yuv420p]"
 )
 
+// clipCodec is H.264, or VP9 on Linux: every WebKitGTK plays that, H.264 only
+// where GStreamer's libav is installed, which Ubuntu and Fedora leave out.
+func clipCodec() []string {
+	if runtime.GOOS == "linux" {
+		return []string{"--ovc=libvpx-vp9", "--ovcopts=deadline=realtime,cpu-used=8,row-mt=1,threads=4,crf=34,b=0,g=48"}
+	}
+	return []string{"--ovc=libx264", "--ovcopts=preset=veryfast,crf=27,profile=main,g=48"}
+}
+
 var clips = struct {
 	sem  chan struct{}
 	mu   sync.Mutex
@@ -149,9 +158,10 @@ func runClip(ctx context.Context, exe, src, start, look, dst string, guess bool)
 	args := []string{
 		"--no-config", "--no-audio", "--no-sub", "--audio-display=no", "--sub-auto=no", "--audio-file-auto=no", "--ytdl=no",
 		"--hwdec=no", "--hr-seek=no", "--start=" + start, "--frames=" + clipFrames, "--vf=" + look,
-		"--of=mp4", "--ofopts=movflags=+faststart", "--ovc=libx264", "--ovcopts=preset=veryfast,crf=27,profile=main,g=48",
+		"--of=mp4", "--ofopts=movflags=+faststart",
 		"--msg-level=all=no,vd=v", "--o=" + dst,
 	}
+	args = append(args, clipCodec()...)
 	args = append(args, mpv.NoMediaControls()...)
 	if ua := streamua.For(src); ua != "" {
 		args = append(args, "--user-agent="+ua)
