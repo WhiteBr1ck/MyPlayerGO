@@ -24,7 +24,7 @@ final class Extensions {
             for await p in Backend.shared.events(API.Events.extensionProgress) {
                 guard let self, let f = Feature(rawValue: p.id), progress[f] != nil else { continue }
                 // Checking and unpacking are the last bit.
-                let part = p.phase == "download" ? (p.total > 0 ? Double(p.bytes) / Double(p.total) * 0.95 : 0) : p.phase == "error" ? 0 : 1
+                let part = p.phase == "download" ? (p.total > 0 ? Double(p.bytes) / Double(p.total) * 0.95 : 0) : ["error", "stopped"].contains(p.phase) ? 0 : 1
                 if part > progress[f] ?? 0 { withMotion(.quick) { self.progress[f] = part } }
             }
         }

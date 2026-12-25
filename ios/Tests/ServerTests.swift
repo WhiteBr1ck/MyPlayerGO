@@ -51,4 +51,25 @@ final class ServerTests: XCTestCase {
             print("PROOF \(proto): \(page.items.count) films, their details read")
         }
     }
+
+    /// Pictures are the desktop's to show: in no folder one stands among the films.
+    func testPicturesStayOut() async throws {
+        try await Lab.requireRunning()
+        for proto in ["SMB", "WebDAV", "NFS", "SFTP", "FTP"] {
+            let server = try await Backend.shared.upsertServer(Lab.server(proto))
+            for (folder, holds) in [(["照片", "2024 夏天"], 0), (["电影", "Arrival (2016)"], 1)] {
+                var l = try await Backend.shared.listDirectory(server.id, path: "/")
+                if !l.entries.contains(where: { $0.name == folder[0] }), let share = l.entries.first(where: { $0.kind == "share" }) {
+                    l = try await Backend.shared.listDirectory(server.id, path: share.path)
+                }
+                for part in folder {
+                    let e = try XCTUnwrap(l.entries.first { $0.name == part }, "\(proto): no \(part) in \(l.entries.map(\.name))")
+                    l = try await Backend.shared.listDirectory(server.id, path: e.path)
+                }
+                XCTAssertFalse(l.entries.contains { $0.kind == "image" || $0.name.hasSuffix(".jpg") }, "\(proto) \(folder)")
+                XCTAssertGreaterThanOrEqual(l.entries.count, holds, "\(proto) \(folder)")
+                if holds == 0 { XCTAssertEqual(l.entries.count, 0, "\(proto) \(folder)") }
+            }
+        }
+    }
 }

@@ -21,7 +21,7 @@ struct LibrarySettings: View {
             if model.settings.scrapeEnabled {
                 Section {
                     SettingsLink(L("prefs.sources"), icon: .layers, value: model.settings.scrapeProviders.map(name).joined(separator: L("common.listSep"))) { SourceOrder(providers: providers, name: name) }.setting("prefs.sources")
-                    SettingsPicker(L("settings.scrape.langLabel"), icon: .languages, selection: Binding { model.settings.scrapeLanguage.isEmpty ? "zh-CN" : model.settings.scrapeLanguage } set: { model.settings.scrapeLanguage = $0 },
+                    SettingsPicker(L("settings.scrape.langLabel"), icon: .languages, selection: Binding { model.settings.scrapeLanguage.isEmpty ? (model.settings.language == "zh-TW" ? "zh-TW" : "zh-CN") : model.settings.scrapeLanguage } set: { model.settings.scrapeLanguage = $0 },
                                    [("zh-CN", "简体中文"), ("zh-TW", "繁體中文（台灣）"), ("zh-HK", "繁體中文（香港）"), ("en-US", "English"), ("ja-JP", "日本語"), ("ko-KR", "한국어")]).setting("settings.scrape.langLabel")
                     SettingsPicker(L("settings.scrape.regionLabel"), icon: .globe, selection: $model.settings.scrapeRegion,
                                    [("", L("settings.scrape.regions.any"))] + ["CN", "HK", "TW", "US", "GB", "JP", "KR"].map { ($0, L("settings.scrape.regions.\($0)")) }).setting("settings.scrape.regionLabel")

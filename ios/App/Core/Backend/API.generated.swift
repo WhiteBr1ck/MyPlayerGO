@@ -272,6 +272,24 @@ nonisolated extension API {
         }
     }
 
+    /// service.AudioOutput
+    struct AudioOutput: Codable, Hashable, Sendable {
+        var device: String = ""
+        var name: String = ""
+        var passthrough: Bool = false
+        var devices: [API.AudioDevice] = []
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let from = try decoder.container(keyedBy: CodingKeys.self)
+            self.device = try from.decodeIfPresent(String.self, forKey: .device) ?? ""
+            self.name = try from.decodeIfPresent(String.self, forKey: .name) ?? ""
+            self.passthrough = try from.decodeIfPresent(Bool.self, forKey: .passthrough) ?? false
+            self.devices = try from.decodeIfPresent([API.AudioDevice].self, forKey: .devices) ?? []
+        }
+    }
+
     /// vfs.MediaItem
     struct MediaItem: Codable, Hashable, Sendable, Identifiable {
         var id: String = ""
@@ -616,6 +634,7 @@ nonisolated extension API {
         var name: String = ""
         var category: String = ""
         var version: String = ""
+        var sizeBytes: Int = 0
         var size: String = ""
         var author: String = ""
         var installed: Bool = false
@@ -633,6 +652,7 @@ nonisolated extension API {
             self.name = try from.decodeIfPresent(String.self, forKey: .name) ?? ""
             self.category = try from.decodeIfPresent(String.self, forKey: .category) ?? ""
             self.version = try from.decodeIfPresent(String.self, forKey: .version) ?? ""
+            self.sizeBytes = try from.decodeIfPresent(Int.self, forKey: .sizeBytes) ?? 0
             self.size = try from.decodeIfPresent(String.self, forKey: .size) ?? ""
             self.author = try from.decodeIfPresent(String.self, forKey: .author) ?? ""
             self.installed = try from.decodeIfPresent(Bool.self, forKey: .installed) ?? false
@@ -651,6 +671,7 @@ nonisolated extension API {
         var bytes: Int = 0
         var total: Int = 0
         var error: String = ""
+        var url: String = ""
 
         init() {}
 
@@ -661,6 +682,7 @@ nonisolated extension API {
             self.bytes = try from.decodeIfPresent(Int.self, forKey: .bytes) ?? 0
             self.total = try from.decodeIfPresent(Int.self, forKey: .total) ?? 0
             self.error = try from.decodeIfPresent(String.self, forKey: .error) ?? ""
+            self.url = try from.decodeIfPresent(String.self, forKey: .url) ?? ""
         }
     }
 
@@ -962,6 +984,9 @@ nonisolated extension API {
         var subStretchable: Bool = false
         var logoUrl: String = ""
         var audio: Bool = false
+        var image: Bool = false
+        var videoRotate: Int = 0
+        var imageTurn: Int = 0
         var live: Bool = false
         var channelId: String = ""
         var audioLevel: Double? = nil
@@ -1041,6 +1066,9 @@ nonisolated extension API {
             self.subStretchable = try from.decodeIfPresent(Bool.self, forKey: .subStretchable) ?? false
             self.logoUrl = try from.decodeIfPresent(String.self, forKey: .logoUrl) ?? ""
             self.audio = try from.decodeIfPresent(Bool.self, forKey: .audio) ?? false
+            self.image = try from.decodeIfPresent(Bool.self, forKey: .image) ?? false
+            self.videoRotate = try from.decodeIfPresent(Int.self, forKey: .videoRotate) ?? 0
+            self.imageTurn = try from.decodeIfPresent(Int.self, forKey: .imageTurn) ?? 0
             self.live = try from.decodeIfPresent(Bool.self, forKey: .live) ?? false
             self.channelId = try from.decodeIfPresent(String.self, forKey: .channelId) ?? ""
             self.audioLevel = try from.decodeIfPresent(Double.self, forKey: .audioLevel)
@@ -1127,6 +1155,7 @@ nonisolated extension API {
         var title: String = ""
         var crumbs: [API.Crumb] = []
         var entries: [API.Entry] = []
+        var images: [API.Entry] = []
 
         init() {}
 
@@ -1137,6 +1166,7 @@ nonisolated extension API {
             self.title = try from.decodeIfPresent(String.self, forKey: .title) ?? ""
             self.crumbs = try from.decodeIfPresent([API.Crumb].self, forKey: .crumbs) ?? []
             self.entries = try from.decodeIfPresent([API.Entry].self, forKey: .entries) ?? []
+            self.images = try from.decodeIfPresent([API.Entry].self, forKey: .images) ?? []
         }
     }
 
@@ -1448,6 +1478,8 @@ nonisolated extension API {
         var posterUrl: String = ""
         var backdropUrl: String = ""
         var logoUrl: String = ""
+        var backdrops: [String] = []
+        var tmdbId: Int = 0
         var people: [API.ItemPerson] = []
         var seriesName: String = ""
         var episodeLabel: String = ""
@@ -1485,6 +1517,8 @@ nonisolated extension API {
             self.posterUrl = try from.decodeIfPresent(String.self, forKey: .posterUrl) ?? ""
             self.backdropUrl = try from.decodeIfPresent(String.self, forKey: .backdropUrl) ?? ""
             self.logoUrl = try from.decodeIfPresent(String.self, forKey: .logoUrl) ?? ""
+            self.backdrops = try from.decodeIfPresent([String].self, forKey: .backdrops) ?? []
+            self.tmdbId = try from.decodeIfPresent(Int.self, forKey: .tmdbId) ?? 0
             self.people = try from.decodeIfPresent([API.ItemPerson].self, forKey: .people) ?? []
             self.seriesName = try from.decodeIfPresent(String.self, forKey: .seriesName) ?? ""
             self.episodeLabel = try from.decodeIfPresent(String.self, forKey: .episodeLabel) ?? ""
@@ -1948,6 +1982,34 @@ nonisolated extension API {
         }
     }
 
+    /// winx.Display
+    struct Display: Codable, Hashable, Sendable {
+        var name: String = ""
+        var hdr: Bool = false
+        var bits: Int = 0
+        var max: Double = 0
+        var maxFull: Double = 0
+        var min: Double = 0
+        var edidMax: Double = 0
+        var edidFull: Double = 0
+        var edidMin: Double = 0
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let from = try decoder.container(keyedBy: CodingKeys.self)
+            self.name = try from.decodeIfPresent(String.self, forKey: .name) ?? ""
+            self.hdr = try from.decodeIfPresent(Bool.self, forKey: .hdr) ?? false
+            self.bits = try from.decodeIfPresent(Int.self, forKey: .bits) ?? 0
+            self.max = try from.decodeIfPresent(Double.self, forKey: .max) ?? 0
+            self.maxFull = try from.decodeIfPresent(Double.self, forKey: .maxFull) ?? 0
+            self.min = try from.decodeIfPresent(Double.self, forKey: .min) ?? 0
+            self.edidMax = try from.decodeIfPresent(Double.self, forKey: .edidMax) ?? 0
+            self.edidFull = try from.decodeIfPresent(Double.self, forKey: .edidFull) ?? 0
+            self.edidMin = try from.decodeIfPresent(Double.self, forKey: .edidMin) ?? 0
+        }
+    }
+
     /// service.FileRates
     struct FileRates: Codable, Hashable, Sendable {
         var overall: Double = 0
@@ -1963,6 +2025,42 @@ nonisolated extension API {
             self.video = try from.decodeIfPresent(Double.self, forKey: .video) ?? 0
             self.videoAbout = try from.decodeIfPresent(Bool.self, forKey: .videoAbout) ?? false
             self.audio = try from.decodeIfPresent([Double].self, forKey: .audio) ?? []
+        }
+    }
+
+    /// mpv.ImageView
+    struct ImageView: Codable, Hashable, Sendable {
+        var zoom: Double = 0
+        var panX: Double = 0
+        var panY: Double = 0
+        var rotate: Int = 0
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let from = try decoder.container(keyedBy: CodingKeys.self)
+            self.zoom = try from.decodeIfPresent(Double.self, forKey: .zoom) ?? 0
+            self.panX = try from.decodeIfPresent(Double.self, forKey: .panX) ?? 0
+            self.panY = try from.decodeIfPresent(Double.self, forKey: .panY) ?? 0
+            self.rotate = try from.decodeIfPresent(Int.self, forKey: .rotate) ?? 0
+        }
+    }
+
+    /// service.SongLyrics
+    struct SongLyrics: Codable, Hashable, Sendable {
+        var key: String = ""
+        var source: String = ""
+        var synced: Bool = false
+        var lines: [API.Line] = []
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let from = try decoder.container(keyedBy: CodingKeys.self)
+            self.key = try from.decodeIfPresent(String.self, forKey: .key) ?? ""
+            self.source = try from.decodeIfPresent(String.self, forKey: .source) ?? ""
+            self.synced = try from.decodeIfPresent(Bool.self, forKey: .synced) ?? false
+            self.lines = try from.decodeIfPresent([API.Line].self, forKey: .lines) ?? []
         }
     }
 
@@ -2016,9 +2114,13 @@ nonisolated extension API {
         var hdrSplash: Bool = false
         var language: String = ""
         var blurOff: Bool = false
+        var glass: Bool = false
         var hideChrome: String = ""
         var theme: String = ""
         var playerKeys: [String: [String]] = [:]
+        var lyrics: Bool = false
+        var musicStyle: String = ""
+        var pictureDisplay: Bool = false
 
         init() {}
 
@@ -2032,9 +2134,13 @@ nonisolated extension API {
             self.hdrSplash = try from.decodeIfPresent(Bool.self, forKey: .hdrSplash) ?? false
             self.language = try from.decodeIfPresent(String.self, forKey: .language) ?? ""
             self.blurOff = try from.decodeIfPresent(Bool.self, forKey: .blurOff) ?? false
+            self.glass = try from.decodeIfPresent(Bool.self, forKey: .glass) ?? false
             self.hideChrome = try from.decodeIfPresent(String.self, forKey: .hideChrome) ?? ""
             self.theme = try from.decodeIfPresent(String.self, forKey: .theme) ?? ""
             self.playerKeys = try from.decodeIfPresent([String: [String]].self, forKey: .playerKeys) ?? [:]
+            self.lyrics = try from.decodeIfPresent(Bool.self, forKey: .lyrics) ?? false
+            self.musicStyle = try from.decodeIfPresent(String.self, forKey: .musicStyle) ?? ""
+            self.pictureDisplay = try from.decodeIfPresent(Bool.self, forKey: .pictureDisplay) ?? false
         }
     }
 
@@ -2047,6 +2153,7 @@ nonisolated extension API {
         var next: [API.PlaylistItem] = []
         var playing: API.PlaylistItem? = nil
         var audio: Bool = false
+        var image: Bool = false
         var loading: Bool = false
         var hasPrev: Bool = false
         var hasNext: Bool = false
@@ -2065,6 +2172,7 @@ nonisolated extension API {
             self.next = try from.decodeIfPresent([API.PlaylistItem].self, forKey: .next) ?? []
             self.playing = try from.decodeIfPresent(API.PlaylistItem.self, forKey: .playing)
             self.audio = try from.decodeIfPresent(Bool.self, forKey: .audio) ?? false
+            self.image = try from.decodeIfPresent(Bool.self, forKey: .image) ?? false
             self.loading = try from.decodeIfPresent(Bool.self, forKey: .loading) ?? false
             self.hasPrev = try from.decodeIfPresent(Bool.self, forKey: .hasPrev) ?? false
             self.hasNext = try from.decodeIfPresent(Bool.self, forKey: .hasNext) ?? false
@@ -2240,10 +2348,15 @@ nonisolated extension API {
         var windowMaterial: String = ""
         var motion: String = ""
         var blurOff: Bool = false
+        var playerGlass: Bool = false
         var scrubPreview: String = ""
         var frameThumbs: String = ""
         var showNetSpeed: Bool = false
         var homeStyle: String = ""
+        var homeWrap: Bool = false
+        var speechLang: String = ""
+        var speechTranslate: Bool = false
+        var hoverPreview: String = ""
         var hiddenTips: [String] = []
         var accountEnabled: Bool = false
         var onboarding: String = ""
@@ -2302,8 +2415,17 @@ nonisolated extension API {
         var tmdbImageUrl: String = ""
         var bangumiApiUrl: String = ""
         var bangumiImageUrl: String = ""
+        var musicStyle: String = ""
+        var lyricsOff: Bool = false
+        var lyricsOnlineOff: Bool = false
+        var pictureDisplayOff: Bool = false
+        var proxyMode: String = ""
+        var proxyUrl: String = ""
         var playerVolume: Int = 0
         var audioLeveling: String = ""
+        var audioDevice: String = ""
+        var audioDeviceName: String = ""
+        var audioPassthrough: Bool = false
         var discMenuKeep: Bool = false
         var updateCheckOff: Bool = false
         var updateCheckDays: Int = 0
@@ -2339,10 +2461,15 @@ nonisolated extension API {
             self.windowMaterial = try from.decodeIfPresent(String.self, forKey: .windowMaterial) ?? ""
             self.motion = try from.decodeIfPresent(String.self, forKey: .motion) ?? ""
             self.blurOff = try from.decodeIfPresent(Bool.self, forKey: .blurOff) ?? false
+            self.playerGlass = try from.decodeIfPresent(Bool.self, forKey: .playerGlass) ?? false
             self.scrubPreview = try from.decodeIfPresent(String.self, forKey: .scrubPreview) ?? ""
             self.frameThumbs = try from.decodeIfPresent(String.self, forKey: .frameThumbs) ?? ""
             self.showNetSpeed = try from.decodeIfPresent(Bool.self, forKey: .showNetSpeed) ?? false
             self.homeStyle = try from.decodeIfPresent(String.self, forKey: .homeStyle) ?? ""
+            self.homeWrap = try from.decodeIfPresent(Bool.self, forKey: .homeWrap) ?? false
+            self.speechLang = try from.decodeIfPresent(String.self, forKey: .speechLang) ?? ""
+            self.speechTranslate = try from.decodeIfPresent(Bool.self, forKey: .speechTranslate) ?? false
+            self.hoverPreview = try from.decodeIfPresent(String.self, forKey: .hoverPreview) ?? ""
             self.hiddenTips = try from.decodeIfPresent([String].self, forKey: .hiddenTips) ?? []
             self.accountEnabled = try from.decodeIfPresent(Bool.self, forKey: .accountEnabled) ?? false
             self.onboarding = try from.decodeIfPresent(String.self, forKey: .onboarding) ?? ""
@@ -2401,8 +2528,17 @@ nonisolated extension API {
             self.tmdbImageUrl = try from.decodeIfPresent(String.self, forKey: .tmdbImageUrl) ?? ""
             self.bangumiApiUrl = try from.decodeIfPresent(String.self, forKey: .bangumiApiUrl) ?? ""
             self.bangumiImageUrl = try from.decodeIfPresent(String.self, forKey: .bangumiImageUrl) ?? ""
+            self.musicStyle = try from.decodeIfPresent(String.self, forKey: .musicStyle) ?? ""
+            self.lyricsOff = try from.decodeIfPresent(Bool.self, forKey: .lyricsOff) ?? false
+            self.lyricsOnlineOff = try from.decodeIfPresent(Bool.self, forKey: .lyricsOnlineOff) ?? false
+            self.pictureDisplayOff = try from.decodeIfPresent(Bool.self, forKey: .pictureDisplayOff) ?? false
+            self.proxyMode = try from.decodeIfPresent(String.self, forKey: .proxyMode) ?? ""
+            self.proxyUrl = try from.decodeIfPresent(String.self, forKey: .proxyUrl) ?? ""
             self.playerVolume = try from.decodeIfPresent(Int.self, forKey: .playerVolume) ?? 0
             self.audioLeveling = try from.decodeIfPresent(String.self, forKey: .audioLeveling) ?? ""
+            self.audioDevice = try from.decodeIfPresent(String.self, forKey: .audioDevice) ?? ""
+            self.audioDeviceName = try from.decodeIfPresent(String.self, forKey: .audioDeviceName) ?? ""
+            self.audioPassthrough = try from.decodeIfPresent(Bool.self, forKey: .audioPassthrough) ?? false
             self.discMenuKeep = try from.decodeIfPresent(Bool.self, forKey: .discMenuKeep) ?? false
             self.updateCheckOff = try from.decodeIfPresent(Bool.self, forKey: .updateCheckOff) ?? false
             self.updateCheckDays = try from.decodeIfPresent(Int.self, forKey: .updateCheckDays) ?? 0
@@ -2603,6 +2739,80 @@ nonisolated extension API {
             self.segments = try from.decodeIfPresent([API.Segment].self, forKey: .segments) ?? []
             self.hasNext = try from.decodeIfPresent(Bool.self, forKey: .hasNext) ?? false
             self.prefs = try from.decodeIfPresent(API.SkipPrefs.self, forKey: .prefs) ?? API.SkipPrefs()
+        }
+    }
+
+    /// service.SpeechState
+    struct SpeechState: Codable, Hashable, Sendable {
+        var phase: String = ""
+        var error: String = ""
+        var until: Double = 0
+        var lang: String = ""
+        var translate: Bool = false
+        var canTranslate: Bool = false
+        var into: String = ""
+        var both: Bool = false
+        var problem: String = ""
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let from = try decoder.container(keyedBy: CodingKeys.self)
+            self.phase = try from.decodeIfPresent(String.self, forKey: .phase) ?? ""
+            self.error = try from.decodeIfPresent(String.self, forKey: .error) ?? ""
+            self.until = try from.decodeIfPresent(Double.self, forKey: .until) ?? 0
+            self.lang = try from.decodeIfPresent(String.self, forKey: .lang) ?? ""
+            self.translate = try from.decodeIfPresent(Bool.self, forKey: .translate) ?? false
+            self.canTranslate = try from.decodeIfPresent(Bool.self, forKey: .canTranslate) ?? false
+            self.into = try from.decodeIfPresent(String.self, forKey: .into) ?? ""
+            self.both = try from.decodeIfPresent(Bool.self, forKey: .both) ?? false
+            self.problem = try from.decodeIfPresent(String.self, forKey: .problem) ?? ""
+        }
+    }
+
+    /// service.StillsReq
+    struct StillsReq: Codable, Hashable, Sendable {
+        var serverId: String = ""
+        var path: String = ""
+        var key: String = ""
+        var show: Bool = false
+        var backdrops: [String] = []
+        var kind: String = ""
+        var tmdbId: Int = 0
+        var season: Int = 0
+        var episode: Int = 0
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let from = try decoder.container(keyedBy: CodingKeys.self)
+            self.serverId = try from.decodeIfPresent(String.self, forKey: .serverId) ?? ""
+            self.path = try from.decodeIfPresent(String.self, forKey: .path) ?? ""
+            self.key = try from.decodeIfPresent(String.self, forKey: .key) ?? ""
+            self.show = try from.decodeIfPresent(Bool.self, forKey: .show) ?? false
+            self.backdrops = try from.decodeIfPresent([String].self, forKey: .backdrops) ?? []
+            self.kind = try from.decodeIfPresent(String.self, forKey: .kind) ?? ""
+            self.tmdbId = try from.decodeIfPresent(Int.self, forKey: .tmdbId) ?? 0
+            self.season = try from.decodeIfPresent(Int.self, forKey: .season) ?? 0
+            self.episode = try from.decodeIfPresent(Int.self, forKey: .episode) ?? 0
+        }
+    }
+
+    /// service.Still
+    struct Still: Codable, Hashable, Sendable {
+        var title: String = ""
+        var thumbUrl: String = ""
+        var path: String = ""
+        var serverId: String = ""
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let from = try decoder.container(keyedBy: CodingKeys.self)
+            self.title = try from.decodeIfPresent(String.self, forKey: .title) ?? ""
+            self.thumbUrl = try from.decodeIfPresent(String.self, forKey: .thumbUrl) ?? ""
+            self.path = try from.decodeIfPresent(String.self, forKey: .path) ?? ""
+            self.serverId = try from.decodeIfPresent(String.self, forKey: .serverId) ?? ""
         }
     }
 
@@ -3054,6 +3264,20 @@ nonisolated extension API {
         }
     }
 
+    /// mpv.AudioDevice
+    struct AudioDevice: Codable, Hashable, Sendable {
+        var name: String = ""
+        var description: String = ""
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let from = try decoder.container(keyedBy: CodingKeys.self)
+            self.name = try from.decodeIfPresent(String.self, forKey: .name) ?? ""
+            self.description = try from.decodeIfPresent(String.self, forKey: .description) ?? ""
+        }
+    }
+
     /// vfs.PosterTheme
     struct PosterTheme: Codable, Hashable, Sendable {
         var base: String = ""
@@ -3250,20 +3474,6 @@ nonisolated extension API {
         }
     }
 
-    /// mpv.AudioDevice
-    struct AudioDevice: Codable, Hashable, Sendable {
-        var name: String = ""
-        var description: String = ""
-
-        init() {}
-
-        init(from decoder: Decoder) throws {
-            let from = try decoder.container(keyedBy: CodingKeys.self)
-            self.name = try from.decodeIfPresent(String.self, forKey: .name) ?? ""
-            self.description = try from.decodeIfPresent(String.self, forKey: .description) ?? ""
-        }
-    }
-
     /// mpv.TrackInfo
     struct TrackInfo: Codable, Hashable, Sendable, Identifiable {
         var id: Int = 0
@@ -3285,6 +3495,7 @@ nonisolated extension API {
         var height: Int = 0
         var fps: Double = 0
         var doviProfile: Int = 0
+        var made: String = ""
 
         init() {}
 
@@ -3309,6 +3520,7 @@ nonisolated extension API {
             self.height = try from.decodeIfPresent(Int.self, forKey: .height) ?? 0
             self.fps = try from.decodeIfPresent(Double.self, forKey: .fps) ?? 0
             self.doviProfile = try from.decodeIfPresent(Int.self, forKey: .doviProfile) ?? 0
+            self.made = try from.decodeIfPresent(String.self, forKey: .made) ?? ""
         }
     }
 
@@ -3546,6 +3758,22 @@ nonisolated extension API {
         }
     }
 
+    /// lyrics.Line
+    struct Line: Codable, Hashable, Sendable {
+        var at: Double = 0
+        var text: String = ""
+        var sub: String = ""
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let from = try decoder.container(keyedBy: CodingKeys.self)
+            self.at = try from.decodeIfPresent(Double.self, forKey: .at) ?? 0
+            self.text = try from.decodeIfPresent(String.self, forKey: .text) ?? ""
+            self.sub = try from.decodeIfPresent(String.self, forKey: .sub) ?? ""
+        }
+    }
+
     /// skip.Segment
     struct Segment: Codable, Hashable, Sendable {
         var kind: String = ""
@@ -3673,6 +3901,7 @@ nonisolated extension API.Events {
     static let serverStatus = BackendEvent<[API.ServerStatus]>("myplayergo:server-status")
     static let settingsChanged = BackendEvent<API.SettingsState>("myplayergo:settings-changed")
     static let skipInfo = BackendEvent<API.SkipInfo>("myplayergo:skip-info")
+    static let speech = BackendEvent<API.SpeechState>("myplayergo:speech")
     static let speedTest = BackendEvent<API.SpeedTestProgress>("myplayergo:speedtest")
     static let subSync = BackendEvent<API.SubSyncState>("myplayergo:sub-sync")
     static let subTrans = BackendEvent<API.SubTransState>("myplayergo:sub-translate")
@@ -3758,7 +3987,16 @@ nonisolated extension Backend {
 
     @discardableResult func addFontFolder(_ folderPath: String) async throws -> API.FontFolder { try await call("AddFontFolder", [folderPath]) }
 
+    /// AddToStartMenu gives a portable copy its entry in the Start menu, once
+    /// (an installed one has the installer's): the system's media controls take
+    /// the app's name and icon from there. start-entry in the data folder says
+    /// it was done, so that an entry the user deletes stays deleted.
+    func addToStartMenu() async throws { try await run("AddToStartMenu", []) }
+
     @discardableResult func appInfo() async throws -> API.AppInfo { try await call("AppInfo", []) }
+
+    /// AudioOutputs is the choice and what there is to choose from.
+    @discardableResult func audioOutputs() async throws -> API.AudioOutput { try await call("AudioOutputs", []) }
 
     /// BrowseServer scans a server for the library wall.
     @discardableResult func browseServer(_ serverID: String, _ arg1: String) async throws -> [API.MediaItem] { try await call("BrowseServer", [serverID, arg1]) }
@@ -3839,6 +4077,10 @@ nonisolated extension Backend {
 
     @discardableResult func exportConfig() async throws -> String { try await call("ExportConfig", []) }
 
+    /// ExtensionCancel stops an extension's download; what has arrived stays for
+    /// the next time.
+    func extensionCancel(_ id: String) async throws { try await run("ExtensionCancel", [id]) }
+
     /// ExtensionCatalog reads the catalogue (cached for a few minutes; refresh
     /// reads it again) and says which installed extensions have an update.
     @discardableResult func extensionCatalog(_ refresh: Bool) async throws -> API.ExtCatalog { try await call("ExtensionCatalog", [refresh]) }
@@ -3847,6 +4089,11 @@ nonisolated extension Backend {
     /// and puts it in place; it returns the updated list. Progress arrives as
     /// ExtensionProgressEvent.
     @discardableResult func extensionInstall(_ id: String) async throws -> [API.ExtensionItem] { try await call("ExtensionInstall", [id]) }
+
+    /// ExtensionInstallFile has the user pick an extension's zip, fetched some
+    /// other way, and installs it; it returns the extension's id ("" when nothing
+    /// was picked).
+    @discardableResult func extensionInstallFile() async throws -> String { try await call("ExtensionInstallFile", []) }
 
     /// ExtensionStatus is the download of id in flight (Phase "" for none).
     @discardableResult func extensionStatus(_ id: String) async throws -> API.ExtensionProgress { try await call("ExtensionStatus", [id]) }
@@ -4186,14 +4433,23 @@ nonisolated extension Backend {
     /// becomes the playlist.
     @discardableResult func playMediaFrom(_ req: API.PlayRequest, list: [API.PlaylistItem]) async throws -> API.LiveSnapshot { try await call("PlayMediaFrom", [req, list]) }
 
+    /// PlayerDisplay is the screen the player is on, for the pictures' readout.
+    @discardableResult func playerDisplay() async throws -> API.Display? { try await call("PlayerDisplay", []) }
+
     /// PlayerFileRates reads the playing file's bit rates with MediaInfo, once
     /// per file. Playback comes first: only the headers are read (a full parse
     /// gives the same rates for 10 to 30 times the data), and from a network
     /// source only once the player has some seconds buffered.
     @discardableResult func playerFileRates() async throws -> API.FileRates { try await call("PlayerFileRates", []) }
 
+    /// PlayerImageView lays out the picture the player shows.
+    func playerImageView(_ v: API.ImageView) async throws { try await run("PlayerImageView", [v]) }
+
     /// PlayerLoopAB sets the loop's points in seconds (-1: none).
     func playerLoopAB(_ from: Double, to: Double) async throws { try await run("PlayerLoopAB", [from, to]) }
+
+    /// PlayerLyrics looks for the playing song's words, once per song.
+    @discardableResult func playerLyrics() async throws -> API.SongLyrics { try await call("PlayerLyrics", []) }
 
     /// PlayerMusicInfo reads the playing music file's tags and cover (once per
     /// file; later calls answer from memory). mpv's own metadata fills in what
@@ -4205,6 +4461,13 @@ nonisolated extension Backend {
 
     /// PlayerPreviewEnabled reports whether the playing file gets scrub previews.
     @discardableResult func playerPreviewEnabled() async throws -> Bool { try await call("PlayerPreviewEnabled", []) }
+
+    /// PlayerSetLyrics shows or hides the words on the music screen.
+    func playerSetLyrics(_ on: Bool) async throws { try await run("PlayerSetLyrics", [on]) }
+
+    /// PlayerSetMusicStyle turns the music screen to the record player ("") or
+    /// the album's cover ("cover").
+    func playerSetMusicStyle(_ style: String) async throws { try await run("PlayerSetMusicStyle", [style]) }
 
     /// PlayerShowNetSpeed sets whether the player's top bar keeps the network
     /// speed, and tells the player pages.
@@ -4244,6 +4507,11 @@ nonisolated extension Backend {
     /// PlexSignInStart begins signing in with a Plex account: the page opens
     /// AuthURL in the browser and asks PlexSignInCheck until it is confirmed.
     @discardableResult func plexSignInStart() async throws -> API.PlexPin { try await call("PlexSignInStart", []) }
+
+    /// ProxySet keeps the setting 网络代理: "" (the system's), "off" or "custom"
+    /// with an address. A custom one must answer; else nothing is kept and the
+    /// text says why.
+    @discardableResult func proxySet(_ mode: String, address: String) async throws -> String { try await call("ProxySet", [mode, address]) }
 
     @discardableResult func rescanFontFolder(_ folderID: String) async throws -> API.FontFolder { try await call("RescanFontFolder", [folderID]) }
 
@@ -4314,6 +4582,9 @@ nonisolated extension Backend {
     /// (新建文件夹 in the sync folder picker). path is as browsing names folders.
     func serverMakeFolder(_ serverID: String, path: String) async throws { try await run("ServerMakeFolder", [serverID, path]) }
 
+    /// SetAudioOutput keeps the choice and plays by it.
+    func setAudioOutput(_ device: String, passthrough: Bool) async throws { try await run("SetAudioOutput", [device, passthrough]) }
+
     /// SetWatched marks files watched or not (标记为已看 / 标记为未看). A media
     /// server's items are marked on the server instead (MSSetPlayed).
     func setWatched(_ items: [API.WatchedItem], on: Bool) async throws { try await run("SetWatched", [items, on]) }
@@ -4333,6 +4604,20 @@ nonisolated extension Backend {
     /// false when there is none.
     @discardableResult func skipPlayNext() async throws -> Bool { try await call("SkipPlayNext", []) }
 
+    /// SpeechGet is the panel's state now.
+    @discardableResult func speechGet() async throws -> API.SpeechState { try await call("SpeechGet", []) }
+
+    /// SpeechOptions changes what is spoken and the language it is translated
+    /// into ("": it isn't), with the original as well or not; a run that is on
+    /// goes on with them. Language and original are 字幕翻译's own settings.
+    @discardableResult func speechOptions(_ lang: String, into: String, both: Bool) async throws -> API.SpeechState { try await call("SpeechOptions", [lang, into, both]) }
+
+    /// SpeechStart writes down what is said in the film playing.
+    @discardableResult func speechStart() async throws -> API.SpeechState { try await call("SpeechStart", []) }
+
+    /// SpeechStop ends it; the lines written so far stay selectable.
+    @discardableResult func speechStop() async throws -> API.SpeechState { try await call("SpeechStop", []) }
+
     /// SpeedTestCancel stops a running test.
     func speedTestCancel() async throws { try await run("SpeedTestCancel", []) }
 
@@ -4342,6 +4627,8 @@ nonisolated extension Backend {
     /// largest video is used). Progress arrives as SpeedTestEvent; it returns
     /// the test's id.
     @discardableResult func speedTestStart(_ serverID: String, path: String, isFile: Bool) async throws -> Int { try await call("SpeedTestStart", [serverID, path, isFile]) }
+
+    @discardableResult func stills(_ q: API.StillsReq) async throws -> [API.Still] { try await call("Stills", [q]) }
 
     func subSyncCancel() async throws { try await run("SubSyncCancel", []) }
 

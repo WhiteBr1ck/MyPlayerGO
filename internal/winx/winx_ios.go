@@ -15,6 +15,9 @@ func WindowVisibleOnScreen(uintptr) bool { return false }
 
 func StartWindowDrag(uintptr) {}
 
+// SmoothPage: no web page draws anything on iOS.
+func SmoothPage(uintptr) {}
+
 // VideoHost stands for the picture's surface, which is the Swift side's.
 type VideoHost struct{}
 

@@ -201,6 +201,15 @@ Good to know about `UITabBarController` (iOS 27.2): every tab at the root needs 
 - A server that was added doesn't lead on by itself, as on the desktop: another one can follow. An account does.
 - 待真机: how the swipe feels, the moment after a sheet, VoiceOver's reading order.
 
+## On main for v0.2.0 (25 December)
+
+- `ios/backend/mygo/nowplaying.go` stands in for mygo's media controls, which main uses on Windows; `winx_ios.go` got `SmoothPage`. `golang.org/x/net` came in with main's proxy package.
+- Main's network proxy setting: iOS has no page for it and follows the phone. `start.go` takes back what a desktop's configuration brought along, the import too.
+- Traditional Chinese: a PC of the same account can set it. The app's screens are in Simplified Chinese then (`Language.Code(setting:)`), and the setting stays the PC's; film data and the backend's own messages are in Traditional.
+- 翻译字幕 goes into the interface's language until another is chosen, as in main.
+- Pictures are in `Listing.images`, never among the entries (`ServerTests.testPicturesStayOut`). Not in the app: pictures, stills, live subtitles, lyrics, the desktop's page of extensions.
+- Data of v0.1.0 (schema 19) opened by this version in a simulator: servers, history, watched, matches, the translation's data and the moved download folder are all there, schema 20.
+
 ## Open
 
 - `LiveTests/testPlays` on a phone waits up to four minutes and fails in about one of three runs since the tabs are UIKit's (never in six runs before): the fading of the list's refresh ring under the open player doesn't end, and XCTest waits for it. The app is idle meanwhile (seen with `lldb` and `sample`), nothing of it shows.

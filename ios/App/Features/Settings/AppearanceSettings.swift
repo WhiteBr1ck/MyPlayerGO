@@ -13,7 +13,7 @@ struct AppearanceSettings: View {
             Section(L("settings.appearance.groupAccent")) { AccentPalette(selection: $model.settings.accent).padding(.vertical, 8).setting("settings.appearance.groupAccent") }
             Section(L("settings.general.homeStyleLabel")) { HomeStylePicker().listRowInsets(EdgeInsets(top: 10, leading: 12, bottom: 10, trailing: 12)).setting("settings.general.homeStyleLabel") }
             Section {
-                SettingsPicker(L("settings.general.languageLabel"), icon: .languages, selection: $model.settings.language, Language.Code.allCases.map { ($0.rawValue, $0.name) }).setting("settings.general.languageLabel")
+                SettingsPicker(L("settings.general.languageLabel"), icon: .languages, selection: Binding { Language.Code(setting: model.settings.language).rawValue } set: { model.settings.language = $0 }, Language.Code.allCases.map { ($0.rawValue, $0.name) }).setting("settings.general.languageLabel")
                 SettingsToggle(L("prefs.formats"), icon: .hd, isOn: $own.showsFormats).setting("prefs.formats")
                 if UIDevice.current.userInterfaceIdiom != .pad { SettingsToggle(L("prefs.tabBar"), icon: .panelBottom, isOn: $own.tabBarMinimizes).setting("prefs.tabBar") }
             }
