@@ -836,6 +836,28 @@ func ParsePath(fullPath string) Guess {
 	return g
 }
 
+// upperGuess is an episode named after a folder further up, "Title (Year)",
+// for when the nearest one says nothing: shares rename folders in between
+// ("藏海传 (2025)/国剧易和谐，缺集看这里/第18集.mp4"). Only a folder with a year
+// is taken for a title's.
+func upperGuess(fullPath string, g Guess) (Guess, bool) {
+	file, dirs := splitPath(fullPath)
+	own := ParseName(file)
+	if g.Kind != "tv" || g.Episode == 0 || own.Title != "" && own.Confidence >= MinConfidence || g.Year > 0 {
+		return Guess{}, false
+	}
+	for _, d := range dirs[:min(4, len(dirs))] {
+		if fg := ParseName(d); !fg.Junk && fg.Year > 0 && fg.Confidence >= MinConfidence && fg.Episode == 0 {
+			g.Title, g.AltTitle, g.Confidence = fg.Title, fg.AltTitle, fg.Confidence
+			if g.Season <= 1 {
+				g.Year = fg.Year
+			}
+			return g, true
+		}
+	}
+	return Guess{}, false
+}
+
 // related: two guesses name the same thing (one title contains or nearly equals the other).
 func related(a, b Guess) bool {
 	for _, x := range []string{a.Title, a.AltTitle} {

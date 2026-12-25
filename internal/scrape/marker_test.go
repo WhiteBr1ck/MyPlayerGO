@@ -75,3 +75,26 @@ func TestNamedGuesses(t *testing.T) {
 		t.Errorf("re-scrape by name: %d S%dE%d, %v", m.ID, m.Season, m.Episode, err)
 	}
 }
+
+// A folder between the show's and the episode that names nothing.
+func TestRenamedFolderBetween(t *testing.T) {
+	f := newFake(t, keyV3)
+	sc := newTestScraper(f, t.TempDir(), keyV3)
+	for path, ep := range map[string]int{
+		"The Last of Us (2023)/第3集.mkv":          3,
+		"The Last of Us (2023)/国剧易和谐，缺集/第3集.mkv": 3,
+		"The Last of Us (2023)/x7/第4集.mkv":       4,
+		"剧集/x7/第4集.mkv":                          0, // no folder with a year
+	} {
+		m, err := sc.Auto(t.Context(), "srv|/v/"+path, "")
+		if ep == 0 {
+			if !errors.Is(err, ErrNoMatch) {
+				t.Errorf("%s: %d %q, %v", path, m.ID, m.Title, err)
+			}
+			continue
+		}
+		if err != nil || m.ID != 100088 || m.Season != 1 || m.Episode != ep {
+			t.Errorf("%s: %d S%dE%d, %v", path, m.ID, m.Season, m.Episode, err)
+		}
+	}
+}

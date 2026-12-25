@@ -410,6 +410,10 @@ func (sc *Scraper) auto(ctx context.Context, job Job) (Meta, error) {
 	if job.UseName {
 		guesses = namedGuesses(fileName, g)
 		g = guesses[0]
+	} else if _, p, ok := strings.Cut(key, "|"); ok {
+		if up, ok := upperGuess(p, g); ok {
+			guesses = append(guesses, up)
+		}
 	}
 	sc.setPartial(key, &li, g)
 	if failed != nil {
@@ -433,7 +437,8 @@ func (sc *Scraper) auto(ctx context.Context, job Job) (Meta, error) {
 		}
 		// The id leads nowhere: the title decides, as without one.
 	}
-	if !g.Matchable() {
+	guesses = slices.DeleteFunc(guesses, func(g Guess) bool { return !g.Matchable() })
+	if len(guesses) == 0 {
 		return Meta{}, sc.noMatch(key, had && force)
 	}
 	ps, err := sc.sources(c)
