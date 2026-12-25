@@ -1910,6 +1910,9 @@ nonisolated extension API {
         var lastError: String = ""
         var identityLabel: String = ""
         var libraryPaths: [String] = []
+        var reqRate: Double = 0
+        var reqParallel: Int = 0
+        var rescan: String = ""
         var needsLogin: Bool = false
 
         init() {}
@@ -1942,6 +1945,9 @@ nonisolated extension API {
             self.lastError = try from.decodeIfPresent(String.self, forKey: .lastError) ?? ""
             self.identityLabel = try from.decodeIfPresent(String.self, forKey: .identityLabel) ?? ""
             self.libraryPaths = try from.decodeIfPresent([String].self, forKey: .libraryPaths) ?? []
+            self.reqRate = try from.decodeIfPresent(Double.self, forKey: .reqRate) ?? 0
+            self.reqParallel = try from.decodeIfPresent(Int.self, forKey: .reqParallel) ?? 0
+            self.rescan = try from.decodeIfPresent(String.self, forKey: .rescan) ?? ""
             self.needsLogin = try from.decodeIfPresent(Bool.self, forKey: .needsLogin) ?? false
         }
     }
@@ -2354,6 +2360,9 @@ nonisolated extension API {
         var showNetSpeed: Bool = false
         var homeStyle: String = ""
         var homeWrap: Bool = false
+        var sidebarMain: [String] = []
+        var sidebarHide: [String] = []
+        var welcomeRecentOff: Bool = false
         var speechLang: String = ""
         var speechTranslate: Bool = false
         var hoverPreview: String = ""
@@ -2467,6 +2476,9 @@ nonisolated extension API {
             self.showNetSpeed = try from.decodeIfPresent(Bool.self, forKey: .showNetSpeed) ?? false
             self.homeStyle = try from.decodeIfPresent(String.self, forKey: .homeStyle) ?? ""
             self.homeWrap = try from.decodeIfPresent(Bool.self, forKey: .homeWrap) ?? false
+            self.sidebarMain = try from.decodeIfPresent([String].self, forKey: .sidebarMain) ?? []
+            self.sidebarHide = try from.decodeIfPresent([String].self, forKey: .sidebarHide) ?? []
+            self.welcomeRecentOff = try from.decodeIfPresent(Bool.self, forKey: .welcomeRecentOff) ?? false
             self.speechLang = try from.decodeIfPresent(String.self, forKey: .speechLang) ?? ""
             self.speechTranslate = try from.decodeIfPresent(Bool.self, forKey: .speechTranslate) ?? false
             self.hoverPreview = try from.decodeIfPresent(String.self, forKey: .hoverPreview) ?? ""
@@ -4517,6 +4529,10 @@ nonisolated extension Backend {
     /// text says why.
     @discardableResult func proxySet(_ mode: String, address: String) async throws -> String { try await call("ProxySet", [mode, address]) }
 
+    /// RescanAllSources is ScanAllSources for the user's own refresh: it also
+    /// reads the servers whose folders aren't due yet (Rescan).
+    @discardableResult func rescanAllSources() async throws -> [API.MediaItem] { try await call("RescanAllSources", []) }
+
     @discardableResult func rescanFontFolder(_ folderID: String) async throws -> API.FontFolder { try await call("RescanFontFolder", [folderID]) }
 
     func saveExtensions(_ exts: [API.ExtensionItem]) async throws { try await run("SaveExtensions", [exts]) }
@@ -4626,8 +4642,8 @@ nonisolated extension Backend {
     func speedTestCancel() async throws { try await run("SpeedTestCancel", []) }
 
     /// SpeedTestStart measures how fast MyPlayerGO can read from a server: the
-    /// round trip of a tiny read, then how much a few seconds of sustained,
-    /// read-ahead style reading brings in. path is a file, or a folder (its
+    /// round trip of a tiny read, then how much a few seconds of reading as the
+    /// player does bring in. path is a file, or a folder (its
     /// largest video is used). Progress arrives as SpeedTestEvent; it returns
     /// the test's id.
     @discardableResult func speedTestStart(_ serverID: String, path: String, isFile: Bool) async throws -> Int { try await call("SpeedTestStart", [serverID, path, isFile]) }

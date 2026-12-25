@@ -46,7 +46,7 @@ struct HomeScreen: View {
     private var sources: String { model.servers.map { $0.id + $0.libraryPaths.joined() }.joined() + model.shortcuts.map(\.path).joined() }
 
     private func reload() async {
-        async let a: Void = LibraryStore.shared.scan()
+        async let a: Void = LibraryStore.shared.scan(byUser: true)
         async let b: Void = refresh(olderThan: 0, all: true)
         _ = await (a, b)
     }

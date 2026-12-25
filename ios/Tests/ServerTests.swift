@@ -76,6 +76,58 @@ final class ServerTests: XCTestCase {
         }
     }
 
+    /// What a PC set and this app doesn't show is still there after the phone saved.
+    @MainActor func testKeepsWhatAPCSet() async throws {
+        let backend = Backend.shared, model = AppModel.shared
+        var s = Lab.server("WebDAV")
+        (s.id, s.reqRate, s.reqParallel, s.rescan) = ("lab-kept", 2.5, 3, "24h")
+        _ = try await backend.upsertServer(s)
+        var set = try await backend.getState().settings
+        let before = set
+        (set.sidebarMain, set.sidebarHide, set.welcomeRecentOff) = (["library", "home"], ["live"], true)
+        try await backend.saveSettings(set)
+        model.receive(try await backend.getState())
+        // The app's own ways of saving.
+        var list = model.servers
+        let i = try XCTUnwrap(list.firstIndex { $0.id == "lab-kept" })
+        list[i].libraryPaths = ["/电影"]
+        try await model.saveServers(list)
+        model.settings.seekShortSec = model.settings.seekShortSec == 5 ? 6 : 5
+        await model.saveNow()
+        let now = try await backend.getState()
+        let kept = try XCTUnwrap(now.servers.first { $0.id == "lab-kept" })
+        XCTAssertEqual(kept.libraryPaths, ["/电影"])
+        XCTAssertEqual(kept.reqRate, 2.5); XCTAssertEqual(kept.reqParallel, 3); XCTAssertEqual(kept.rescan, "24h")
+        XCTAssertEqual(now.settings.sidebarMain, ["library", "home"]); XCTAssertEqual(now.settings.sidebarHide, ["live"]); XCTAssertTrue(now.settings.welcomeRecentOff)
+        try await model.saveServers(now.servers.filter { $0.id != "lab-kept" })
+        try await backend.saveSettings(before)
+        model.receive(try await backend.getState())
+    }
+
+    /// Pulling down reads a server whose folders aren't due yet; a launch doesn't.
+    @MainActor func testUserRefreshReadsAnew() async throws {
+        try await Lab.requireRunning()
+        let folder = URL(filePath: ProcessInfo.processInfo.environment["LAB"] ?? "/nowhere").appending(path: "media/重读")
+        guard FileManager.default.isWritableFile(atPath: folder.deletingLastPathComponent().path) else { throw XCTSkip("the lab's folder isn't here") }
+        try? FileManager.default.removeItem(at: folder)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        try Data(count: 1000).write(to: folder.appending(path: "First.2001.mkv"))
+        var s = Lab.server("WebDAV")
+        (s.id, s.rescan, s.libraryPaths) = ("lab-rescan", "manual", ["/重读"])
+        let server = try await Backend.shared.upsertServer(s)
+        func names(_ l: [API.MediaItem]) -> Set<String> { Set(l.filter { $0.serverId == server.id }.map { ($0.path.removingPercentEncoding! as NSString).lastPathComponent }) }
+        let first = names(try await Backend.shared.scanAllSources())
+        XCTAssertEqual(first, ["First.2001.mkv"])
+        try Data(count: 1000).write(to: folder.appending(path: "Second.2002.mkv"))
+        let launch = names(try await Backend.shared.scanAllSources())
+        XCTAssertEqual(launch, ["First.2001.mkv"], "read again though it isn't due")
+        AppModel.shared.receive(try await Backend.shared.getState())
+        await LibraryStore.shared.scan(byUser: true)
+        XCTAssertEqual(names(LibraryStore.shared.items), ["First.2001.mkv", "Second.2002.mkv"])
+        try await AppModel.shared.saveServers(AppModel.shared.servers.filter { $0.id != server.id })
+    }
+
     /// In no folder a picture stands among the films.
     func testPicturesStayOut() async throws {
         try await Lab.requireRunning()

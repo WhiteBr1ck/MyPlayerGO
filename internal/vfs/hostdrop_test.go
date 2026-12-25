@@ -111,6 +111,26 @@ func TestHostDiskCacheWithoutMap(t *testing.T) {
 	}
 }
 
+// A connection the phone gives up says nothing about the server: with an
+// encrypted session it was taken for one that stands fewer requests at a
+// time, and every change of network made films from it slower.
+func TestDropConnectionsKeepsSpeed(t *testing.T) {
+	near, far := net.Pipe()
+	defer far.Close()
+	srv := store.MountServer{ID: "dropsmb", Protocol: "SMB", Host: "127.0.0.1", Port: 1}
+	c := &smbConn{key: smbKey(srv) + smbPlay, tcp: newSMBCredits(near, blindLimit(smbKey(srv)))}
+	c.tcp.blind, c.tcp.held = true, 48 // three reads under way
+	smbPool.Lock()
+	smbPool.m[c.key] = c
+	smbPool.Unlock()
+	defer func() { smbPool.Lock(); delete(smbPool.m, c.key); smbPool.Unlock() }()
+	DropConnections()
+	c.tcp.lost(smbKey(srv)) // as a read does that failed
+	if n := blindLimit(smbKey(srv)); n != smbBlindMax {
+		t.Fatalf("%d credits from now on, want %d", n, smbBlindMax)
+	}
+}
+
 type closedConn struct{}
 
 func (closedConn) ReadDir(string) ([]fs.FileInfo, error) { return nil, net.ErrClosed }

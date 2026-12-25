@@ -85,6 +85,38 @@ final class PlaybackProofTests: XCTestCase {
         XCTAssertGreaterThan(try XCTUnwrap(h).positionSec, 10)
     }
 
+    /// Folders are read while a large film plays and is moved about in: neither
+    /// holds the other up. Not the film of testServerVanishes: its end stays in
+    /// memory for a while, and is played without the server.
+    func testPlaysWhileBrowsing() async throws {
+        try await Backend.shared.hostClearCache()
+        try await open("ProRes 422 PCM 1080p25.mov", in: "测试/格式", "SMB")
+        let length = engine.timeline.duration, server = Lab.server("SMB").id
+        let browsing = Task { () -> (Int, Double) in
+            var n = 0, longest = 0.0
+            while !Task.isCancelled {
+                let t = Date.now, path = ["/", "/电影", "/千项", "/测试/格式", "/剧集"][n % 5]
+                let l = try await Backend.shared.listDirectory(server, path: path)
+                XCTAssertFalse(l.entries.isEmpty, path)
+                longest = max(longest, Date.now.timeIntervalSince(t)); n += 1
+            }
+            return (n, longest)
+        }
+        var slowest = 0.0
+        for part in [0.5, 0.1, 0.8, 0.3, 0.6] {
+            let t = Date.now
+            await engine.seek(to: length * part)
+            try await until("playing on after the move to \(part)", 15) { self.engine.state == .playing && self.engine.currentPosition > length * part + 0.5 }
+            slowest = max(slowest, Date.now.timeIntervalSince(t))
+        }
+        browsing.cancel()
+        let (count, longest) = try await browsing.value
+        XCTAssertNil(session.problem)
+        XCTAssertGreaterThan(count, 10)
+        XCTAssertLessThan(longest, 3)
+        print("PROOF \(count) folders read beside the film, the slowest in \(String(format: "%.2f", longest)) s; slowest move \(String(format: "%.2f", slowest)) s")
+    }
+
     func testServerVanishes() async throws {
         try await Backend.shared.hostClearCache()
         try await open("Test Jellyfin 4K HEVC HDR10 50M.mp4", in: "测试/HDR", "SMB")

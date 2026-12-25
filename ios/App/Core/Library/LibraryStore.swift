@@ -81,12 +81,15 @@ final class LibraryStore {
         if scanned != sources || scannedAt.timeIntervalSinceNow < (failures.isEmpty ? -600 : -30) { await scan() }
     }
 
-    func scan() async {
+    /// `byUser`: also the servers whose folders aren't due yet.
+    func scan(byUser: Bool = false) async {
+        // One under way may leave servers out: the user's comes after it.
+        while byUser, isScanning, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(100)) }
         guard !isScanning else { return }
         isScanning = true
         defer { isScanning = false }
         scanned = sources
-        guard let all = try? await backend.scanAllSources(), let state = try? await backend.getState() else { return }
+        guard let all = try? await (byUser ? backend.rescanAllSources() : backend.scanAllSources()), let state = try? await backend.getState() else { return }
         scannedAt = .now
         let away = state.servers.filter { !$0.isMediaServer && !$0.libraryPaths.isEmpty && $0.status == "error" }
         let said = Dictionary(away.map { ($0.id, $0.lastError.withoutTrace) }, uniquingKeysWith: { a, _ in a })

@@ -222,6 +222,12 @@ Good to know about `UITabBarController` (iOS 27.2): every tab at the root needs 
 - Not taken over: the record player look of the music screen, the screen's brightness beside a picture.
 - `UITests/CatchUpTests`. 待真机: HDR photos, how the viewer feels under the finger, very large photos.
 
+## On 0.2.1 of the desktop (26 December)
+
+- The user's own refresh (home, library) reads servers that aren't due yet (`LibraryStore.scan(byUser:)`, `RescanAllSources`); a launch leaves them out. Limits for requests, the time of the next reading and the order of the desktop's sidebar have no page here; the phone keeps them (`ServerTests.testKeepsWhatAPCSet`).
+- SMB: main counts a server's credits, and takes an encrypted connection that is lost again and again for a server that stands fewer. The phone ends its connections itself after a change of network: once is no sign (`TestDropConnectionsKeepsSpeed`).
+- `PlaybackProofTests.testPlaysWhileBrowsing`: folders read while a large film plays and is moved about in.
+
 ## Open
 
 - `LiveTests/testPlays` on a phone waits up to four minutes and fails in about one of three runs since the tabs are UIKit's (never in six runs before): the fading of the list's refresh ring under the open player doesn't end, and XCTest waits for it. The app is idle meanwhile (seen with `lldb` and `sample`), nothing of it shows.

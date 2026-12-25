@@ -22,7 +22,7 @@ struct FolderWallScreen: View {
             }
         }
         .navigationTitle(name).navigationBarTitleDisplayMode(.inline)
-        .refreshable { await LibraryStore.shared.scan() }
+        .refreshable { await LibraryStore.shared.scan(byUser: true) }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Menu {
