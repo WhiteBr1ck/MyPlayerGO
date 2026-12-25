@@ -9,6 +9,7 @@ import { setStatsOpen, useStatsOpen } from './popupLayer';
 import { ANALYSIS_RATES, analysisOn, anyOverlay, NO_OVERLAYS, saveRate, savedRate, setHdrAnalysis } from './hdrAnalysis';
 import { ExtDownload, extState, HDR_ID, presetName, useExtensions, useHdrPresets } from './playerExt';
 import { desktopBridge, isMacOS, type FileRates } from '../../lib/bridge';
+import { useScreenLight } from './screenLight';
 import { fmtBits } from './StatsOverlay';
 import { interpolatedFps, sourceFps } from './frameRates';
 import { Select } from '../ui/Select';
@@ -837,6 +838,9 @@ export const ChaptersPanel: React.FC<{ ctl: PlayerController; maxH: number }> = 
 
 /* ---------- Media information ---------- */
 
+/** A peak and an average (or a full screen's), in nits. */
+const nits = (peak: number, full: number) => (full ? `${Math.round(peak)} / ${Math.round(full)} nit` : `${Math.round(peak)} nit`);
+
 const InfoRows: React.FC<{ rows: [string, string][] }> = ({ rows }) => (
   <div className="overflow-hidden rounded-[14px]" style={{ background: 'rgba(255,255,255,0.05)', boxShadow: 'inset 0 0 0 0.5px rgba(255,255,255,0.06)' }}>
     {rows.map(([k, v], i) => (
@@ -852,6 +856,7 @@ export const InfoPanel: React.FC<{ ctl: PlayerController; maxH: number }> = ({ c
   const tr = useT();
   const s = ctl.snap;
   const statsOn = useStatsOpen();
+  const screen = useScreenLight(Boolean(s.image));
   const [samples, setSamples] = useState<number[]>([]);
   const [net, setNet] = useState<number[]>([]);
   const [live, setLive] = useState(() => ctl.live());
@@ -925,7 +930,7 @@ export const InfoPanel: React.FC<{ ctl: PlayerController; maxH: number }> = ({ c
     return (
       <div className="flex flex-col" style={{ maxHeight: maxH }}>
         <PanelHead title={tr('player.cards.info')} />
-        <div className="scroll-area min-h-0 flex-1 px-3 pb-3" style={{ scrollbarGutter: 'auto' }}>
+        <div className="scroll-area min-h-0 flex-1 space-y-4 px-3 pb-3" style={{ scrollbarGutter: 'auto' }}>
           <InfoRows
             rows={[
               [tr('player.picture.name'), s.title],
@@ -933,8 +938,22 @@ export const InfoPanel: React.FC<{ ctl: PlayerController; maxH: number }> = ({ c
               [tr('player.picture.format'), (s.path.split(/[?#]/)[0].match(/\.([a-z0-9]+)$/i)?.[1] ?? '').toUpperCase() || s.videoCodec],
               [tr('player.info.dynamicRange'), dynamicRangeFull(s.hdrFormat, s.doviProfile, s.transfer)],
               [tr('player.info.gamut'), s.primaries ? primariesFull(s.primaries) : tr('common.unknown')],
+              ...(s.maxCll ? [[tr('player.picture.light'), nits(s.maxCll, s.maxFall)] as [string, string]] : []),
             ]}
           />
+          {screen && (
+            <Group title={tr('player.picture.screen')}>
+              <InfoRows
+                rows={[
+                  ...(screen.name ? [[tr('player.picture.screenName'), screen.name] as [string, string]] : []),
+                  ['HDR', tr(screen.hdr ? 'common.on' : 'common.off')],
+                  ...(screen.max ? [[tr('player.picture.screenLight'), nits(screen.max, screen.maxFull)] as [string, string]] : []),
+                  ...(screen.edidMax ? [[tr('player.picture.screenEdid'), nits(screen.edidMax, screen.edidFull)] as [string, string]] : []),
+                  ...(screen.min ? [[tr('player.picture.screenMin'), `${Number(screen.min.toPrecision(2))} nit`] as [string, string]] : []),
+                ]}
+              />
+            </Group>
+          )}
         </div>
       </div>
     );

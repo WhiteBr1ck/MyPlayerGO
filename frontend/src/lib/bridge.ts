@@ -84,6 +84,21 @@ export interface LyricLine {
 }
 
 /** The playing song's words (PlayerLyrics); source '' = none found. */
+/** The screen the player is on and its light in nits (Go: winx.Display). */
+export interface ScreenLight {
+  name: string;
+  hdr: boolean;
+  bits: number;
+  /** What Windows goes by. */
+  max: number;
+  maxFull: number;
+  min: number;
+  /** What the EDID says, 0 for nothing. */
+  edidMax: number;
+  edidFull: number;
+  edidMin: number;
+}
+
 export interface SongLyrics {
   key: string;
   source: '' | 'file' | 'tag' | 'online';
@@ -316,6 +331,7 @@ export interface PlayerPrefs {
   lyrics?: boolean;
   /** The music screen's look: '' the record player, 'cover' the cover. */
   musicStyle?: '' | 'cover';
+  pictureDisplay?: boolean;
 }
 
 /** Where the film data comes from ('' = the source's own address). */
@@ -595,6 +611,7 @@ export const desktopBridge = {
   /** The playing music file's tags and cover (read once per file). */
   /** Lays out the picture shown: zoom in powers of two over its first size, the pan in parts of its size, quarter turns. */
   playerImageView: (v: { zoom: number; panX: number; panY: number; rotate: number }) => rpc<void>('PlayerImageView', v),
+  playerDisplay: () => rpc<ScreenLight | null>('PlayerDisplay'),
   playerLyrics: () => rpc<SongLyrics>('PlayerLyrics'),
   playerSetMusicStyle: (style: '' | 'cover') => rpc<void>('PlayerSetMusicStyle', style),
   playerSetLyrics: (on: boolean) => rpc<void>('PlayerSetLyrics', on),

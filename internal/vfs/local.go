@@ -151,7 +151,7 @@ func FormatBytes(n int64) string {
 func BuildMediaItemFromPath(fullPath, displayName string, size int64, serverID, shortcutID, streamURL string, isBDMV bool) MediaItem {
 	lower := strings.ToLower(displayName + " " + fullPath)
 	ext := strings.ToLower(filepath.Ext(fullPath))
-	if !isBDMV && imageExts[ext] {
+	if !isBDMV && imageExt(ext) {
 		return buildImageItem(fullPath, displayName, size, serverID, shortcutID, streamURL)
 	}
 	if !isBDMV && audioExts[ext] {

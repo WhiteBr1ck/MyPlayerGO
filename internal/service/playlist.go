@@ -1,6 +1,7 @@
 package service
 
 import (
+	"context"
 	"math"
 	"math/rand/v2"
 	"net/url"
@@ -10,6 +11,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/egoist/mygo"
 
@@ -278,6 +280,7 @@ func (a *AppAPI) playlistFor(req mpv.PlayRequest, given []PlaylistItem) {
 		p.set(title, items, at)
 		p.mu.Unlock()
 		a.playlistChanged()
+		a.preparePictures()
 	}()
 }
 
@@ -480,9 +483,46 @@ func (a *AppAPI) playListed(it PlaylistItem) {
 	if req.Title == "" {
 		req.Title = it.Title
 	}
+	if vfs.IsImageFile(it.Path) {
+		a.turnTo(req)
+		return
+	}
 	go func() {
-		_, _ = a.playMedia(req, nil, true)
+		_, _ = a.playMedia(context.Background(), req, nil, true)
 		a.playlistChanged()
+	}()
+}
+
+// turning is the picture on its way: with the key held, the ones passed
+// over are left out and the latest is shown as soon as it can be.
+var turning struct {
+	mu   sync.Mutex
+	stop context.CancelFunc
+	one  sync.Mutex
+}
+
+func (a *AppAPI) turnTo(req mpv.PlayRequest) {
+	a.playlistChanged() // its number, at once
+	ctx, cancel := context.WithCancel(context.Background())
+	turning.mu.Lock()
+	if turning.stop != nil {
+		turning.stop()
+	}
+	turning.stop = cancel
+	turning.mu.Unlock()
+	go func() {
+		turning.one.Lock()
+		defer turning.one.Unlock()
+		if ctx.Err() != nil {
+			return
+		}
+		if _, err := a.playMedia(ctx, req, nil, true); err != nil {
+			return
+		}
+		// Each one that began is seen.
+		for end := time.Now().Add(1500 * time.Millisecond); time.Now().Before(end) && a.mpv.Snapshot().Loading; {
+			time.Sleep(4 * time.Millisecond)
+		}
 	}()
 }
 

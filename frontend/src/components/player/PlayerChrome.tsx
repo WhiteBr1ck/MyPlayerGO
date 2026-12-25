@@ -22,6 +22,7 @@ import { extList, extState, HDR_ID, useExtensions } from './playerExt';
 import { MusicStage } from './MusicStage';
 import { lyricsMissing } from './lyrics';
 import { usePictureView } from './pictureView';
+import { useScreenLight } from './screenLight';
 import { usePlaylist } from '../../lib/playlist';
 import { LiveBar, handleLiveKey, switchChannel } from './LiveBar';
 import { TicketCue } from '../ticket/TicketCue';
@@ -791,6 +792,7 @@ export const PlayerChrome: React.FC<{
   const pic = usePictureView(ctl, pictureBox, Boolean(s.image) && ctl.kind === 'mpv' && !transitioning && (surface !== 'window' || !fullscreen));
   const picRef = useRef(pic);
   picRef.current = pic;
+  const screen = useScreenLight(Boolean(s.image) && ctl.kind === 'mpv' && ctl.prefs.pictureDisplay !== false && (surface !== 'window' || !fullscreen));
   const list = usePlaylist();
   const listRef = useRef(list);
   listRef.current = list;
@@ -1291,6 +1293,19 @@ export const PlayerChrome: React.FC<{
       </div>
       <HintLine {...hint} />
       <div className="pointer-events-auto flex shrink-0 items-center gap-2" {...hover}>
+        {screen && (screen.hdr ? screen.max > 0 : true) && (
+          <button
+            type="button"
+            data-tip={tr(screen.hdr ? 'player.picture.screenTip' : 'player.picture.screenSdrTip')}
+            onClick={() => toggleCardByKey('info')}
+            className={`${pod} pod-readout app-no-drag`}
+          >
+            <span className="t-num flex h-[34px] items-center gap-1.5 px-3 text-[12px] font-medium text-white/80">
+              <Icon name="sun" size={13} still color="currentColor" />
+              {screen.hdr ? `${screen.max} nit` : 'SDR'}
+            </span>
+          </button>
+        )}
         <div className={pod}>
           <IconButton icon="zoom-out" label={tr('player.picture.zoomOut')} kbd="−" disabled={pic.first} onClick={() => pic.zoomBy(-ZOOM_STEP * 1.5)} />
           <button

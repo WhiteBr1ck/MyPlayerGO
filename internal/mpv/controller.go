@@ -247,6 +247,14 @@ type PlayRequest struct {
 	// SubFiles are subtitles to load with this file (gateway addresses of
 	// the ones next to a remote video, which mpv can't look for itself).
 	SubFiles []string `json:"-"`
+	// Source, when set, is what mpv opens in place of Path: a picture made
+	// ready for it (service/pictures.go), with options of its own.
+	Source     string   `json:"-"`
+	SourceOpts []string `json:"-"`
+	// SourcePQ: Source is HDR10 by those options, which mpv doesn't report
+	// (video-params is the decoder's), with this peak and average light.
+	SourcePQ             bool    `json:"-"`
+	SourceMax, SourceAvg float64 `json:"-"`
 }
 
 // subFileOpts are SubFiles as per-file options of loadfile (each value
@@ -384,6 +392,7 @@ type Controller struct {
 	hdr10Plus bool
 	vpKey     string
 	imageView ImageView // as mpv has it
+	source    PlayRequest // the file mpv is told to open, from before it does
 	// ioSpeed: the network speed is mpv's own read rate (bd://, see
 	// watchDiscRead), not cache-speed.
 	ioSpeed bool
@@ -723,6 +732,9 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 		"--audio-display=no",
 		audioFilters(leveled),
 	)
+	if runtime.GOOS == "windows" {
+		args = append(args, "--media-controls=no") // service/mediacontrols.go
+	}
 	args = append(args, subtitleArgs(st.DefaultSubtitleStyle, st.Settings.FallbackFont)...)
 	// A disc's menu: a still screen (a language choice) ends its title, and
 	// keep-open's pause at the end would still hold the disc after the next
@@ -795,8 +807,11 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 		fileOpts = liveFileOpts(req)
 	} else {
 		target = req.Path
+		if req.Source != "" {
+			target = req.Source
+		}
 		fileOpts = append(headerOpts(req), subFileOpts(req.SubFiles)...)
-		fileOpts = append(fileOpts, imageOpts(req.Path)...)
+		fileOpts = append(fileOpts, imageOpts(req)...)
 	}
 
 	var cmd *exec.Cmd
@@ -857,7 +872,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 			for _, f := range req.SubFiles {
 				args = append(args, "--sub-file="+f)
 			}
-			for _, o := range imageOpts(req.Path) {
+			for _, o := range imageOpts(req) {
 				args = append(args, "--"+o)
 			}
 			args = append(args, target, "--}")
@@ -889,6 +904,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 	c.pid = pid
 	c.wid = wid
 	c.ipcCleanup = cleanup
+	c.source = req
 	c.currentReq = req
 	c.analysisMode = "off"
 	c.analysisOv = AnalysisOverlays{}
@@ -1070,6 +1086,9 @@ func (c *Controller) loadInto(req PlayRequest) error {
 		_, _ = cc.call(time.Second, "set_property", "mute", true)
 	}
 	target := req.Path
+	if req.Source != "" {
+		target = req.Source
+	}
 	opts := []string{}
 	if req.StartSec > 5 {
 		opts = append(opts, fmt.Sprintf("start=%.0f", req.StartSec))
@@ -1101,7 +1120,14 @@ func (c *Controller) loadInto(req PlayRequest) error {
 	}
 	// Reverse play and EL disable are per-file states: the next file starts playing forward.
 	_, _ = cc.call(time.Second, "set_property", "play-direction", "forward")
-	_, _ = cc.call(time.Second, "vf", "remove", "@mpgel")
+	// Only when it is there: touching the filters makes mpv draw the old
+	// file's picture again, for a large photo from the start.
+	c.mu.Lock()
+	elOff := c.doviELDisabled
+	c.mu.Unlock()
+	if elOff {
+		_, _ = cc.call(time.Second, "vf", "remove", "@mpgel")
+	}
 	_ = c.SetLoopAB(-1, -1)
 	c.mu.Lock()
 	oldCh := c.chaptersTempFile
@@ -1110,6 +1136,7 @@ func (c *Controller) loadInto(req PlayRequest) error {
 	c.discLangApplied = false
 	c.snap.Reverse = false
 	c.snap.ImageTurn, c.imageView = 0, ImageView{}
+	c.source = req
 	c.doviELDisabled = false
 	c.snap.DoviELDisabled = false
 	c.snap.DoviEL = ""
@@ -1122,7 +1149,7 @@ func (c *Controller) loadInto(req PlayRequest) error {
 	if target != "bd://" && !req.Live {
 		opts = append(opts, headerOpts(req)...)
 		opts = append(opts, subFileOpts(req.SubFiles)...)
-		opts = append(opts, imageOpts(req.Path)...)
+		opts = append(opts, imageOpts(req)...)
 	}
 	if _, err := cc.call(3*time.Second, "loadfile", target, "replace", -1, strings.Join(opts, ",")); err != nil {
 		return err
@@ -1542,6 +1569,9 @@ func (c *Controller) onProperty(name string, raw json.RawMessage) {
 			Rotate    int     `json:"rotate"`
 		}
 		if json.Unmarshal(raw, &vp) == nil {
+			if r := c.source; r.SourcePQ && vp.W > 0 {
+				vp.Gamma, vp.Primaries, vp.MaxCll, vp.MaxFall = "pq", "bt.2020", r.SourceMax, r.SourceAvg
+			}
 			s.VideoRotate = vp.Rotate
 			// HDR10+ shows as its per-scene maxima (mpv maps the dynamic
 			// metadata into video-params); Dolby Vision's RPU doesn't set them.
@@ -2105,6 +2135,9 @@ func (c *Controller) sendIslandBlur(b IslandBlur, osd osdDims) error {
 	if b.Mode == "show" {
 		level = math.Max(0, math.Min(1, b.Level))
 	}
+	// Larger than the window (zoomed in, or filling it), the picture reaches
+	// past the edges (margins below zero), and the hook sees what is inside.
+	osd.ML, osd.MR, osd.MT, osd.MB = max(0, osd.ML), max(0, osd.MR), max(0, osd.MT), max(0, osd.MB)
 	sx, ox, sy, oy, sr := 1.0, 0.0, 1.0, 0.0, 1.0
 	if pw, ph := osd.W-osd.ML-osd.MR, osd.H-osd.MT-osd.MB; osd.W > 0 && osd.H > 0 && pw > 1 && ph > 1 {
 		sx, ox = osd.W/pw, osd.ML/pw

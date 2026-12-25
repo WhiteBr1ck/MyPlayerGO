@@ -15,6 +15,9 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/jxr"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/vfs"
+
 	"golang.org/x/image/bmp"
 	"golang.org/x/image/draw"
 	_ "golang.org/x/image/webp"
@@ -33,6 +36,17 @@ var errNotOurs = errors.New("a format mpv reads")
 
 // quickThumb writes src's small copy to dst, or says it can't.
 func quickThumb(ctx context.Context, src, dst string) error {
+	if vfs.IsJXR(src) {
+		raw, err := readPicture(ctx, src)
+		if err != nil {
+			return err
+		}
+		im, err := jxr.Decode(raw)
+		if err != nil {
+			return err
+		}
+		return writeThumb(dst, im.Small(thumbWidth))
+	}
 	switch strings.ToLower(filepath.Ext(fileOf(src))) {
 	case ".jpg", ".jpeg", ".jfif", ".png", ".webp", ".gif", ".bmp":
 	default:
@@ -70,8 +84,12 @@ func quickThumb(ctx context.Context, src, dst string) error {
 		from = m
 	}
 	draw.CatmullRom.Scale(small, small.Bounds(), from, from.Bounds(), draw.Over, nil)
+	return writeThumb(dst, upright(small, turn))
+}
+
+func writeThumb(dst string, im image.Image) error {
 	var out bytes.Buffer
-	if err := jpeg.Encode(&out, upright(small, turn), &jpeg.Options{Quality: 82}); err != nil {
+	if err := jpeg.Encode(&out, im, &jpeg.Options{Quality: 82}); err != nil {
 		return err
 	}
 	return os.WriteFile(dst, out.Bytes(), 0o644)

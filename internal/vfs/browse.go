@@ -51,7 +51,7 @@ func kindForExt(ext string) string {
 	if audioExts[ext] {
 		return "audio"
 	}
-	if imageExts[ext] {
+	if imageExt(ext) {
 		return "image"
 	}
 	return "video"

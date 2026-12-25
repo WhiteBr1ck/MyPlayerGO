@@ -65,6 +65,8 @@ func (a *AppAPI) CloseFrameThumbs() {
 	if a.frames != nil && a.frames.cancel != nil {
 		a.frames.cancel()
 	}
+	a.closePictures()
+	closeMedia()
 }
 
 // FrameThumbsEnabled says whether a file (by server and path) gets frame thumbnails.

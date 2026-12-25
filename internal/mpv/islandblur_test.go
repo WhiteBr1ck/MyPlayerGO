@@ -57,3 +57,21 @@ func TestIslandBlurPadsIgnoreFloats(t *testing.T) {
 		t.Errorf("room only: haPadB %v, haPadT %v, want 0.12 and 0.08", b, t2)
 	}
 }
+
+// A picture larger than the window (zoomed in, or filling it) reaches past
+// its edges: the hook sees the window's part, where the islands stay put.
+func TestIslandBlurOnZoomedPicture(t *testing.T) {
+	c := &Controller{}
+	bar := []float64{0.05, 0.88, 0.90, 0.10, 0.03, 1}
+	for _, d := range []osdDims{
+		{W: 1920, H: 1080, ML: -6000, MR: -4000, MT: -3000, MB: -3500},
+		{W: 1920, H: 1080, MT: -140, MB: -140},
+	} {
+		_ = c.sendIslandBlur(IslandBlur{Mode: "show", Rects: bar, Level: 1}, d)
+		for i, k := range []string{"x", "y", "w", "h", "r"} {
+			if got, _ := strconv.ParseFloat(c.shOpts["ib0"+k], 64); got != bar[i] {
+				t.Errorf("%+v: %s = %v, want %v", d, k, got, bar[i])
+			}
+		}
+	}
+}

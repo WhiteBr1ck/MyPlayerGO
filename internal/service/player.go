@@ -731,6 +731,7 @@ var NowPlayingEvent = mygo.NewEvent[NowPlaying]("myplayergo:now-playing")
 // emitNowPlaying tells the library window about playback, when something
 // visible changed or once a second.
 func (a *AppAPI) emitNowPlaying(s mpv.LiveSnapshot) {
+	a.mediaObserve(s)
 	np := NowPlaying{Running: s.Running && len(a.playerWindows()) > 0, Title: s.Title, Playing: s.Playing, TimePos: s.TimePos, Duration: nowPlayingDur(s), MediaID: s.MediaID}
 	a.mu.Lock()
 	mw := a.mainWin
@@ -936,17 +937,17 @@ func containerOf(p string) string {
 
 // PlayMedia opens req in the player window.
 func (a *AppAPI) PlayMedia(req mpv.PlayRequest) (mpv.LiveSnapshot, error) {
-	return a.playMedia(req, nil, false)
+	return a.playMedia(context.Background(), req, nil, false)
 }
 
 // PlayMediaFrom is PlayMedia for a file of the list the page shows, which
 // becomes the playlist.
 func (a *AppAPI) PlayMediaFrom(req mpv.PlayRequest, list []PlaylistItem) (mpv.LiveSnapshot, error) {
-	return a.playMedia(req, list, false)
+	return a.playMedia(context.Background(), req, list, false)
 }
 
 // playMedia: listed says the playlist itself plays req, and stays.
-func (a *AppAPI) playMedia(req mpv.PlayRequest, list []PlaylistItem, listed bool) (mpv.LiveSnapshot, error) {
+func (a *AppAPI) playMedia(ctx context.Context, req mpv.PlayRequest, list []PlaylistItem, listed bool) (mpv.LiveSnapshot, error) {
 	if !a.mpv.Available() {
 		return mpv.LiveSnapshot{}, errors.New(i18n.T("mpv.err.notFound"))
 	}
@@ -978,6 +979,19 @@ func (a *AppAPI) playMedia(req mpv.PlayRequest, list []PlaylistItem, listed bool
 		return mpv.LiveSnapshot{}, err
 	}
 	a.saveProgress(true)
+	if vfs.IsImageFile(req.DisplayPath) {
+		if !a.mpv.IsRunning() || vfs.IsJXR(req.Path) || farAway(req.Path) {
+			a.mpv.Announce(req)
+		}
+		ready, err := a.readyPicture(ctx, req)
+		if err != nil {
+			if ctx.Err() == nil {
+				a.mpv.Fail(req, err.Error())
+			}
+			return mpv.LiveSnapshot{}, err
+		}
+		req = ready
+	}
 	was := withAudio(a.mpv.Snapshot())
 	ps := a.playerShell()
 	ps.mu.Lock()
@@ -994,6 +1008,9 @@ func (a *AppAPI) playMedia(req mpv.PlayRequest, list []PlaylistItem, listed bool
 		go a.PlayerMusicInfo()
 	}
 	if err == nil {
+		if listed && req.Path != "" && vfs.IsImageFile(req.DisplayPath) {
+			a.preparePictures()
+		}
 		go a.fillServerLogo(req)
 		go a.addServerSubs(req, stream, len(own) > 0)
 		if !listed {
@@ -1359,6 +1376,8 @@ type PlayerPrefsState struct {
 	Lyrics bool `json:"lyrics"`
 	// MusicStyle is the music screen's look: "" or "cover".
 	MusicStyle string `json:"musicStyle"`
+	// PictureDisplay shows the screen's brightness beside a picture.
+	PictureDisplay bool `json:"pictureDisplay"`
 }
 
 // resolvedTheme turns the theme setting into "light" or "dark".
@@ -1378,7 +1397,7 @@ var PlayerPrefsEvent = mygo.NewEvent[PlayerPrefsState]("myplayergo:player-prefs"
 // PlayerPrefs returns the player pages' settings.
 func (a *AppAPI) PlayerPrefs() PlayerPrefsState {
 	s := a.store.Snapshot().Settings
-	return PlayerPrefsState{ShowNetSpeed: s.ShowNetSpeed, ScreenshotButton: s.ScreenshotButton, SeekForwardSec: seekStep(s.SeekForwardSec), SeekBackSec: seekStep(s.SeekBackSec), KeyframeSeek: false, HdrSplash: !s.HideHdrSplash, Language: i18n.Normalize(s.Language), BlurOff: s.BlurOff, HideChrome: hideChrome(s.FullscreenHideChrome), Theme: resolvedTheme(s.Theme), PlayerKeys: s.PlayerKeys, Lyrics: !s.LyricsOff, MusicStyle: musicStyle(s.MusicStyle)}
+	return PlayerPrefsState{ShowNetSpeed: s.ShowNetSpeed, ScreenshotButton: s.ScreenshotButton, SeekForwardSec: seekStep(s.SeekForwardSec), SeekBackSec: seekStep(s.SeekBackSec), KeyframeSeek: false, HdrSplash: !s.HideHdrSplash, Language: i18n.Normalize(s.Language), BlurOff: s.BlurOff, HideChrome: hideChrome(s.FullscreenHideChrome), Theme: resolvedTheme(s.Theme), PlayerKeys: s.PlayerKeys, Lyrics: !s.LyricsOff, MusicStyle: musicStyle(s.MusicStyle), PictureDisplay: !s.PictureDisplayOff}
 }
 
 func musicStyle(v string) string {

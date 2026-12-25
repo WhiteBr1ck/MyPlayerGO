@@ -47,7 +47,7 @@ export function metaKey(item: Pick<MediaItem, 'serverId' | 'path'>): string {
 }
 
 /** The pictures the player shows (Go: vfs.IsImageFile). */
-export const IMAGE = /\.(jpe?g|jfif|png|webp|avif|heic|heif|hif|jxl|gif|bmp|tiff?|psd|exr|hdr|tga|dds|jp2|qoi)$/i;
+export const IMAGE = /\.(jpe?g|jfif|png|webp|avif|heic|heif|hif|jxl|gif|bmp|tiff?|psd|exr|hdr|tga|dds|jp2|qoi|jxr|wdp|hdp)$/i;
 
 /** Whether a file is scraped (files on shares, WebDAV or this PC, not
  * media-server items or URL streams). */

@@ -9,14 +9,35 @@ import (
 // imageOpts are the per-file options of a picture: it stays until the next,
 // in its own size when it is smaller than the window, untouched by what the
 // user set for films (a forced ratio, cropping).
-func imageOpts(p string) []string {
-	if !vfs.IsImageFile(p) {
+func imageOpts(req PlayRequest) []string {
+	if !vfs.IsImageFile(req.Path) {
 		return nil
 	}
-	return []string{
+	return append([]string{
 		"image-display-duration=inf", "loop-file=inf", "hwdec=no", "sub-auto=no", "stop-screensaver=no",
 		"video-unscaled=downscale-big", "keepaspect=yes", "panscan=0", "video-aspect-override=no",
+	}, req.SourceOpts...)
+}
+
+// Announce shows a picture as on its way while it is made ready.
+func (c *Controller) Announce(req PlayRequest) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.snap.Running {
+		c.snap.Loading, c.snap.Error = true, ""
+		c.snap.Title, c.snap.Path = req.Title, req.Path
+		c.dirty = true
 	}
+}
+
+// Fail shows why a file can't be shown, before mpv has seen it.
+func (c *Controller) Fail(req PlayRequest, msg string) {
+	c.mu.Lock()
+	c.snap.Loading, c.snap.Error = false, msg
+	c.snap.Title, c.snap.Path = req.Title, req.Path
+	c.dirty = true
+	c.mu.Unlock()
+	c.flushNow()
 }
 
 // ImageView is how a picture lies in the window: Zoom in powers of two over

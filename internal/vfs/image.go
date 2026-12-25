@@ -4,6 +4,8 @@ import (
 	"path"
 	"regexp"
 	"strings"
+
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/jxr"
 )
 
 // imageExts are the pictures the player shows: what the bundled mpv decodes.
@@ -16,9 +18,17 @@ var imageExts = map[string]bool{
 
 // IsImageFile reports whether name (a path, or a URL whose path or gateway
 // query names the file) ends in a picture's extension.
-func IsImageFile(name string) bool { return imageExts[mediaExt(name)] }
+func IsImageFile(name string) bool { return imageExt(mediaExt(name)) }
 
-func listedExt(ext string) bool { return videoExts[ext] || audioExts[ext] || imageExts[ext] }
+// IsJXR reports whether name is a JPEG XR picture (Windows' HDR
+// screenshots), which mpv can't read by itself.
+func IsJXR(name string) bool { return jxr.Supported && jxrExts[mediaExt(name)] }
+
+var jxrExts = map[string]bool{".jxr": true, ".wdp": true, ".hdp": true}
+
+func imageExt(ext string) bool { return imageExts[ext] || jxr.Supported && jxrExts[ext] }
+
+func listedExt(ext string) bool { return videoExts[ext] || audioExts[ext] || imageExt(ext) }
 
 func buildImageItem(fullPath, displayName string, size int64, serverID, shortcutID, streamURL string) MediaItem {
 	sum := sha1Sum(fullPath)

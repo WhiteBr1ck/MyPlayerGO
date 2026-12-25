@@ -26,7 +26,7 @@ import { downloadsApi, useDownloads } from '../lib/downloads';
 import { AgentSettings } from '../components/AgentSettings';
 import { extDescLabel, extLabel, extSizeLabel, extTagLabel, LOCALE_OPTIONS, t, useLocale, useT, type Locale, type MessageKey } from '../i18n';
 
-type Section = 'appearance' | 'general' | 'playback' | 'shortcuts' | 'fonts' | 'lab' | 'library' | 'account' | 'agent' | 'about';
+type Section = 'appearance' | 'general' | 'playback' | 'media' | 'shortcuts' | 'fonts' | 'lab' | 'library' | 'account' | 'agent' | 'about';
 
 const CATEGORY_ICON: Record<ExtensionCategory, IconName> = {
   quality: 'wand',
@@ -46,6 +46,7 @@ const SECTIONS: { id: Section; labelKey: MessageKey; icon: IconName }[] = [
   { id: 'appearance', labelKey: 'settings.sections.appearance', icon: 'appearance' },
   { id: 'general', labelKey: 'settings.sections.general', icon: 'settings' },
   { id: 'playback', labelKey: 'settings.sections.playback', icon: 'play' },
+  { id: 'media', labelKey: 'settings.sections.media', icon: 'images' },
   { id: 'fonts', labelKey: 'settings.sections.fonts', icon: 'subtitles' },
   { id: 'shortcuts', labelKey: 'settings.sections.shortcuts', icon: 'text-cursor' },
   { id: 'library', labelKey: 'settings.sections.library', icon: 'database' },
@@ -2138,40 +2139,6 @@ export const SettingsView: React.FC = () => {
                 control={<Switch checked={Boolean(settings.autoNext)} onChange={(autoNext) => updateSettings({ autoNext })} ariaLabel={tr('settings.playback.autoNextLabel')} />}
               />
               <SettingRow
-                icon="music"
-                label={tr('settings.playback.musicEndLabel')}
-                control={
-                  <Segmented<'next' | 'stop'>
-                    value={settings.musicEnd === 'stop' ? 'stop' : 'next'}
-                    onChange={(musicEnd) => updateSettings({ musicEnd })}
-                    options={[
-                      { value: 'next', label: tr('settings.playback.musicEndNext') },
-                      { value: 'stop', label: tr('settings.playback.musicEndStop') },
-                    ]}
-                  />
-                }
-              />
-              <SettingRow
-                icon="disc"
-                label={tr('settings.playback.musicStyleLabel')}
-                control={
-                  <Segmented<'' | 'cover'>
-                    value={settings.musicStyle === 'cover' ? 'cover' : ''}
-                    onChange={(musicStyle) => updateSettings({ musicStyle })}
-                    options={[
-                      { value: '', label: tr('settings.playback.musicStyleRecord') },
-                      { value: 'cover', label: tr('settings.playback.musicStyleCover') },
-                    ]}
-                  />
-                }
-              />
-              <SettingRow
-                icon="lyrics"
-                label={tr('settings.playback.lyricsOnlineLabel')}
-                description={tr('settings.playback.lyricsOnlineDesc')}
-                control={<Switch checked={!settings.lyricsOnlineOff} onChange={(on) => updateSettings({ lyricsOnlineOff: !on })} ariaLabel={tr('settings.playback.lyricsOnlineLabel')} />}
-              />
-              <SettingRow
                 icon="fullscreen"
                 label={tr('settings.playback.hideChromeLabel')}
                 description={hideChromeDesc(tr, settings.fullscreenHideChrome ?? '3')}
@@ -2211,6 +2178,64 @@ export const SettingsView: React.FC = () => {
               />
             </SettingGroup>
             <ScreenshotSettings />
+          </>
+        )}
+
+        {section === 'media' && (
+          <>
+            <SettingGroup title={tr('settings.media.groupMusic')}>
+              <SettingRow
+                icon="music"
+                label={tr('settings.playback.musicEndLabel')}
+                control={
+                  <Segmented<'next' | 'stop'>
+                    value={settings.musicEnd === 'stop' ? 'stop' : 'next'}
+                    onChange={(musicEnd) => updateSettings({ musicEnd })}
+                    options={[
+                      { value: 'next', label: tr('settings.playback.musicEndNext') },
+                      { value: 'stop', label: tr('settings.playback.musicEndStop') },
+                    ]}
+                  />
+                }
+              />
+              <SettingRow
+                icon="disc"
+                label={tr('settings.playback.musicStyleLabel')}
+                control={
+                  <Segmented<'' | 'cover'>
+                    value={settings.musicStyle === 'cover' ? 'cover' : ''}
+                    onChange={(musicStyle) => updateSettings({ musicStyle })}
+                    options={[
+                      { value: '', label: tr('settings.playback.musicStyleRecord') },
+                      { value: 'cover', label: tr('settings.playback.musicStyleCover') },
+                    ]}
+                  />
+                }
+              />
+              <SettingRow
+                icon="lyrics"
+                label={tr('settings.playback.lyricsLabel')}
+                control={<Switch checked={!settings.lyricsOff} onChange={(on) => updateSettings({ lyricsOff: !on })} ariaLabel={tr('settings.playback.lyricsLabel')} />}
+              />
+              <SettingRow
+                icon="search"
+                label={tr('settings.playback.lyricsOnlineLabel')}
+                last
+                description={tr('settings.playback.lyricsOnlineDesc')}
+                control={<Switch checked={!settings.lyricsOnlineOff} onChange={(on) => updateSettings({ lyricsOnlineOff: !on })} ariaLabel={tr('settings.playback.lyricsOnlineLabel')} />}
+              />
+            </SettingGroup>
+            {!notWindows() && (
+              <SettingGroup title={tr('settings.media.groupPictures')}>
+                <SettingRow
+                  icon="sun"
+                  label={tr('settings.media.screenLabel')}
+                  description={tr('settings.media.screenDesc')}
+                  last
+                  control={<Switch checked={!settings.pictureDisplayOff} onChange={(on) => updateSettings({ pictureDisplayOff: !on })} ariaLabel={tr('settings.media.screenLabel')} />}
+                />
+              </SettingGroup>
+            )}
           </>
         )}
 

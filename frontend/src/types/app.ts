@@ -923,6 +923,8 @@ export interface SoftwareSettings {
   /** 歌词: hidden on the music screen; not looked for online. */
   lyricsOff?: boolean;
   lyricsOnlineOff?: boolean;
+  /** The screen's brightness isn't shown beside a picture. */
+  pictureDisplayOff?: boolean;
   /** 网络代理: '' the system's, 'off', or 'custom', the one at proxyUrl. */
   proxyMode?: '' | 'off' | 'custom';
   proxyUrl?: string;

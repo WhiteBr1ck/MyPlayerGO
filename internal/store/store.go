@@ -437,6 +437,8 @@ type SoftwareSettings struct {
 	// doesn't look for them at LRCLIB.
 	LyricsOff       bool `json:"lyricsOff,omitempty"`
 	LyricsOnlineOff bool `json:"lyricsOnlineOff,omitempty"`
+	// PictureDisplayOff hides the screen's brightness beside a picture.
+	PictureDisplayOff bool `json:"pictureDisplayOff,omitempty"`
 	// 网络代理 (package proxy): "" the system's, "off", or "custom", the one
 	// at ProxyURL.
 	ProxyMode string `json:"proxyMode,omitempty"`
