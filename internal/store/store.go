@@ -794,10 +794,9 @@ func DefaultState() State {
 //	20: 实时生成字幕 joins them.
 const currentSchema = 20
 
-// SpeechExtension is 实时生成字幕's entry. Its label goes once the built-in
-// catalogue (internal/extcat/builtin.json) has it.
+// SpeechExtension is 实时生成字幕's entry.
 func SpeechExtension() ExtensionItem {
-	return ExtensionItem{ID: "ext-speech-subtitles", Name: "实时生成字幕", Category: "interact", Version: "1.0", Size: "197 MB", Author: "SenseVoice / sherpa-onnx", Enabled: true, Kind: "download"}
+	return ExtensionItem{ID: "ext-speech-subtitles", Name: "实时生成字幕", Category: "interact", Version: "1.0", Author: "SenseVoice / sherpa-onnx", Enabled: true, Kind: "download"}
 }
 
 // SubSyncExtension is 字幕自动对轴's entry.

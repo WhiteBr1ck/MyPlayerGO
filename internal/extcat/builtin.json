@@ -1,6 +1,6 @@
 {
   "schema": 1,
-  "generated": "2026-12-24T18:06:10Z",
+  "generated": "2026-12-25T18:40:00Z",
   "extensions": [
     {
       "id": "ext-anime4k",
@@ -108,6 +108,46 @@
       "sha256": "8514bf8d8ca32c105c8ca81330b6018c53cf1e420543e49245f13be9ef12d9ca",
       "url": "nvidia-interp-1.0.zip",
       "minApp": "0.0.23"
+    },
+    {
+      "id": "ext-speech-subtitles",
+      "version": "1.0",
+      "category": "interact",
+      "platform": "windows-amd64",
+      "size": 206315222,
+      "sha256": "44981381be3d8ff11a74b6b166d33aeb15cd010f06109bba057f4ebc3d1f262b",
+      "url": "speech-subtitles-1.0.zip",
+      "minApp": "0.2.0"
+    },
+    {
+      "id": "ext-speech-subtitles",
+      "version": "1.0",
+      "category": "interact",
+      "platform": "darwin-amd64",
+      "size": 209239641,
+      "sha256": "6156b5e1b37b486df88ac6cf3b108efa07802cbed698cb23e5df9df2a474116b",
+      "url": "speech-subtitles-1.0-darwin-amd64.zip",
+      "minApp": "0.2.0"
+    },
+    {
+      "id": "ext-speech-subtitles",
+      "version": "1.0",
+      "category": "interact",
+      "platform": "darwin-arm64",
+      "size": 207677786,
+      "sha256": "a1296a5c14114eb60768202b318b090f0ef8e816b38749811a24aac8d597b273",
+      "url": "speech-subtitles-1.0-darwin-arm64.zip",
+      "minApp": "0.2.0"
+    },
+    {
+      "id": "ext-speech-subtitles",
+      "version": "1.0",
+      "category": "interact",
+      "platform": "linux-amd64",
+      "size": 209048740,
+      "sha256": "6e706de496fe43da9db3ccb6b1d9932fec96f8bd1eb656939da4327f39dc6344",
+      "url": "speech-subtitles-1.0-linux-amd64.zip",
+      "minApp": "0.2.0"
     },
     {
       "id": "ext-subtitle-sync",

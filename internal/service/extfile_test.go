@@ -105,9 +105,6 @@ func TestSavedSizeLabelsAreRefreshed(t *testing.T) {
 	if e := find(exts, extBDJ); e.Size != "" || e.SizeBytes != 0 {
 		t.Fatalf("bdj: %+v", e)
 	}
-	if e := find(exts, "ext-speech-subtitles"); e.Size != "197 MB" || e.SizeBytes != 0 {
-		t.Fatalf("speech: %+v", e)
-	}
 }
 
 // A download given up says where the browser gets the zip; the part stays,

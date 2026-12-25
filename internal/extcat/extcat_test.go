@@ -90,9 +90,6 @@ func TestBuiltin(t *testing.T) {
 		}
 	}
 	for _, p := range Packages {
-		if p.ID == "ext-speech-subtitles" {
-			continue // not published yet
-		}
 		if m.FindFor(p.ID, DefaultWindowsPlatform) == nil {
 			t.Errorf("%s is missing", p.ID)
 		}
