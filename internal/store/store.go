@@ -430,6 +430,9 @@ type SoftwareSettings struct {
 	TMDBImageURL    string `json:"tmdbImageUrl,omitempty"`
 	BangumiAPIURL   string `json:"bangumiApiUrl,omitempty"`
 	BangumiImageURL string `json:"bangumiImageUrl,omitempty"`
+	// MusicStyle is the music screen's look: "" the record player, "cover"
+	// the album's cover.
+	MusicStyle string `json:"musicStyle,omitempty"`
 	// 歌词: LyricsOff hides them on the music screen, LyricsOnlineOff
 	// doesn't look for them at LRCLIB.
 	LyricsOff       bool `json:"lyricsOff,omitempty"`

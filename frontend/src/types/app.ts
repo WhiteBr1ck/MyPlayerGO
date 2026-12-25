@@ -916,6 +916,8 @@ export interface SoftwareSettings {
   tmdbImageUrl?: string;
   bangumiApiUrl?: string;
   bangumiImageUrl?: string;
+  /** The music screen: '' the record player, 'cover' the album's cover. */
+  musicStyle?: '' | 'cover';
   /** 歌词: hidden on the music screen; not looked for online. */
   lyricsOff?: boolean;
   lyricsOnlineOff?: boolean;

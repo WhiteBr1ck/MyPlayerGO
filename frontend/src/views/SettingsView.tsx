@@ -2152,6 +2152,20 @@ export const SettingsView: React.FC = () => {
                 }
               />
               <SettingRow
+                icon="disc"
+                label={tr('settings.playback.musicStyleLabel')}
+                control={
+                  <Segmented<'' | 'cover'>
+                    value={settings.musicStyle === 'cover' ? 'cover' : ''}
+                    onChange={(musicStyle) => updateSettings({ musicStyle })}
+                    options={[
+                      { value: '', label: tr('settings.playback.musicStyleRecord') },
+                      { value: 'cover', label: tr('settings.playback.musicStyleCover') },
+                    ]}
+                  />
+                }
+              />
+              <SettingRow
                 icon="lyrics"
                 label={tr('settings.playback.lyricsOnlineLabel')}
                 description={tr('settings.playback.lyricsOnlineDesc')}

@@ -15,6 +15,8 @@ import { REV_MS } from '../src/components/player/turntableMotion';
  *   song=m-song|m-song-bare   with a cover / the printed default label
  *   state=play|pause|rest     playing, paused (arm lifted over the record), stopped (arm home)
  *   pos=<s>            playhead (default 70)
+ *   style=cover        the cover instead of the record player
+ *   lyrics=0           without the words
  *   layer=deck|full    windowed picture area / full screen (default full)
  *   pauseAt=<ms>       after that long, pause (watch the run-down)
  *   resumeAt=<ms>      after that long, play again (with pauseAt: a run-up from mid run-down)
@@ -121,7 +123,7 @@ const Preview: React.FC = () => {
     tracks: [{ id: 1, type: 'audio' as const, title: '', lang: '', codec: SONG === 'm-song' ? 'flac' : 'mp3', selected: true, external: false, sampleRate: info.sampleRate, channelCount: 2 }],
   };
   clock.sync({ ...snap, cacheEnd: 0, seeking: false, buffering: false });
-  const ctl = { kind: 'sim', snap, clock, music: info, win: { fullscreen: LAYER === 'full', maximized: false, onTop: false, focused: true } } as unknown as PlayerController;
+  const ctl = { kind: 'sim', snap, clock, music: info, prefs: { musicStyle: q.get('style') === 'cover' ? 'cover' : '', lyrics: q.get('lyrics') !== '0' }, win: { fullscreen: LAYER === 'full', maximized: false, onTop: false, focused: true } } as unknown as PlayerController;
   return (
     <div className="player-root relative h-screen w-screen overflow-hidden" data-theme="dark">
       {DEBUG > 0 && <SpeedLog />}

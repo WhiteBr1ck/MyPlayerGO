@@ -1735,6 +1735,8 @@ export const zhCN = {
     },
     music: {
       side: 'A 面',
+      toCover: '切换到封面',
+      toRecord: '切换到唱片',
       lyrics: '歌词',
       lyricsOn: '显示歌词',
       lyricsOff: '隐藏歌词',
@@ -1909,6 +1911,9 @@ export const zhCN = {
       hideChromeNeverDesc: '全屏时播放控制一直显示',
       hideChromeSecDesc: '指针停下 {sec} 秒后隐藏',
       hideChromeEdgeDesc: '指针移到画面顶部或底部时显示，移开即隐藏',
+      musicStyleLabel: '音乐界面',
+      musicStyleRecord: '唱片',
+      musicStyleCover: '封面',
       lyricsOnlineLabel: '联网查找歌词',
       lyricsOnlineDesc: '歌曲没有自带歌词时，用歌名和歌手从 LRCLIB 查找',
       autoNextLabel: '自动播放下一个',

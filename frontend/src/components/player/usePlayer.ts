@@ -201,6 +201,8 @@ export interface PlayerController {
   setNetSpeedPinned: (on: boolean) => void;
   /** 歌词 on the music screen. */
   setLyrics: (on: boolean) => void;
+  /** The record player or the cover on the music screen. */
+  setMusicStyle: (style: '' | 'cover') => void;
   /** The seek steps and keyframe seeking from the settings. */
   prefs: PlayerPrefs;
   /** fit, fill, stretch, original, or a ratio such as 16:9. */
@@ -496,6 +498,10 @@ export function useMpvPlayer(): PlayerController {
         saveSubSoon(next);
       },
       netSpeedPinned,
+      setMusicStyle: (musicStyle) => {
+        setPrefs((p) => ({ ...p, musicStyle }));
+        void desktopBridge.playerSetMusicStyle(musicStyle).catch(() => {});
+      },
       setLyrics: (on) => {
         setPrefs((p) => ({ ...p, lyrics: on }));
         void desktopBridge.playerSetLyrics(on).catch(() => {});
@@ -680,6 +686,7 @@ export function useSimPlayer(d: SimDeps): PlayerController {
     netSpeedPinned: netPinned,
     setNetSpeedPinned: setNetPinned,
     setLyrics: () => {},
+    setMusicStyle: () => {},
     prefs: DEFAULT_PREFS,
     setAspect,
     setAudioOptions: (device, passthrough, delayMs) => d.updatePlayer({ audioDevice: device, audioPassthrough: passthrough, audioDelayMs: delayMs }),

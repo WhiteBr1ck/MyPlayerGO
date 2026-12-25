@@ -1307,6 +1307,13 @@ export const PlayerChrome: React.FC<{
             {!s.live && !s.audio && <MenuButton kind="danmaku" icon="message" label={tr('danmaku.title')} kbd={primaryKbd(ctl.prefs.playerKeys, 'panelDanmaku')} open={card?.kind === 'danmaku'} onToggle={toggleCard} lit={dmOn} />}
             {s.audio && (
               <IconButton
+                icon={ctl.prefs.musicStyle === 'cover' ? 'disc' : 'image'}
+                label={tr(ctl.prefs.musicStyle === 'cover' ? 'player.music.toRecord' : 'player.music.toCover')}
+                onClick={() => ctl.setMusicStyle(ctl.prefs.musicStyle === 'cover' ? '' : 'cover')}
+              />
+            )}
+            {s.audio && (
+              <IconButton
                 icon="lyrics"
                 label={tr('player.music.lyrics')}
                 on={ctl.prefs.lyrics !== false && !lyricsMissing(s.path)}

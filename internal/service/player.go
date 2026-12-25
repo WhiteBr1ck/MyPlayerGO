@@ -1350,6 +1350,8 @@ type PlayerPrefsState struct {
 	PlayerKeys map[string][]string `json:"playerKeys,omitempty"`
 	// Lyrics: the music screen shows the song's words.
 	Lyrics bool `json:"lyrics"`
+	// MusicStyle is the music screen's look: "" or "cover".
+	MusicStyle string `json:"musicStyle"`
 }
 
 // resolvedTheme turns the theme setting into "light" or "dark".
@@ -1369,7 +1371,14 @@ var PlayerPrefsEvent = mygo.NewEvent[PlayerPrefsState]("myplayergo:player-prefs"
 // PlayerPrefs returns the player pages' settings.
 func (a *AppAPI) PlayerPrefs() PlayerPrefsState {
 	s := a.store.Snapshot().Settings
-	return PlayerPrefsState{ShowNetSpeed: s.ShowNetSpeed, ScreenshotButton: s.ScreenshotButton, SeekForwardSec: seekStep(s.SeekForwardSec), SeekBackSec: seekStep(s.SeekBackSec), KeyframeSeek: false, HdrSplash: !s.HideHdrSplash, Language: i18n.Normalize(s.Language), BlurOff: s.BlurOff, HideChrome: hideChrome(s.FullscreenHideChrome), Theme: resolvedTheme(s.Theme), PlayerKeys: s.PlayerKeys, Lyrics: !s.LyricsOff}
+	return PlayerPrefsState{ShowNetSpeed: s.ShowNetSpeed, ScreenshotButton: s.ScreenshotButton, SeekForwardSec: seekStep(s.SeekForwardSec), SeekBackSec: seekStep(s.SeekBackSec), KeyframeSeek: false, HdrSplash: !s.HideHdrSplash, Language: i18n.Normalize(s.Language), BlurOff: s.BlurOff, HideChrome: hideChrome(s.FullscreenHideChrome), Theme: resolvedTheme(s.Theme), PlayerKeys: s.PlayerKeys, Lyrics: !s.LyricsOff, MusicStyle: musicStyle(s.MusicStyle)}
+}
+
+func musicStyle(v string) string {
+	if v == "cover" {
+		return v
+	}
+	return ""
 }
 
 // hideChrome is a known 全屏时隐藏播放器界面 choice, or the default.

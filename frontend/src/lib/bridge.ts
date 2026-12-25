@@ -314,6 +314,8 @@ export interface PlayerPrefs {
   playerKeys?: Record<string, string[]>;
   /** The music screen shows the song's words. */
   lyrics?: boolean;
+  /** The music screen's look: '' the record player, 'cover' the cover. */
+  musicStyle?: '' | 'cover';
 }
 
 /** Where the film data comes from ('' = the source's own address). */
@@ -592,6 +594,7 @@ export const desktopBridge = {
   playerPreviewEnabled: () => rpc<boolean>('PlayerPreviewEnabled'),
   /** The playing music file's tags and cover (read once per file). */
   playerLyrics: () => rpc<SongLyrics>('PlayerLyrics'),
+  playerSetMusicStyle: (style: '' | 'cover') => rpc<void>('PlayerSetMusicStyle', style),
   playerSetLyrics: (on: boolean) => rpc<void>('PlayerSetLyrics', on),
   playerMusicInfo: () => rpc<MusicInfo>('PlayerMusicInfo'),
   /** The windowed player's caption buttons: light or dark glyphs. */

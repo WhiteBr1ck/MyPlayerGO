@@ -3,6 +3,7 @@ import { desktopBridge, onDesktopEvent, type MusicInfo } from '../../lib/bridge'
 import type { MpvLiveSnapshot, MpvTrack } from '../../types/app';
 import type { PlayerController } from './usePlayer';
 import { Platter, Tonearm, type ArmGeometry, type ArmPose } from './turntableMotion';
+import { Icon } from '../icons/Icon';
 import { LyricsView } from './LyricsView';
 import { useLyrics } from './lyrics';
 import { t, useLocale, useT } from '../../i18n';
@@ -36,8 +37,9 @@ const W = 125;
 const H = 100;
 const PLATTER = { cx: 50, cy: 50, r: 44 };
 const RECORD_R = 41.2;
-const LABEL_R = 14.2;
-const ARM: ArmGeometry = { pivot: [104, 21], centre: [50, 50], tip: [-3.45, 62.5], rOuter: 40.2, rInner: 18.6 };
+/** Larger than a real one, so that the cover on it can be seen. */
+const LABEL_R = 20;
+const ARM: ArmGeometry = { pivot: [104, 21], centre: [50, 50], tip: [-3.45, 62.5], rOuter: 40.2, rInner: 23.4 };
 /** The arm's box around its pivot (arm frame, pointing down at rest). */
 const ARM_BOX = { x0: -10, y0: -17, w: 20, h: 82 };
 /** The cue lever's post on the arm base, and the start/stop knob. */
@@ -56,7 +58,7 @@ const ARM_ORIGIN = `${(-ARM_BOX.x0 / ARM_BOX.w) * 100}% ${(-ARM_BOX.y0 / ARM_BOX
 /** Record units (radius 50): grooves between the lead-in and the run-out,
  * each a hairline of its own faint weight; the bands between the tracks. */
 const GROOVE_OUT = 48.4;
-const GROOVE_IN = 22.6;
+const GROOVE_IN = 28;
 const GROOVES: { r: number; o: number }[] = (() => {
   const out: { r: number; o: number }[] = [];
   let seed = 11;
@@ -66,7 +68,7 @@ const GROOVES: { r: number; o: number }[] = (() => {
   }
   return out;
 })();
-const TRACK_GAPS = [43.2, 37.9, 33.1, 27.6];
+const TRACK_GAPS = [43.6, 39.5, 35.4, 31.6];
 
 /* ---------- Theme, motion, tags ---------- */
 
@@ -469,6 +471,15 @@ const Turntable: React.FC<{ ctl: PlayerController; cover: string | null; pending
   );
 };
 
+/* ---------- The cover ---------- */
+
+/** The album's cover, large; it steps back a little while the song is paused. */
+const Cover: React.FC<{ url: string | null; pending: boolean; playing: boolean }> = ({ url, pending, playing }) => (
+  <div className="tt-cover" data-playing={playing || undefined}>
+    {url ? <img src={url} alt="" draggable={false} /> : !pending && <Icon name="music" size={72} still />}
+  </div>
+);
+
 /* ---------- The stage ---------- */
 
 function selectedAudio(s: MpvLiveSnapshot): MpvTrack | undefined {
@@ -491,6 +502,7 @@ export const MusicStage: React.FC<{ ctl: PlayerController; layer: 'backdrop' | '
   const tint = useCoverTint(layer === 'deck' ? null : cover);
   const lyrics = useLyrics(ctl);
   const still = useReducedMotion();
+  const asCover = ctl.prefs?.musicStyle === 'cover';
   const title = info?.title || s.title;
   const artist = info?.artist || info?.albumArtist || '';
   const chips = useMemo(() => formatChips(info, selectedAudio(s), s.path), [info, s, locale]);
@@ -503,7 +515,7 @@ export const MusicStage: React.FC<{ ctl: PlayerController; layer: 'backdrop' | '
   }, [ctl.kind, layer, tone]);
 
   const backdrop = (
-    <div className="tt-backdrop" data-tone={tone} aria-hidden="true">
+    <div className="tt-backdrop" data-tone={tone} data-look={asCover ? 'cover' : undefined} aria-hidden="true">
       {tint && <div key={tint} className="tt-backdrop-tint" style={{ '--tt-tint': tint } as React.CSSProperties} />}
     </div>
   );
@@ -512,10 +524,14 @@ export const MusicStage: React.FC<{ ctl: PlayerController; layer: 'backdrop' | '
   const album = info?.album || '';
   const year = info?.year ? String(info.year) : '';
   const deck = (
-    <div className="tt-stage" data-tone={tone} data-layer={layer} data-lyrics={lyrics ? true : undefined}>
+    <div className="tt-stage" data-tone={tone} data-layer={layer} data-lyrics={lyrics ? true : undefined} data-look={asCover ? 'cover' : undefined}>
       <div className="tt-layout">
         <div className="tt-unit">
-          <Turntable ctl={ctl} cover={cover} pending={!info || coverState === 'loading'} title={title} artist={artist} />
+          {asCover ? (
+            <Cover url={cover} pending={!info || coverState === 'loading'} playing={s.playing} />
+          ) : (
+            <Turntable ctl={ctl} cover={cover} pending={!info || coverState === 'loading'} title={title} artist={artist} />
+          )}
         </div>
         <div className="tt-info">
           <h1 className="tt-title" title={title}>

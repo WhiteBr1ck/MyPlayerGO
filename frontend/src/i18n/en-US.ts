@@ -1736,6 +1736,8 @@ export const enUS = {
     },
     music: {
       side: 'SIDE A',
+      toCover: 'Show Cover',
+      toRecord: 'Show Record',
       lyrics: 'Lyrics',
       lyricsOn: 'Lyrics shown',
       lyricsOff: 'Lyrics hidden',
@@ -1910,6 +1912,9 @@ export const enUS = {
       hideChromeNeverDesc: 'The controls stay on screen in full screen',
       hideChromeSecDesc: 'Hide {sec} s after the pointer stops',
       hideChromeEdgeDesc: 'Show while the pointer is at the top or bottom edge; hide when it leaves',
+      musicStyleLabel: 'Music Screen',
+      musicStyleRecord: 'Record',
+      musicStyleCover: 'Cover',
       lyricsOnlineLabel: 'Look for Lyrics Online',
       lyricsOnlineDesc: 'For songs without lyrics of their own, by title and artist, from LRCLIB',
       autoNextLabel: 'Autoplay Next',

@@ -241,3 +241,12 @@ func (a *AppAPI) PlayerSetLyrics(on bool) error {
 	a.settingsChanged("")
 	return err
 }
+
+// PlayerSetMusicStyle turns the music screen to the record player ("") or
+// the album's cover ("cover").
+func (a *AppAPI) PlayerSetMusicStyle(style string) error {
+	err := a.store.Update(func(st *store.State) { st.Settings.MusicStyle = musicStyle(style) })
+	a.emitPlayerPrefs()
+	a.settingsChanged("")
+	return err
+}
