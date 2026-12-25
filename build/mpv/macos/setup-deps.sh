@@ -21,7 +21,7 @@
 #        for sub in osx-arm64 osx-64; do
 #          "$MAMBA_BIN" create -y --no-rc -p "$TMP/deps-$sub" --platform "$sub" \
 #            -c conda-forge --override-channels \
-#            dav1d-devel libjpeg-turbo lame libvpx openssl libopus svt-av1 \
+#            dav1d-devel libjpeg-turbo libjxl lame libvpx openssl libopus svt-av1 \
 #            x264 x265 xz libplacebo shaderc moltenvk libvulkan-loader \
 #            libvulkan-headers libass luajit freetype fontconfig expat \
 #            harfbuzz lcms2 libpng zlib
@@ -234,11 +234,42 @@ if [ "$FORCE" -eq 1 ] || [ ! -f "$STAMP_FILE" ] || [ "$(cat "$STAMP_FILE")" != "
   rm -rf "$DEPS_PREFIX"
 fi
 
-if [ ! -f "$DEPS_PREFIX/lib/libMoltenVK.dylib" ] || [ ! -f "$DEPS_PREFIX/lib/pkgconfig/dav1d.pc" ] || [ ! -f "$DEPS_PREFIX/lib/pkgconfig/harfbuzz.pc" ]; then
+if [ ! -f "$DEPS_PREFIX/lib/libMoltenVK.dylib" ] || [ ! -f "$DEPS_PREFIX/lib/pkgconfig/dav1d.pc" ] || [ ! -f "$DEPS_PREFIX/lib/pkgconfig/harfbuzz.pc" ] || [ ! -f "$DEPS_PREFIX/lib/pkgconfig/libjxl.pc" ]; then
   echo "==> Installing pinned conda-forge ${CONDA_SUBDIR_TARGET} sysroot from $(basename "$DEPS_LOCK_FILE") into $DEPS_PREFIX..."
   rm -rf "$DEPS_PREFIX"
   CONDA_SUBDIR="$CONDA_SUBDIR_TARGET" "$MAMBA_BIN" create -y --no-rc -r "$DEPS_BUILD_DIR/mamba-root" -p "$DEPS_PREFIX" --file "$DEPS_LOCK_FILE"
 fi
+
+# Keep each conda-forge package's licence texts inside the sysroot so
+# build-macos-app.sh can bundle them even after DEPS_BUILD_DIR is removed.
+mkdir -p "$DEPS_PREFIX/share/licenses"
+python3 - "$DEPS_PREFIX" "$DEPS_BUILD_DIR/mamba-root/pkgs" <<'PYEOF'
+import glob, json, os, shutil, sys
+
+deps_prefix, pkgs_dir = sys.argv[1:3]
+meta_dir = os.path.join(deps_prefix, "conda-meta")
+lic_root = os.path.join(deps_prefix, "share", "licenses")
+for fn in sorted(os.listdir(meta_dir)):
+    if not fn.endswith(".json"):
+        continue
+    with open(os.path.join(meta_dir, fn), encoding="utf-8") as fh:
+        m = json.load(fh)
+    name = m.get("name", "")
+    if not name:
+        continue
+    cands = []
+    ext = m.get("extracted_package_dir", "")
+    if ext:
+        cands.append(os.path.join(ext, "info", "licenses"))
+    dist = f'{name}-{m.get("version", "")}-{m.get("build", "")}'
+    cands.extend(glob.glob(os.path.join(pkgs_dir, "**", dist, "info", "licenses"), recursive=True))
+    src = next((c for c in cands if os.path.isdir(c)), None)
+    if src:
+        dst = os.path.join(lic_root, name)
+        if os.path.exists(dst):
+            shutil.rmtree(dst)
+        shutil.copytree(src, dst)
+PYEOF
 
 # Remove headers that shadow macOS SDK system modules (the same keg-only set
 # Homebrew hides from /opt/homebrew/include) so Swift's Darwin module imports
@@ -348,6 +379,8 @@ meson setup "$DEPS_BUILD_DIR/build-udfread" "$DEPS_BUILD_DIR/libudfread-${LIBUDF
   "${MESON_MACHINE_ARGS[@]}"
 meson compile -C "$DEPS_BUILD_DIR/build-udfread"
 meson install -C "$DEPS_BUILD_DIR/build-udfread"
+mkdir -p "$DEPS_PREFIX/share/licenses/libudfread"
+cp "$DEPS_BUILD_DIR/libudfread-${LIBUDFREAD_VERSION}/COPYING" "$DEPS_PREFIX/share/licenses/libudfread/COPYING"
 
 # 2. uchardet 0.0.8 (CMake, MPL-1.1 / GPL-2+ / LGPL-2.1+)
 UCH_TAR="$DEPS_BUILD_DIR/src/uchardet-${UCHARDET_VERSION}.tar.xz"
@@ -369,6 +402,8 @@ cmake -S "$DEPS_BUILD_DIR/uchardet-${UCHARDET_VERSION}" -B "$DEPS_BUILD_DIR/buil
   -DBUILD_TESTING=OFF
 cmake --build "$DEPS_BUILD_DIR/build-uchardet"
 cmake --install "$DEPS_BUILD_DIR/build-uchardet"
+mkdir -p "$DEPS_PREFIX/share/licenses/uchardet"
+cp "$DEPS_BUILD_DIR/uchardet-${UCHARDET_VERSION}/COPYING" "$DEPS_PREFIX/share/licenses/uchardet/COPYING"
 
 # 3. libvmaf 3.2.1 (Meson, BSD-2-Clause-Patent)
 VMAF_TAR="$DEPS_BUILD_DIR/src/vmaf-${LIBVMAF_VERSION}.tar.gz"
@@ -387,6 +422,8 @@ meson setup "$DEPS_BUILD_DIR/build-vmaf" "$DEPS_BUILD_DIR/vmaf-${LIBVMAF_VERSION
   "${MESON_MACHINE_ARGS[@]}"
 meson compile -C "$DEPS_BUILD_DIR/build-vmaf"
 meson install -C "$DEPS_BUILD_DIR/build-vmaf"
+mkdir -p "$DEPS_PREFIX/share/licenses/libvmaf"
+cp "$DEPS_BUILD_DIR/vmaf-${LIBVMAF_VERSION}/LICENSE" "$DEPS_PREFIX/share/licenses/libvmaf/LICENSE"
 
 # 4. Official MediaInfo CLI (BSD-2-Clause, thinned to TARGET_ARCH; avoids conda libcurl/icu chain)
 MI_DMG="$DEPS_BUILD_DIR/src/MediaInfo_CLI_${MEDIAINFO_VERSION}_Mac.dmg"
@@ -418,6 +455,11 @@ echo "==> Verifying ${TARGET_ARCH} sysroot architectures, minos <= ${MACOSX_DEPL
 python3 - "$TARGET_ARCH" "$MACOSX_DEPLOYMENT_TARGET" \
   "$DEPS_PREFIX/lib/libMoltenVK.dylib" \
   "$DEPS_PREFIX/lib/libplacebo."*.dylib \
+  "$DEPS_PREFIX/lib/libjxl."*.dylib \
+  "$DEPS_PREFIX/lib/libjxl_threads."*.dylib \
+  "$DEPS_PREFIX/lib/libjxl_cms."*.dylib \
+  "$DEPS_PREFIX/lib/libhwy."*.dylib \
+  "$DEPS_PREFIX/lib/libbrotlienc."*.dylib \
   "$DEPS_PREFIX/lib/libudfread."*.dylib \
   "$DEPS_PREFIX/lib/libuchardet."*.dylib \
   "$DEPS_PREFIX/lib/libvmaf."*.dylib \
@@ -475,7 +517,7 @@ for f in sys.argv[3:]:
             sys.exit(1)
 PYEOF
 
-for pc in dav1d libjpeg vpx openssl opus SvtAv1Enc x264 x265 liblzma libplacebo shaderc vulkan libass luajit freetype2 fontconfig lcms2 libudfread uchardet libvmaf libxml-2.0 libcurl; do
+for pc in dav1d libjpeg libjxl libjxl_threads vpx openssl opus SvtAv1Enc x264 x265 liblzma libplacebo shaderc vulkan libass luajit freetype2 fontconfig lcms2 libudfread uchardet libvmaf libxml-2.0 libcurl; do
   pkg-config --exists "$pc" || { echo "error: pkg-config module '$pc' missing in $DEPS_PREFIX" >&2; exit 1; }
 done
 

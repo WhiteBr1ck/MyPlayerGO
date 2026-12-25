@@ -288,6 +288,7 @@ mkdir -p "$FFMPEG_BUILD_DIR"
     --enable-libx264 \
     --enable-libmp3lame \
     --enable-libdav1d \
+    --enable-libjxl \
     --enable-libvmaf \
     --enable-libvpx \
     --enable-libx265 \
@@ -317,6 +318,12 @@ if ! otool -L "$OUT_DIR/lib/libavfilter."*.dylib | grep -F "libplacebo" >/dev/nu
   echo "error: built libavfilter does not link libplacebo" >&2
   exit 1
 fi
+if ! otool -L "$OUT_DIR/lib/libavcodec."*.dylib | grep -F "libjxl" >/dev/null; then
+  echo "error: built libavcodec does not link libjxl" >&2
+  exit 1
+fi
+mkdir -p "$OUT_DIR/share/licenses"
+cp "$FFMPEG_SRC_DIR/COPYING.GPLv3" "$OUT_DIR/share/licenses/ffmpeg.txt"
 echo "==> Installed FFmpeg $FFMPEG_VERSION (libavfilter $("$PKG_CONFIG_BIN" --modversion libavfilter)) into $OUT_DIR"
 
 echo "==> Building libbluray $LIBBLURAY_TAG from source..."
@@ -337,6 +344,7 @@ meson setup "$BLURAY_MESON_DIR" "$BLURAY_SRC_DIR" \
   "${MESON_MACHINE_ARGS[@]}"
 meson compile -C "$BLURAY_MESON_DIR"
 meson install -C "$BLURAY_MESON_DIR"
+cp "$BLURAY_SRC_DIR/COPYING" "$OUT_DIR/share/licenses/libbluray.txt"
 
 BLURAY_VER="$("$PKG_CONFIG_BIN" --modversion libbluray)"
 if [ "$BLURAY_VER" != "$LIBBLURAY_TAG" ]; then
@@ -374,6 +382,7 @@ meson compile -C "$MESON_DIR"
 
 echo "==> Installing to $OUT_DIR..."
 meson install -C "$MESON_DIR"
+cp "$SRC_DIR/LICENSE.GPL" "$OUT_DIR/share/licenses/mpv.txt"
 
 DYLIB="$OUT_DIR/lib/libmpv.2.dylib"
 if [ ! -f "$DYLIB" ]; then
@@ -398,7 +407,11 @@ if [ -x "$OUT_DIR/bin/mpv" ]; then
       echo "error: built mpv does not list libplacebo in --vf=help" >&2
       exit 1
     fi
-    echo "==> Verified libplacebo avfilter in $OUT_DIR/bin/mpv"
+    if ! "$OUT_DIR/bin/mpv" --no-config --vd=help | grep -F " libjxl " >/dev/null; then
+      echo "error: built mpv does not list libjxl in --vd=help" >&2
+      exit 1
+    fi
+    echo "==> Verified libplacebo avfilter and libjxl decoder in $OUT_DIR/bin/mpv"
     echo "==> Built mpv version:"
     "$OUT_DIR/bin/mpv" --version | head -n 3
   else
