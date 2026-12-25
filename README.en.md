@@ -324,6 +324,7 @@ The full guides are in the **[documentation](https://myplayergo.whitebr1ck.com/e
 - **Emby** Fixed an empty list under Continue Watching (contributed by sep-zxy)
 - **Mac** Smoother scrolling
 - **Linux** Chinese subtitles no longer appear in Japanese letter shapes
+- **iOS** FTP folders open again after a change of network; the other new features aren't in the iOS version yet
 
 ---
 
