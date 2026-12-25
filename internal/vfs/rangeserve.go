@@ -1,6 +1,7 @@
 package vfs
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"mime"
@@ -108,7 +109,7 @@ func copyParallel(w io.Writer, r *http.Request, src io.ReaderAt, from, to int64,
 	if workers > 16 {
 		workers = 16
 	}
-	ctx := r.Context()
+	ctx, cancel := context.WithCancel(r.Context())
 	type job struct {
 		off  int64
 		size int
@@ -128,6 +129,7 @@ func copyParallel(w io.Writer, r *http.Request, src io.ReaderAt, from, to int64,
 	var wg sync.WaitGroup
 	defer func() {
 		close(stop)
+		cancel()  // what still waits for its turn isn't read any more
 		wg.Wait() // no read outlives the request (it may own the file)
 	}()
 	for i := 0; i < workers; i++ {
@@ -136,7 +138,11 @@ func copyParallel(w io.Writer, r *http.Request, src io.ReaderAt, from, to int64,
 			defer wg.Done()
 			for j := range jobs {
 				bp := chunkPool.Get().(*[]byte)
-				n, err := src.ReadAt((*bp)[:j.size], j.off)
+				var n int
+				err := ctx.Err()
+				if err == nil {
+					n, err = readAtCtx(ctx, src, (*bp)[:j.size], j.off)
+				}
 				if err == io.EOF && n == j.size {
 					err = nil
 				}

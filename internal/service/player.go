@@ -248,9 +248,12 @@ func (a *AppAPI) ensurePlayerWindow(title string) (*mygo.Window, *winx.VideoHost
 	ps.showVideo = false
 	ps.lastFS, ps.lastMax, ps.curtainOn = false, false, false
 	ps.popup, ps.popupWant, ps.hot = "", "", nil
-	in := ps.insets
+	in, onTop := ps.insets, ps.onTop
 	ps.mu.Unlock()
 	host.SetInsets(in)
+	if onTop {
+		w.SetAlwaysOnTop(true)
+	}
 	if playerHidden {
 		w.Show()
 	}
@@ -520,13 +523,14 @@ func (a *AppAPI) onPlayerClosed(w *mygo.Window) {
 			ps.mu.Unlock()
 			close(done)
 		}()
+		// First: a slow disk may keep saveProgress for seconds.
+		a.SpeechStop()
+		a.SubTransStop()
 		a.saveProgress(true)
 		a.ticketOnPlayerClosed()
 		a.mpv.Stop()
 		// Stop doesn't report an exit: tell the downloads playback is over.
 		a.downloadsObserve(mpv.LiveSnapshot{})
-		a.SpeechStop()
-		a.SubTransStop()
 		a.mediaObserve(mpv.LiveSnapshot{})
 		a.dmObserve(mpv.LiveSnapshot{}) // the same film again starts anew
 		a.closeThumbBar()

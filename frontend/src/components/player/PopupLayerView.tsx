@@ -25,7 +25,7 @@ export const ScrubBubble: React.FC<{ preview: ScrubPreview | null; origin?: Orig
   const o = origin ?? { x: 0, y: 0 };
   const x = p.x - o.x;
   const frameW = 192;
-  const half = p.previews ? frameW / 2 + 8 : p.chapter ? 90 : 34;
+  const half = p.previews ? frameW / 2 + 8 : p.chapter ? 100 : 40;
   const left = Math.max(half + 6, Math.min(vp.w - half - 6, x));
   const top = Math.min(vp.h - 8, p.railTop - o.y - 10);
   return (

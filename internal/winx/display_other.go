@@ -5,6 +5,9 @@ package winx
 // WindowDisplay is Windows-only.
 func WindowDisplay(uintptr) *Display { return nil }
 
+// WindowRefresh is Windows-only.
+func WindowRefresh(uintptr) int { return 0 }
+
 // OnNetwork is Windows-only: elsewhere a mounted share looks like a folder.
 func OnNetwork(string) bool { return false }
 

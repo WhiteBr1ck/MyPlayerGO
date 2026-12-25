@@ -20,6 +20,8 @@ import { SearchExcludeList } from '../components/SearchExcludeList';
 import { Select } from '../components/ui/Select';
 import { AccountSettings } from '../components/AccountSettings';
 import { findSettings, jumpToSetting, settingsQuery, SettingsFindResults, useCjkVersion, useHarvest, type FindEntry, type FindSection } from '../components/SettingsFind';
+import { HOME_STYLES } from './HomeView';
+import { SidebarSettings } from '../components/SidebarSettings';
 import type { AudioOutput, BDJStatus, EndAction, EnhanceFeatureKey, EnhanceFeatures, ExtensionCatalog, ExtensionCategory, ExtensionItem, ExtensionProgress, FullscreenHide, HomeStyle, NvidiaInterpStatus, ThemePreference } from '../types/app';
 import { AboutSection } from '../components/AboutSection';
 import { appApi, vLabel } from '../lib/appUpdate';
@@ -27,7 +29,7 @@ import { downloadsApi, useDownloads } from '../lib/downloads';
 import { AgentSettings } from '../components/AgentSettings';
 import { extDescLabel, extLabel, extTagLabel, LOCALE_OPTIONS, t, useLocale, useT, type Locale, type MessageKey } from '../i18n';
 
-type Section = 'appearance' | 'general' | 'playback' | 'media' | 'shortcuts' | 'fonts' | 'lab' | 'library' | 'account' | 'agent' | 'about';
+type Section = 'appearance' | 'general' | 'home' | 'playback' | 'media' | 'shortcuts' | 'fonts' | 'lab' | 'library' | 'account' | 'agent' | 'about';
 
 const CATEGORY_ICON: Record<ExtensionCategory, IconName> = {
   quality: 'wand',
@@ -46,6 +48,7 @@ function extProgressLabel(p: ExtensionProgress): string {
 const SECTIONS: { id: Section; labelKey: MessageKey; icon: IconName }[] = [
   { id: 'appearance', labelKey: 'settings.sections.appearance', icon: 'appearance' },
   { id: 'general', labelKey: 'settings.sections.general', icon: 'settings' },
+  { id: 'home', labelKey: 'settings.sections.home', icon: 'home' },
   { id: 'playback', labelKey: 'settings.sections.playback', icon: 'play' },
   { id: 'media', labelKey: 'settings.sections.media', icon: 'images' },
   { id: 'fonts', labelKey: 'settings.sections.fonts', icon: 'subtitles' },
@@ -2098,36 +2101,6 @@ export const SettingsView: React.FC = () => {
                 }
               />
               <SettingRow
-                icon="home"
-                label={tr('settings.general.homeStyleLabel')}
-                description={settings.homeStyle === 'welcome' ? tr('settings.general.homeWelcomeDesc') : settings.homeStyle === 'media' ? tr('settings.general.homeMediaDesc') : tr('settings.general.homeLibraryDesc')}
-                control={
-                  <Segmented<HomeStyle>
-                    value={settings.homeStyle}
-                    onChange={(homeStyle) => updateSettings({ homeStyle })}
-                    options={[
-                      { value: 'welcome', label: tr('home.styles.welcome') },
-                      { value: 'library', label: tr('home.styles.library') },
-                      { value: 'media', label: tr('home.styles.media') },
-                    ]}
-                  />
-                }
-              />
-              <SettingRow
-                icon="grid"
-                label={tr('settings.general.homeLayoutLabel')}
-                control={
-                  <Segmented<'row' | 'wrap'>
-                    value={settings.homeWrap ? 'wrap' : 'row'}
-                    onChange={(v) => updateSettings({ homeWrap: v === 'wrap' })}
-                    options={[
-                      { value: 'row', label: tr('settings.general.homeLayoutRow') },
-                      { value: 'wrap', label: tr('settings.general.homeLayoutWrap') },
-                    ]}
-                  />
-                }
-              />
-              <SettingRow
                 icon="film"
                 label={tr('settings.general.hoverLabel')}
                 description={tr('settings.general.hoverDesc')}
@@ -2162,6 +2135,46 @@ export const SettingsView: React.FC = () => {
             </SettingGroup>
             <DownloadSettings />
             <ResetGroup scopes={['player', 'app', 'all']} onDone={onReset} />
+          </>
+        )}
+
+        {section === 'home' && (
+          <>
+            <SettingGroup title={tr('settings.home.groupHome')}>
+              <SettingRow
+                icon="home"
+                label={tr('settings.general.homeStyleLabel')}
+                description={settings.homeStyle === 'welcome' ? tr('settings.general.homeWelcomeDesc') : settings.homeStyle === 'media' ? tr('settings.general.homeMediaDesc') : tr('settings.general.homeLibraryDesc')}
+                control={
+                  <Segmented<HomeStyle>
+                    value={settings.homeStyle}
+                    onChange={(homeStyle) => updateSettings({ homeStyle })}
+                    options={HOME_STYLES.map((s) => ({ value: s.id, label: s.label }))}
+                  />
+                }
+              />
+              <SettingRow
+                icon="grid"
+                label={tr('settings.general.homeLayoutLabel')}
+                control={
+                  <Segmented<'row' | 'wrap'>
+                    value={settings.homeWrap ? 'wrap' : 'row'}
+                    onChange={(v) => updateSettings({ homeWrap: v === 'wrap' })}
+                    options={[
+                      { value: 'row', label: tr('settings.general.homeLayoutRow') },
+                      { value: 'wrap', label: tr('settings.general.homeLayoutWrap') },
+                    ]}
+                  />
+                }
+              />
+              <SettingRow
+                icon="history"
+                label={tr('settings.home.welcomeRecentLabel')}
+                last
+                control={<Switch checked={!settings.welcomeRecentOff} onChange={(on) => updateSettings({ welcomeRecentOff: !on })} ariaLabel={tr('settings.home.welcomeRecentLabel')} />}
+              />
+            </SettingGroup>
+            <SidebarSettings />
           </>
         )}
 

@@ -1,6 +1,7 @@
 import { useWindowFocused } from '../lib/ticker';
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../context/AppStore';
+import { takePlace, toPlace, useChanged, type Place } from '../lib/pages';
 import { desktopBridge, modKbd } from '../lib/bridge';
 import { Glyph, Icon, type IconName } from '../components/icons/Icon';
 import { PosterCard, WideCard } from '../components/MediaCard';
@@ -204,7 +205,7 @@ const LibraryHero: React.FC<{ items: MediaItem[]; metas?: Record<string, MetaVie
   const paused = !useWindowFocused() || hovered;
   const [details, setDetails] = useState<Record<string, ItemDetail>>({});
   const item = items[index % Math.max(1, items.length)];
-  useEffect(() => setIndex(0), [library, items.length]);
+  useChanged(() => setIndex(0), [library, items.length]);
   useEffect(() => {
     if (paused || items.length < 2) return;
     const t = window.setTimeout(() => setIndex((i) => (i + 1) % items.length), HERO_MS);
@@ -377,14 +378,13 @@ interface OpenShow {
 const HomeStage: React.FC<{ page: React.ReactNode; children: React.ReactNode }> = ({ page, children }) => {
   const open = Boolean(page);
   const was = useRef(false);
-  const at = useRef(0);
-  const el = () => document.querySelector<HTMLElement>('[data-main-scroll]');
+  const at = useRef<Place | undefined>(undefined);
   // Read while the home is still the page: hiding it clamps the scroller.
-  if (open && !was.current) at.current = el()?.scrollTop ?? 0;
+  if (open && !was.current) at.current = takePlace();
   useLayoutEffect(() => {
     if (open === was.current) return;
     was.current = open;
-    el()?.scrollTo({ top: open ? 0 : at.current });
+    toPlace(open ? undefined : at.current);
   }, [open]);
   return (
     <>
@@ -710,7 +710,7 @@ const WelcomeHome: React.FC<{ onOpenAddServer: () => void; empty?: boolean }> = 
         </div>
       )}
 
-      {history.length > 0 && (
+      {history.length > 0 && !settings.welcomeRecentOff && (
         <div className="anim-item mt-10" style={{ '--i': 5 } as React.CSSProperties}>
           <SectionHead title={tr('home.welcome.recentlyPlayed')} />
           <div className="card p-1.5">
@@ -757,7 +757,7 @@ export const HomeView: React.FC<{ onOpenAddServer: () => void }> = ({ onOpenAddS
   else if (style === 'media') body = <MSStack root={<MediaHome onOpenAddServer={onOpenAddServer} />} render={renderMSRoute} />;
   else body = <LibraryHome onOpenAddServer={onOpenAddServer} />;
   return (
-    <div key={style} className="anim-fade min-h-full" onContextMenu={onContextMenu}>
+    <div key={style} data-once="" className="anim-fade min-h-full" onContextMenu={onContextMenu}>
       {body}
     </div>
   );

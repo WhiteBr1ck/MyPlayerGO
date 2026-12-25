@@ -584,6 +584,7 @@ func RefreshMediaServerToken(srv store.MountServer) (string, error) {
 type PlayState string
 
 const (
+	PlayStarted  PlayState = "start"
 	PlayProgress PlayState = "timeupdate"
 	PlayPaused   PlayState = "pause"
 	PlayResumed  PlayState = "unpause"
@@ -605,9 +606,22 @@ func ReportPlayback(srv store.MountServer, itemID string, positionSec float64, s
 			"CanSeek":       true,
 			"PlayMethod":    "DirectStream",
 		}
-		if state == PlayStopped {
+		if v, ok := mbPlays.Load(mbPlayKey(srv, itemID)); ok {
+			p := v.(mbPlay)
+			if p.source != "" {
+				body["MediaSourceId"] = p.source
+			}
+			if p.session != "" {
+				body["PlaySessionId"] = p.session
+			}
+		}
+		switch state {
+		case PlayStopped:
 			endpoint = "/Sessions/Playing/Stopped"
-		} else {
+		case PlayStarted: // the server's session has nothing playing before
+			endpoint = "/Sessions/Playing"
+			body["IsPaused"] = false
+		default:
 			body["IsPaused"] = state == PlayPaused
 			body["EventName"] = string(state)
 		}
@@ -618,6 +632,7 @@ func ReportPlayback(srv store.MountServer, itemID string, positionSec float64, s
 		}
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Emby-Token", s.token)
+		req.Header.Set("X-Emby-Authorization", mbAuthHeader+`, Token="`+s.token+`"`)
 		req.Header.Set("Authorization", mbAuthHeader+`, Token="`+s.token+`"`)
 		resp, err := clientFor(srv).Do(req)
 		if err != nil {

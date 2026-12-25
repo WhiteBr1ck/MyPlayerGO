@@ -2,6 +2,8 @@ package vfs
 
 import (
 	"container/list"
+	"context"
+	"errors"
 	"io"
 	"sync"
 )
@@ -13,9 +15,12 @@ import (
 // cache every request re-read its blocks from the share. Blocks being read
 // are shared too, so two requests never read the same block twice. Evicted
 // blocks' buffers are reused once no reader holds them, so streaming a film
-// at full speed makes no garbage.
+// at full speed makes no garbage. A file's blocks go with its handle.
 
-var blockCacheBytes int64 = 32 << 20
+// blockCacheBytes holds what a few readers of a film (the player at its
+// pictures and its sound, the previews) read ahead of themselves, 16 MB each
+// at most.
+var blockCacheBytes int64 = 64 << 20
 
 type blockKey struct {
 	file string
@@ -48,8 +53,22 @@ var blockCache = blockCacheT{m: map[blockKey]*cacheBlock{}}
 // buffer it is given) when it is neither cached nor being read. Failed reads
 // are not kept. Call release once done with the data.
 func cachedBlock(file string, idx int64, fill func(buf []byte) ([]byte, error)) (data []byte, release func(), err error) {
+	for {
+		data, release, err = tryBlock(file, idx, fill)
+		// The reader that was fetching it gave up: this one still wants it.
+		if !errors.Is(err, errGaveUp) {
+			return data, release, err
+		}
+	}
+}
+
+// errGaveUp: the fetching reader's request ended before its turn came.
+var errGaveUp = errors.New("no longer wanted")
+
+func tryBlock(file string, idx int64, fill func(buf []byte) ([]byte, error)) (data []byte, release func(), err error) {
 	k := blockKey{file, idx}
 	c := &blockCache
+	mine := false
 	c.Lock()
 	b := c.m[k]
 	if b != nil {
@@ -60,6 +79,7 @@ func cachedBlock(file string, idx int64, fill func(buf []byte) ([]byte, error)) 
 		c.Unlock()
 		<-b.done
 	} else {
+		mine = true
 		b = &cacheBlock{key: k, done: make(chan struct{}), refs: 1, buf: blockBufs.Get().(*[]byte)}
 		c.m[k] = b
 		c.Unlock()
@@ -89,8 +109,12 @@ func cachedBlock(file string, idx int64, fill func(buf []byte) ([]byte, error)) 
 		c.Unlock()
 	}
 	if b.err != nil {
+		err := b.err
 		release()
-		return nil, func() {}, b.err
+		if mine && errors.Is(err, errGaveUp) {
+			err = context.Canceled
+		}
+		return nil, func() {}, err
 	}
 	return b.data, release, nil
 }
@@ -130,6 +154,10 @@ type blockReader struct {
 }
 
 func (r blockReader) ReadAt(p []byte, off int64) (int, error) {
+	return r.ReadAtContext(context.Background(), p, off)
+}
+
+func (r blockReader) ReadAtContext(ctx context.Context, p []byte, off int64) (int, error) {
 	if off >= r.size {
 		return 0, io.EOF
 	}
@@ -139,12 +167,15 @@ func (r blockReader) ReadAt(p []byte, off int64) (int, error) {
 		base := idx * chunkSize
 		data, release, err := cachedBlock(r.file, idx, func(buf []byte) ([]byte, error) {
 			buf = buf[:min(int64(chunkSize), r.size-base)]
-			m, err := r.src.ReadAt(buf, base)
+			m, err := readAtCtx(ctx, r.src, buf, base)
 			if m == len(buf) {
 				return buf, nil
 			}
 			if err == nil {
 				err = io.ErrUnexpectedEOF
+			}
+			if ctx.Err() != nil {
+				err = errGaveUp
 			}
 			return nil, err
 		})
@@ -160,4 +191,16 @@ func (r blockReader) ReadAt(p []byte, off int64) (int, error) {
 		return n, io.EOF
 	}
 	return n, nil
+}
+
+// contextReaderAt is a reader that can stop waiting for its turn.
+type contextReaderAt interface {
+	ReadAtContext(ctx context.Context, p []byte, off int64) (int, error)
+}
+
+func readAtCtx(ctx context.Context, src io.ReaderAt, p []byte, off int64) (int, error) {
+	if c, ok := src.(contextReaderAt); ok {
+		return c.ReadAtContext(ctx, p, off)
+	}
+	return src.ReadAt(p, off)
 }

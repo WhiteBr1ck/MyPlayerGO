@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useT } from '../i18n';
 import { IconButton } from './ui/Primitives';
 import { Glyph } from './icons/Icon';
@@ -48,6 +48,10 @@ export const Shelf: React.FC<{ children: React.ReactNode; gap?: number; bleed?: 
     const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
     setEdges((e) => (e.start === start && e.end === end ? e : { start, end }));
   };
+  // A kept page shown again starts its effects anew.
+  useLayoutEffect(() => {
+    if (at.current) ref.current?.scrollTo({ left: at.current, behavior: 'instant' });
+  }, []);
   useEffect(update, [children]);
   useEffect(() => {
     const el = ref.current;

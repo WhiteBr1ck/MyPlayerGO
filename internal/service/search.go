@@ -176,7 +176,7 @@ func (a *AppAPI) searchRoots(st store.State) []search.Root {
 			continue
 		}
 		for _, p := range vfs.LibraryRoots(srv) {
-			add(search.Root{Src: "srv:" + srv.ID, Path: p, List: serverList(srv), Delay: delayFor(srv)})
+			add(search.Root{Src: "srv:" + srv.ID, Path: p, List: serverList(srv), Delay: delayFor(srv), Age: rescanAge(srv)})
 		}
 	}
 	for _, sc := range st.Shortcuts {
@@ -195,7 +195,7 @@ func (a *AppAPI) searchRoots(st store.State) []search.Root {
 		}
 		for _, srv := range st.Servers {
 			if srv.ID == pin.ServerID && !isMediaServer(srv) {
-				add(search.Root{Src: "srv:" + srv.ID, Path: pin.Path, List: serverList(srv), Delay: delayFor(srv)})
+				add(search.Root{Src: "srv:" + srv.ID, Path: pin.Path, List: serverList(srv), Delay: delayFor(srv), Age: rescanAge(srv)})
 			}
 		}
 	}

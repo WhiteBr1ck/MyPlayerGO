@@ -38,9 +38,12 @@ export type ChromeSurface = 'window' | 'overlay' | 'sim' | 'unified';
 const SYSTEM_GLASS = typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('glass') === '1';
 
 /** The shortcuts that mean something for a picture. */
-const PICTURE_ACTIONS = new Set(['fullscreen', 'nextFile', 'prevFile', 'screenshot', 'panelInfo', 'panelPlaylist', 'statsOverlay', 'close']);
+const PICTURE_ACTIONS = new Set(['fullscreen', 'nextFile', 'prevFile', 'screenshot', 'panelInfo', 'panelPlaylist', 'statsOverlay', 'onTop', 'close']);
 /** A notch of the wheel, or a press of + and −, in powers of two. */
 const ZOOM_STEP = 0.4;
+
+/** Wayland lets no window ask to stay above the others. */
+const canStayOnTop = !isLinux();
 
 /** The windowed player's top bar; the caption buttons sit in it. */
 const TOP_H = 50;
@@ -851,6 +854,16 @@ export const PlayerChrome: React.FC<{
           if (c.snap.speed === 1) return false;
           actions.speed(1);
           return true;
+        case 'frameForward':
+        case 'frameBack':
+          if (c.snap.live || c.snap.audio || c.kind !== 'mpv') return false;
+          void desktopBridge.mpvFrameStep(act === 'frameBack').catch(() => {});
+          return true;
+        case 'onTop':
+          if (!canStayOnTop || c.win.fullscreen) return false;
+          flash(t(c.win.onTop ? 'player.onTopOff' : 'player.onTop'), 'pin');
+          c.windowAction('ontop');
+          return true;
         case 'loopAB':
           if (c.snap.live || !(c.snap.duration > 0)) return false;
           flash(c.loopStep(), 'repeat');
@@ -1263,6 +1276,22 @@ export const PlayerChrome: React.FC<{
       {...hover}
     >
       <div className={`player-title-fade min-w-0 flex-1 ${transitioning ? 'player-title-hidden' : ''}`}>{titleBlock}</div>
+      {desktopWin && canStayOnTop && (
+        <button
+          type="button"
+          aria-pressed={ctl.win.onTop}
+          onClick={() => ctl.windowAction('ontop')}
+          data-tip={tr(ctl.win.onTop ? 'player.onTopOff' : 'player.onTop')}
+          data-tip-kbd={primaryKbd(ctl.prefs.playerKeys, 'onTop')}
+          data-tip-side="bottom"
+          aria-label={tr('player.onTop')}
+          className={`player-caption-btn app-no-drag -mr-3 flex h-full w-[46px] shrink-0 items-center justify-center hover:bg-white/10 hover:text-white ${ctl.win.onTop ? 'text-white' : 'text-white/80'}`}
+        >
+          <span className="ease-ui flex h-7 w-7 items-center justify-center rounded-full" style={{ background: ctl.win.onTop ? 'rgba(255,255,255,0.18)' : 'transparent' }}>
+            <Icon name="pin" size={16} still />
+          </span>
+        </button>
+      )}
       {desktopWin && !s.discMenuActive && !s.image && (
         <button
           type="button"

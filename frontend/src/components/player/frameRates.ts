@@ -1,8 +1,9 @@
 /**
  * Frame rates around interpolation, from mpv's statistics (MpvStats): what
  * the film gives, and what reaches the display. "amd" and "nvidia" make
- * frames in the filter chain, "motion" draws one for every refresh of the
- * display.
+ * frames in the filter chain, "motion" draws them in step with the display
+ * (one every mpg-interp-every refreshes, and display-fps is then the rate
+ * they are made at).
  */
 export type Stats = Record<string, unknown>;
 
@@ -21,7 +22,7 @@ export function sourceFps(s: Stats): number {
 }
 
 export function displayFps(s: Stats): number {
-  return num(s['display-fps']) || num(s['estimated-display-fps']);
+  return (num(s['display-fps']) || num(s['estimated-display-fps'])) * (num(s['mpg-interp-every']) || 1);
 }
 
 /** The rate after interpolation, before late frames; 0: it isn't at work. */
@@ -34,7 +35,7 @@ export function interpolatedFps(s: Stats): number {
       // Without its worker the filter only repeats the film's frames.
       return s['mpg-interp-runs'] === true ? filtered(s, speed) : 0;
     case 'motion':
-      return s['display-sync-active'] === true ? displayFps(s) : 0;
+      return s['display-sync-active'] === true ? displayFps(s) / (num(s['mpg-interp-every']) || 1) : 0;
   }
   return 0;
 }

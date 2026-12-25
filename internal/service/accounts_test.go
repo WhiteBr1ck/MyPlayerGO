@@ -61,7 +61,7 @@ func TestAccountSwitchFollowsServices(t *testing.T) {
 		_ = a.meta().store.Put("local|"+film, scrape.Meta{Source: "custom", Custom: true, Locked: true, Kind: "movie", Title: "沙丘（家）"})
 		_ = a.meta().store.Put("local|D:\\Films\\Other.mkv", scrape.Meta{Source: "tmdb", Kind: "movie", ID: 7, Title: "Auto"})
 		_ = a.SearchSavePrefs(SearchPrefsData{Recent: []string{"dune"}, Scope: "all"})
-		a.saveLibraryCache([]vfs.MediaItem{{ID: "m1", Title: "Dune"}})
+		a.writeLibraryCache([]vfs.MediaItem{{ID: "m1", Title: "Dune"}}, nil)
 
 		st, err := a.AccountCreate(store.LocalProfile{Name: "Kid", Emoji: "🐣"}, false)
 		if err != nil {

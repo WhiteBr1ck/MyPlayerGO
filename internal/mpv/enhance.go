@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/winx"
 )
 
 /*
@@ -58,11 +59,12 @@ type Enhance struct {
 	NvidiaHDR bool `json:"nvidiaHdr"`
 	IntelVSR  bool `json:"intelVsr"`
 	// Interp makes frames between the film's own: "" (off), "motion"
-	// (mpv's motion-compensated interpolation up to the display's rate, any
+	// (mpv's motion-compensated interpolation in step with the display, any
 	// GPU), "amd" (AMD's driver, twice the film's rate) or "nvidia" (NVIDIA
 	// Video Frame Generation, RTX 40 and 50; nvidia_vfg.go).
 	Interp string `json:"interp"`
-	// InterpRate is how many times the film's rate "nvidia" makes: 2 or 4.
+	// InterpRate is how many times the film's rate "nvidia" makes, and the
+	// least "motion" does (motionMode): 2 or 4.
 	InterpRate int `json:"interpRate,omitempty"`
 }
 
@@ -105,7 +107,7 @@ func (e Enhance) Normalized() Enhance {
 	if e.Interp != "motion" && e.Interp != "amd" && e.Interp != "nvidia" {
 		e.Interp = ""
 	}
-	if e.Interp != "nvidia" {
+	if e.Interp != "nvidia" && e.Interp != "motion" {
 		e.InterpRate = 0
 	} else if e.InterpRate != 4 {
 		e.InterpRate = 2
@@ -404,8 +406,10 @@ func vppFilter(e Enhance, scale float64, sdrOnHDR bool) string {
 // interpMode is the interpolation for a film: AMD's drops Dolby Vision's
 // metadata, and doubles a rate that is high already for nothing. NVIDIA's
 // comes with its rate ("nvidia:2").
-func interpMode(e Enhance, dovi bool, fps, displayFps float64, videoW, videoH int) string {
+func interpMode(e Enhance, dovi bool, fps, displayFps float64, hz, videoW, videoH int) string {
 	switch e.Interp {
+	case "motion":
+		return motionMode(e.InterpRate, fps, hz)
 	case "amd":
 		if dovi || fps > 45 {
 			return ""
@@ -420,13 +424,39 @@ func interpMode(e Enhance, dovi bool, fps, displayFps float64, videoW, videoH in
 	return e.Interp
 }
 
+// motionMode is "motion", with every how many refreshes of the display a
+// frame is made and the display's rate ("motion:4@240"). A frame for every
+// refresh kept the GPU of a fast display busy for nothing: the slowest rate
+// that divides the display's and gives rate times the film's is enough.
+// Direct3D waits for four refreshes at most.
+func motionMode(rate int, fps float64, hz int) string {
+	if fps > 0 && hz > 0 {
+		for n := 4; n > 1; n-- {
+			// Windows says 143 for 143.98.
+			if float64(hz+1)/float64(n) >= fps*float64(max(rate, 2)) {
+				return fmt.Sprintf("motion:%d@%d", n, hz)
+			}
+		}
+	}
+	return "motion"
+}
+
+// motionEvery is every how many refreshes a mode makes a frame.
+func motionEvery(mode string) int {
+	n := 1
+	_, _ = fmt.Sscanf(mode, "motion:%d@", &n)
+	return n
+}
+
+func isMotion(mode string) bool { return strings.HasPrefix(mode, "motion") }
+
 // interpChanges says whether mpv has to be told: off always goes through,
 // a mode it refused isn't tried over and over.
 func interpChanges(r *enhRun, in string, passthrough bool) bool {
 	if in != "" && in == r.interpBad {
 		return false
 	}
-	return in != r.interp || in == "motion" && passthrough != r.passed
+	return in != r.interp || isMotion(in) && passthrough != r.passed
 }
 
 // frcFilter is AMD's interpolation, searching at half size: integrated
@@ -436,13 +466,20 @@ const frcFilter = "@mpgfrc:amf_frc=mv-search=performance"
 // applyInterp moves mpv from one interpolation to another. Following the
 // display needs mpv's display-synced timing, which nudges the audio's
 // speed; bitstreamed audio can't be, so the video gives way then.
-func (c *Controller) applyInterp(call func(...any) error, from, to string, passthrough bool) bool {
+// displayHz is the display's exact rate, asked once no override hides it.
+func (c *Controller) applyInterp(call func(...any) error, from, to string, passthrough bool, displayHz func() float64) bool {
 	fromNv := strings.HasPrefix(from, "nvidia:")
 	toNv := strings.HasPrefix(to, "nvidia:")
 	switch {
-	case from == "motion":
-		_ = call("set_property", "interpolation", "no")
-		_ = call("set_property", "video-sync", "audio")
+	case isMotion(from):
+		if motionEvery(from) > 1 {
+			_ = call("set_property", "d3d11-sync-interval", 1)
+			_ = call("set_property", "display-fps-override", 0)
+		}
+		if !isMotion(to) {
+			_ = call("set_property", "interpolation", "no")
+			_ = call("set_property", "video-sync", "audio")
+		}
 	case from == "amd":
 		_ = call("vf", "remove", "@mpgfrc")
 	case fromNv:
@@ -452,7 +489,7 @@ func (c *Controller) applyInterp(call func(...any) error, from, to string, passt
 		}
 	}
 	switch {
-	case to == "motion":
+	case isMotion(to):
 		sync := "display-resample"
 		if passthrough {
 			sync = "display-vdrop"
@@ -463,6 +500,12 @@ func (c *Controller) applyInterp(call func(...any) error, from, to string, passt
 		if call("set_property", "interpolation", "motion") != nil {
 			_ = call("set_property", "video-sync", "audio")
 			return false
+		}
+		if n := motionEvery(to); n > 1 {
+			// mpv has to know the slower rate, or it plays too slowly.
+			if hz := displayHz(); hz > 0 && call("set_property", "d3d11-sync-interval", n) == nil {
+				_ = call("set_property", "display-fps-override", hz/float64(n))
+			}
 		}
 	case to == "amd":
 		return call("vf", "add", frcFilter) == nil
@@ -520,7 +563,8 @@ func (c *Controller) enhRun() *enhRun {
 	return v.(*enhRun)
 }
 
-// interpNow is the interpolation mpv has now ("motion", "amd", "nvidia:2", "").
+// interpNow is the interpolation mpv has now ("motion", "motion:4@240", "amd",
+// "nvidia:2", "").
 func (c *Controller) interpNow() string {
 	v, ok := enhRuns.Load(c)
 	if !ok {
@@ -576,6 +620,7 @@ func (c *Controller) syncEnhance(r *enhRun, force bool) bool {
 	videoW := c.snap.VideoWidth
 	videoH := float64(c.snap.VideoHeight)
 	shownH := c.osd.H - c.osd.MT - c.osd.MB
+	wid := c.wid
 	c.mu.Unlock()
 
 	if cc == nil {
@@ -662,23 +707,34 @@ func (c *Controller) syncEnhance(r *enhRun, force bool) bool {
 		r.hdrSeen = hdrKey
 
 		fps, displayFps := 0.0, 0.0
-		if r.want.Interp == "amd" || r.want.Interp == "nvidia" {
+		if r.want.Interp != "" {
 			// The film's own rate: the one the player shows doubles too.
 			if raw, err := cc.call(time.Second, "get_property", "container-fps"); err == nil {
 				fps = rawFloat(raw)
 			}
 		}
-		if r.want.Interp == "nvidia" {
-			if raw, err := cc.call(time.Second, "get_property", "display-fps"); err == nil {
-				displayFps = rawFloat(raw)
+		displayHz := func() float64 {
+			raw, err := cc.call(time.Second, "get_property", "display-fps")
+			if err != nil {
+				return 0
 			}
+			return rawFloat(raw)
+		}
+		hz := 0
+		switch r.want.Interp {
+		case "nvidia":
+			displayFps = displayHz()
+		case "motion":
+			hz = winx.WindowRefresh(wid)
+		}
+		if r.want.Interp == "nvidia" || r.want.Interp == "motion" {
 			// Played faster, more frames a second come out.
 			if raw, err := cc.call(time.Second, "get_property", "speed"); err == nil {
 				fps *= max(1, rawFloat(raw))
 			}
 		}
 		if r.want.Interp != "nvidia" || (videoW > 0 && videoH > 0) {
-			in := interpMode(r.want, dovi, fps, displayFps, videoW, int(videoH))
+			in := interpMode(r.want, dovi, fps, displayFps, hz, videoW, int(videoH))
 			if strings.HasPrefix(in, "nvidia:") && !NvidiaInterpReady(c.dataDir()) {
 				in = ""
 			}
@@ -686,7 +742,7 @@ func (c *Controller) syncEnhance(r *enhRun, force bool) bool {
 				r.interpBad = ""
 			}
 			if interpChanges(r, in, passthrough) {
-				if c.applyInterp(call, r.interp, in, passthrough) {
+				if c.applyInterp(call, r.interp, in, passthrough, displayHz) {
 					r.interp, r.passed = in, passthrough
 				} else {
 					r.interp, r.interpBad = "", in

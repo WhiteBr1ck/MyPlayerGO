@@ -10,6 +10,7 @@ import { useContextMenu, type MenuEntry } from './ui/ContextMenu';
 import { isLocalPath, useItemMenus } from './menus';
 import { useMeta, withMeta } from '../lib/meta';
 import { openLocalDetail } from '../lib/detail';
+import { watchProgress } from '../lib/resume';
 import { useVerifiedHdr } from '../lib/facts';
 import { DownloadMark } from './DownloadControls';
 import { useWatchedMarks } from './watched';
@@ -158,7 +159,13 @@ interface CardProps {
  * page (the round play button still plays); a file without a match plays. */
 function useCardItem(raw: MediaItem, onOpen?: () => void): [MediaItem, (() => void) | undefined] {
   const meta = useMeta(raw);
-  const item = useMemo(() => withMeta(raw, meta), [raw, meta]);
+  const { history } = useApp();
+  // A folder's listing knows nothing of how far a file was watched: the history does.
+  const progress = watchProgress(raw, history);
+  const item = useMemo(() => {
+    const it = withMeta(raw, meta);
+    return it.progress === progress ? it : { ...it, progress };
+  }, [raw, meta, progress]);
   return [item, onOpen ?? (meta ? () => openLocalDetail(raw) : undefined)];
 }
 

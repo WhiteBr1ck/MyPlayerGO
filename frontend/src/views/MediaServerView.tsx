@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppStore';
 import { useMSHomes } from '../lib/msHome';
+import { useChanged } from '../lib/pages';
 import { ServerLogo } from '../components/ServerLogo';
 import { Button, EmptyState, IconButton } from '../components/ui/Primitives';
 import { GlidePill, useGlideActive, useGlideHover } from '../components/ui/Glide';
@@ -142,7 +143,7 @@ export const MediaServerView: React.FC<{ server: MountServer; onEditServer: (s: 
   // Bumped to close every page opened over a tab: back to the server's home.
   const [resetSeq, setResetSeq] = useState(0);
   const { home, error, loading, reload } = useHome(server.id);
-  useEffect(() => setTab('home'), [server.id]);
+  useChanged(() => setTab('home'), [server.id]);
   // The bar of tabs sits under the floating top bar: its blur extends.
   useEffect(() => {
     const main = document.querySelector('main');

@@ -431,6 +431,13 @@ input::-ms-clear { display: none; }
   cursor: grabbing;
 }
 
+/* The same list in 设置 › 首页与侧栏. */
+.side-row { transition: background-color var(--dur-2) var(--ease-out); }
+.side-row:hover { background: var(--row-hover); }
+.side-row[data-dragging] { background: var(--bg-raised); box-shadow: 0 0 0 0.5px var(--line), 0 10px 24px -10px rgba(0, 0, 0, 0.35); }
+.side-grip { color: var(--ink-4); cursor: grab; transition: color var(--dur-2) var(--ease-out); }
+.side-row:hover .side-grip, .side-grip:focus-visible { color: var(--ink-2); }
+
 /* ---------- Tooltip layer ---------- */
 .tip-layer {
   position: fixed;
@@ -610,6 +617,8 @@ input::-ms-clear { display: none; }
 .anim-item[data-in], [data-motion="reduced"] .anim-item { animation: none; }
 .anim-pop { animation: pop-in var(--dur-3) var(--ease-spring) both; }
 .anim-fade { animation: fade-in var(--dur-3) var(--ease-out) backwards; }
+/* A page come back to. */
+.anim-back { animation: fade-in var(--dur-1) var(--ease-out) backwards; }
 /* A folder's loading skeleton fades in slowly: a short one is barely seen. */
 .browse-skel { animation: fade-in 360ms var(--ease-out) both; }
 
@@ -690,6 +699,9 @@ input::-ms-clear { display: none; }
 @keyframes dir-back { from { opacity: 0; transform: translate3d(-18px, 0, 0); } to { opacity: 1; transform: none; } }
 .anim-dir-forward { animation: dir-forward var(--dur-3) var(--ease-out) both; }
 .anim-dir-back { animation: dir-back var(--dur-3) var(--ease-out) both; }
+.anim-page[data-in], .anim-dir-forward[data-in], .anim-dir-back[data-in], .anim-fade[data-in], .hero-copy[data-in] { animation: none; }
+/* Going back up, a folder is there as a whole: its cards do not come in one by one. */
+.anim-dir-back .anim-item { animation: none; }
 /* The folder being left, while the next one loads: dimmed after a beat
    (a quick listing swaps without any flicker). */
 .browse-body { transition: opacity 180ms var(--ease-out); }
@@ -716,6 +728,8 @@ input::-ms-clear { display: none; }
 
 /* ---------- Player ---------- */
 /* The scrubber: a flat line (no knob) that thickens under the pointer. */
+/* A finger moves the bar, never the page. */
+.scrub-track, .flat-slider { touch-action: none; }
 .scrub-rail {
   position: absolute;
   left: 0;

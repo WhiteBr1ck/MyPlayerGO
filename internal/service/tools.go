@@ -123,8 +123,8 @@ var speedTest struct {
 }
 
 // SpeedTestStart measures how fast MyPlayerGO can read from a server: the
-// round trip of a tiny read, then how much a few seconds of sustained,
-// read-ahead style reading brings in. path is a file, or a folder (its
+// round trip of a tiny read, then how much a few seconds of reading as the
+// player does bring in. path is a file, or a folder (its
 // largest video is used). Progress arrives as SpeedTestEvent; it returns
 // the test's id.
 func (a *AppAPI) SpeedTestStart(serverID, path string, isFile bool) int64 {
@@ -220,46 +220,25 @@ func (a *AppAPI) runSpeedTest(ctx context.Context, id int64, serverID, path stri
 	sort.Float64s(lat)
 	latency := lat[len(lat)/2]
 
-	// Throughput: two readers taking 4 MiB chunks in order from 10% into
-	// the file, as the player's read-ahead does, for six seconds.
-	const chunk = 4 << 20
+	// Throughput: one request from 10% into the file to its end, as mpv
+	// makes it, for six seconds. The gateway answers it with all the
+	// read-ahead of the settings; short requests never got that far, and
+	// showed a good speed where films starved.
 	start := size / 10
-	var next atomic.Int64
-	next.Store(start)
 	var total atomic.Int64
 	readCtx, stop := context.WithTimeout(ctx, 6*time.Second)
 	defer stop()
-	var wg sync.WaitGroup
 	var readErr atomic.Value
-	for r := 0; r < 2; r++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for readCtx.Err() == nil {
-				off := next.Add(chunk) - chunk
-				if off >= size {
-					return
-				}
-				n := int64(chunk)
-				if off+n > size {
-					n = size - off
-				}
-				got, err := readRange(readCtx, src, local, off, n, countWriter{&total})
-				_ = got
-				if err != nil && readCtx.Err() == nil {
-					readErr.Store(err)
-					return
-				}
-			}
-		}()
-	}
 	t0 := time.Now()
 	ticker := time.NewTicker(250 * time.Millisecond)
 	defer ticker.Stop()
 	done := make(chan struct{})
 	go func() {
-		wg.Wait()
-		close(done)
+		defer close(done)
+		_, err := readRange(readCtx, src, local, start, size-start, countWriter{&total, readCtx})
+		if err != nil && readCtx.Err() == nil {
+			readErr.Store(err)
+		}
 	}()
 	var peak, lastBytes float64
 	lastAt := t0
@@ -304,9 +283,15 @@ func max64(a, b int64) int64 {
 	return b
 }
 
-type countWriter struct{ n *atomic.Int64 }
+type countWriter struct {
+	n   *atomic.Int64
+	ctx context.Context // a local file is read until it is done
+}
 
 func (c countWriter) Write(p []byte) (int, error) {
+	if err := c.ctx.Err(); err != nil {
+		return 0, err
+	}
 	c.n.Add(int64(len(p)))
 	return len(p), nil
 }

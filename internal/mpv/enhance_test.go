@@ -190,7 +190,7 @@ func TestInterp(t *testing.T) {
 		fps  float64
 		got  string
 	}{{"", false, 24, ""}, {"motion", true, 60, "motion"}, {"amd", false, 23.976, "amd"}, {"amd", true, 23.976, ""}, {"amd", false, 59.94, ""}} {
-		if g := interpMode(Enhance{Interp: c.want}, c.dovi, c.fps, 0, 0, 0); g != c.got {
+		if g := interpMode(Enhance{Interp: c.want}, c.dovi, c.fps, 0, 0, 0, 0); g != c.got {
 			t.Errorf("%+v: %q", c, g)
 		}
 	}
@@ -212,7 +212,7 @@ func TestInterp(t *testing.T) {
 	step := func(in string, pass bool) string {
 		sent = nil
 		if interpChanges(r, in, pass) {
-			if ctl.applyInterp(call, r.interp, in, pass) {
+			if ctl.applyInterp(call, r.interp, in, pass, func() float64 { return 239.76 }) {
 				r.interp, r.passed = in, pass
 			} else {
 				r.interp, r.interpBad = "", in
@@ -244,6 +244,13 @@ func TestInterp(t *testing.T) {
 	has(step("motion", false), "motion")
 	has(step("", false), "interpolation", "audio")
 
+	// Not a frame for every refresh of a fast display.
+	has(step("motion:4@240", false), "interpolationmotion", "d3d11-sync-interval4", "display-fps-override59.94")
+	if s := step("motion:2@240", false); !strings.Contains(s, "d3d11-sync-interval2") || !strings.Contains(s, "display-fps-override119.88") || strings.Contains(s, "interpolationno") {
+		t.Errorf("another rate: %q", s)
+	}
+	has(step("", false), "d3d11-sync-interval1", "display-fps-override0", "interpolationno")
+
 	// NVIDIA's takes its frames from memory and gives the decoder back.
 	has(step("nvidia:2", false), "hwdecd3d11va-copy", "vfpre@mpgnvfg:", "user-data=2")
 	if s := step("nvidia:4", false); !strings.Contains(s, "user-data=4") || strings.Contains(s, "hwdec") {
@@ -252,6 +259,26 @@ func TestInterp(t *testing.T) {
 	has(step("", false), "vfremove@mpgnvfg", "hwdecauto")
 	refuse = true
 	has(step("nvidia:2", false), "vfpre", "hwdecauto")
+}
+
+func TestMotionMode(t *testing.T) {
+	for _, c := range []struct {
+		rate int
+		fps  float64
+		hz   int
+		want string
+	}{
+		{2, 23.976, 60, "motion"}, {2, 23.976, 59, "motion"},
+		{2, 23.976, 120, "motion:2@120"}, {2, 24, 143, "motion:3@143"},
+		{2, 23.976, 240, "motion:4@240"}, {4, 23.976, 240, "motion:2@240"},
+		{4, 23.976, 120, "motion"}, {2, 29.97, 119, "motion:2@119"},
+		{2, 59.94, 120, "motion"}, {2, 59.94, 240, "motion:2@240"},
+		{0, 23.976, 165, "motion:3@165"}, {2, 0, 240, "motion"}, {2, 24, 0, "motion"},
+	} {
+		if g := motionMode(c.rate, c.fps, c.hz); g != c.want {
+			t.Errorf("%d× of %v on %d Hz: %q, want %q", c.rate, c.fps, c.hz, g, c.want)
+		}
+	}
 }
 
 func TestNvidiaInterpRate(t *testing.T) {

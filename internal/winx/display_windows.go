@@ -16,6 +16,8 @@ import (
 var (
 	procMonitorFromWindow   = user32.NewProc("MonitorFromWindow")
 	procEnumDisplayDevicesW = user32.NewProc("EnumDisplayDevicesW")
+	procGetMonitorInfoW     = user32.NewProc("GetMonitorInfoW")
+	procEnumDisplaySettings = user32.NewProc("EnumDisplaySettingsW")
 
 	// IID_IDXGIOutput6 {068346e8-aaec-4b84-add7-137f513f77a1}
 	iidIDXGIOutput6 = windows.GUID{Data1: 0x068346e8, Data2: 0xaaec, Data3: 0x4b84, Data4: [8]byte{0xad, 0xd7, 0x13, 0x7f, 0x51, 0x3f, 0x77, 0xa1}}
@@ -67,6 +69,37 @@ func WindowDisplay(hwnd uintptr) *Display {
 		}
 	}
 	return nil
+}
+
+// WindowRefresh is the refresh rate of the display the window is on, in
+// whole Hz (59 for 59.94); 0 when Windows doesn't say.
+func WindowRefresh(hwnd uintptr) int {
+	mon, _, _ := procMonitorFromWindow.Call(hwnd, 2)
+	if mon == 0 {
+		return 0
+	}
+	var mi struct { // MONITORINFOEXW
+		size          uint32
+		monitor, work [4]int32
+		flags         uint32
+		device        [32]uint16
+	}
+	mi.size = uint32(unsafe.Sizeof(mi))
+	if r, _, _ := procGetMonitorInfoW.Call(mon, uintptr(unsafe.Pointer(&mi))); r == 0 {
+		return 0
+	}
+	// DEVMODEW: 220 bytes, dmSize at 68, dmDisplayFrequency at 184.
+	var dm [220]byte
+	binary.LittleEndian.PutUint16(dm[68:], uint16(len(dm)))
+	const current = 0xFFFFFFFF // ENUM_CURRENT_SETTINGS
+	if r, _, _ := procEnumDisplaySettings.Call(uintptr(unsafe.Pointer(&mi.device[0])), current, uintptr(unsafe.Pointer(&dm[0]))); r == 0 {
+		return 0
+	}
+	hz := int(binary.LittleEndian.Uint32(dm[184:]))
+	if hz <= 1 { // "the hardware's default"
+		return 0
+	}
+	return hz
 }
 
 func displayOf(a *comObj, mon uintptr) *Display {

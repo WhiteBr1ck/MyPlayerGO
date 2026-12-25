@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { desktopBridge, errorMessage } from './bridge';
+import { onForget } from './pages';
 import type { MSHome, MSShelf } from '../types/app';
 
 /**
@@ -18,6 +19,16 @@ const rests = new Map<string, number>();
 /** When a server's rest (rows further down, sizes) was last asked for. */
 const restAt = new Map<string, number>();
 const REST_FOR = 5 * 60_000;
+/** When a server's home came: coming back to it within a minute asks for nothing. */
+const homeAt = new Map<string, number>();
+const HOME_FOR = 60_000;
+
+onForget(() => {
+  // Loads on their way belong to the account left behind.
+  for (const [id, n] of loads) loads.set(id, n + 1);
+  for (const [id, n] of rests) rests.set(id, n + 1);
+  [homes, loading, restAt, homeAt].forEach((m) => m.clear());
+});
 
 function put(id: string, h: MSHome) {
   homes.set(id, h);
@@ -74,12 +85,14 @@ async function loadRest(id: string, top: MSHome): Promise<void> {
 export function loadHome(id: string, all = false): Promise<void> {
   const running = loading.get(id);
   if (running && !all) return running;
+  if (!all && homes.has(id) && Date.now() - (homeAt.get(id) ?? 0) < HOME_FOR) return Promise.resolve();
   const load = (loads.get(id) ?? 0) + 1;
   loads.set(id, load);
   const run: Promise<void> = desktopBridge
     .msHome(id)
     .then((top) => {
       if (loads.get(id) !== load) return;
+      homeAt.set(id, Date.now());
       put(id, overOld(top, homes.get(id)));
       if (!all && Date.now() - (restAt.get(id) ?? 0) < REST_FOR) return;
       restAt.set(id, Date.now());
@@ -94,13 +107,14 @@ export function loadHome(id: string, all = false): Promise<void> {
 
 /** After something was played: only the rows that change with it. */
 async function refreshContinue(id: string): Promise<void> {
+  const was = loads.get(id);
   const rows = await desktopBridge.msContinue(id);
   const h = homes.get(id);
-  if (h) put(id, { ...h, ...rows });
+  if (h && loads.get(id) === was) put(id, { ...h, ...rows });
 }
 
 /** How long the server gets to take in the report of what was played. */
-const REPORT_MS = 1200;
+export const REPORT_MS = 1200;
 
 /**
  * The homes of the servers `ids`, loaded on each visit; `after` changes when
@@ -134,8 +148,10 @@ export function useMSHomes(ids: string[], after: number, enabled = true) {
   }, [key, enabled]);
   useEffect(() => {
     if (seen.current === after || !enabled) return;
-    seen.current = after;
-    const timer = window.setTimeout(() => ids.forEach((id) => void refreshContinue(id).catch(() => {})), REPORT_MS);
+    const timer = window.setTimeout(() => {
+      seen.current = after;
+      ids.forEach((id) => void refreshContinue(id).catch(() => {}));
+    }, REPORT_MS);
     return () => window.clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, after, enabled]);

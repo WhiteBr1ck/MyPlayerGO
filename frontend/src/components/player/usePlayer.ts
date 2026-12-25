@@ -19,7 +19,7 @@ import type {
   SubtitleStyleSettings,
 } from '../../types/app';
 
-export type WindowAction = 'minimize' | 'maximize' | 'close' | 'fullscreen' | 'exit-fullscreen' | 'library' | 'start-drag' | 'background';
+export type WindowAction = 'minimize' | 'maximize' | 'close' | 'fullscreen' | 'exit-fullscreen' | 'library' | 'start-drag' | 'background' | 'ontop';
 
 /**
  * The playhead, kept outside React: mpv reports the time a few times a
@@ -55,9 +55,10 @@ export class PlaybackClock {
    * updates). Small backward corrections are ignored while playing so the
    * seconds never tick back and forth. After a seek the user made, the
    * playhead stays on its target until mpv has got there. */
-  sync(s: Pick<MpvLiveSnapshot, 'timePos' | 'playing' | 'speed' | 'duration' | 'cacheEnd' | 'seeking' | 'buffering' | 'loading'>, report = true) {
+  sync(s: Pick<MpvLiveSnapshot, 'timePos' | 'playing' | 'speed' | 'duration' | 'cacheEnd' | 'seeking' | 'buffering' | 'loading' | 'reverse'>, report = true) {
     const t = performance.now();
-    let running = s.playing && !s.seeking && !s.buffering && !s.loading;
+    // Backwards the clock goes by the reports alone: run on from them, it ticked forth and back.
+    let running = s.playing && !s.reverse && !s.seeking && !s.buffering && !s.loading;
     let pos = s.timePos;
     if (t < this.holdUntil) {
       if (report && this.settles(s, t)) this.holdUntil = 0;
@@ -371,6 +372,8 @@ export function useMpvPlayer(): PlayerController {
   }, [clock]);
 
   const lastFast = useRef(0);
+  const fastTimer = useRef(0);
+  useEffect(() => () => window.clearTimeout(fastTimer.current), []);
   return useMemo<PlayerController>(
     () => ({
       kind: 'mpv',
@@ -388,11 +391,17 @@ export function useMpvPlayer(): PlayerController {
       seek: (sec, fast) => {
         const t = Math.max(0, snap.duration > 0 ? Math.min(snap.duration - 0.5, sec) : sec);
         optimisticSet({ timePos: t, eof: false });
+        window.clearTimeout(fastTimer.current);
         if (fast) {
-          const now = performance.now();
-          if (now - lastFast.current < 90) return;
-          lastFast.current = now;
-          void desktopBridge.mpvSeekFast(t).catch(() => {});
+          // At most one each 90 ms; the last always goes out, so that the
+          // picture is the one under a pointer held still.
+          const send = () => {
+            lastFast.current = performance.now();
+            void desktopBridge.mpvSeekFast(t).catch(() => {});
+          };
+          const wait = 90 - (performance.now() - lastFast.current);
+          if (wait > 0) fastTimer.current = window.setTimeout(send, wait);
+          else send();
         } else {
           void desktopBridge.mpvSeek(t, false).catch(() => {});
         }

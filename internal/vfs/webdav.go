@@ -81,6 +81,20 @@ const driveTimeout = 60 * time.Second
 // IsDrive says srv is a cloud drive (package drives).
 func IsDrive(srv store.MountServer) bool { return srv.Protocol == "WebDAV" && drives.IsHost(EndpointOf(srv).Host) }
 
+// Rebase turns folders below a server's old path into those below its new
+// one; what is not under the new path is left out.
+func Rebase(oldPath, newPath string, folders []string) []string {
+	root := strings.TrimRight(newPath, "/")
+	var out []string
+	for _, f := range folders {
+		full := strings.TrimRight(oldPath, "/") + "/" + strings.Trim(f, "/")
+		if rest, ok := strings.CutPrefix(strings.TrimRight(full, "/")+"/", root+"/"); ok {
+			out = append(out, "/"+strings.TrimRight(rest, "/"))
+		}
+	}
+	return out
+}
+
 // asUA is c asking under srv's own User-Agent (same connections); for a
 // cloud drive it is one that reaches it.
 func asUA(c *http.Client, srv store.MountServer) *http.Client {
@@ -145,6 +159,7 @@ func propfind(srv store.MountServer, target, depth string) (*davMultistatus, err
 	req.Header.Set("Depth", depth)
 	req.Header.Set("Content-Type", "application/xml; charset=utf-8")
 	davAuth(req, srv)
+	defer davEnter(srv)()
 	resp, err := clientFor(srv).Do(req)
 	if err != nil {
 		return nil, Humanize(err, EndpointOf(srv).Port)

@@ -20,6 +20,9 @@ export interface ShortcutAction {
     | 'settings.shortcuts.speedDown'
     | 'settings.shortcuts.speedUp'
     | 'settings.shortcuts.speedReset'
+    | 'settings.shortcuts.frameBack'
+    | 'settings.shortcuts.frameForward'
+    | 'settings.shortcuts.onTop'
     | 'settings.shortcuts.prevChapter'
     | 'settings.shortcuts.nextChapter'
     | 'settings.shortcuts.prevFile'
@@ -46,7 +49,7 @@ export interface ShortcutAction {
   defaults: string[];
 }
 
-export const PLAYER_ACTIONS: ShortcutAction[] = [
+export const PLAYER_ACTIONS: ShortcutAction[] = ([
   // 播放
   { id: 'playPause', group: 'playback', labelKey: 'settings.shortcuts.playPause', defaults: ['Space', 'k'] },
   { id: 'seekBack', group: 'playback', labelKey: 'settings.shortcuts.seekBack', defaults: ['ArrowLeft', 'j'] },
@@ -56,6 +59,8 @@ export const PLAYER_ACTIONS: ShortcutAction[] = [
   { id: 'speedDown', group: 'playback', labelKey: 'settings.shortcuts.speedDown', defaults: ['['] },
   { id: 'speedUp', group: 'playback', labelKey: 'settings.shortcuts.speedUp', defaults: [']'] },
   { id: 'speedReset', group: 'playback', labelKey: 'settings.shortcuts.speedReset', defaults: ['Backspace'] },
+  { id: 'frameBack', group: 'playback', labelKey: 'settings.shortcuts.frameBack', defaults: [','] },
+  { id: 'frameForward', group: 'playback', labelKey: 'settings.shortcuts.frameForward', defaults: ['.'] },
   { id: 'chapterPrev', group: 'playback', labelKey: 'settings.shortcuts.prevChapter', defaults: ['PageUp', 'p'] },
   { id: 'chapterNext', group: 'playback', labelKey: 'settings.shortcuts.nextChapter', defaults: ['PageDown', 'n'] },
   { id: 'prevFile', group: 'playback', labelKey: 'settings.shortcuts.prevFile', defaults: ['Shift+p'] },
@@ -68,6 +73,7 @@ export const PLAYER_ACTIONS: ShortcutAction[] = [
   { id: 'volumeDown', group: 'pictureAudio', labelKey: 'settings.shortcuts.volumeDown', defaults: ['ArrowDown'] },
   { id: 'mute', group: 'pictureAudio', labelKey: 'settings.shortcuts.mute', defaults: ['m'] },
   { id: 'fullscreen', group: 'pictureAudio', labelKey: 'settings.shortcuts.toggleFullscreen', defaults: ['f'] },
+  { id: 'onTop', group: 'pictureAudio', labelKey: 'settings.shortcuts.onTop', defaults: ['t'] },
   { id: 'screenshot', group: 'pictureAudio', labelKey: 'settings.shortcuts.screenshot', defaults: ['Mod+s'] },
   { id: 'close', group: 'pictureAudio', labelKey: 'settings.shortcuts.closePlayer', defaults: ['Mod+w'] },
   // 播放器菜单
@@ -81,7 +87,7 @@ export const PLAYER_ACTIONS: ShortcutAction[] = [
   { id: 'panelDanmaku', group: 'menus', labelKey: 'settings.shortcuts.danmaku', defaults: ['d'] },
   { id: 'hdrAnalysis', group: 'menus', labelKey: 'settings.shortcuts.hdrAnalysis', defaults: ['Shift+h'] },
   { id: 'statsOverlay', group: 'menus', labelKey: 'settings.shortcuts.videoStats', defaults: ['Shift+i'] },
-];
+] as ShortcutAction[]).filter((a) => a.id !== 'onTop' || !isLinux()); // Wayland has no keep on top
 
 const MOD_ORDER = ['Mod', 'Ctrl', 'Meta', 'Alt', 'Shift'];
 const MOD_NAMES: Record<string, string> = { cmd: 'Mod', command: 'Mod', ctrl: 'Ctrl', control: 'Ctrl', alt: 'Alt', option: 'Alt', opt: 'Alt', shift: 'Shift', meta: 'Meta', win: 'Meta', mod: 'Mod' };

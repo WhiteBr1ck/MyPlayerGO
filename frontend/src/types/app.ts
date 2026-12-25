@@ -215,6 +215,11 @@ export interface MountServer {
   identityLabel?: string;
   /** Folders indexed into the home page (empty: the configured root). */
   libraryPaths?: string[];
+  /** WebDAV and cloud drives: folder requests a second and at the same time (0: the app's choice, -1: no limit). */
+  reqRate?: number;
+  reqParallel?: number;
+  /** When the home folders are read again; '' is the app's choice. */
+  rescan?: '' | 'start' | '12h' | '24h' | '7d' | 'manual';
   /** Came from the account's sync without its login: the user still has to enter it. */
   needsLogin?: boolean;
 }
@@ -859,6 +864,11 @@ export interface SoftwareSettings {
   playerGlass?: boolean;
   /** The home's posters go downwards instead of sideways. */
   homeWrap?: boolean;
+  /** The sidebar's own entries: their order, and those not shown. */
+  sidebarMain?: SidebarEntry[];
+  sidebarHide?: SidebarEntry[];
+  /** The welcome page without 最近播放. */
+  welcomeRecentOff?: boolean;
   /** A film's preview on its card under the pointer. */
   hoverPreview?: '' | 'local' | 'all';
   /** Frames over the progress bar: 'auto' = local files only. */
@@ -995,6 +1005,8 @@ export type FullscreenHide = 'never' | '1' | '2' | '3' | '5' | 'edge';
 
 /** welcome: a launch page; library: your own shelves; media: media servers first. */
 export type HomeStyle = 'welcome' | 'library' | 'media';
+/** The sidebar's own entries (lib/sidebarEntries.ts). */
+export type SidebarEntry = 'home' | 'servers' | 'history' | 'favorites' | 'downloads' | 'iptv';
 
 export type DrawerTabId = 'subtitle' | 'audio' | 'hdr-map' | 'hdr-analysis' | 'chapters';
 
@@ -1275,9 +1287,9 @@ export interface EnhanceSettings {
   nvidiaVsr: boolean;
   nvidiaHdr: boolean;
   intelVsr: boolean;
-  /** 插帧: off, mpv's own up to the display's rate, AMD's driver (twice the film's rate), or NVIDIA AI 插帧. */
+  /** 插帧: off, mpv's own in step with the display, AMD's driver (twice the film's rate), or NVIDIA AI 插帧. */
   interp: '' | 'motion' | 'amd' | 'nvidia';
-  /** How many times the film's rate NVIDIA AI 插帧 makes (4: up to 1080p). */
+  /** How many times the film's rate NVIDIA AI 插帧 makes (4: up to 1080p), and the least mpv's own does. */
   interpRate?: 2 | 4;
 }
 
