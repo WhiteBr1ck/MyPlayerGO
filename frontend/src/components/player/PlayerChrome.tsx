@@ -3,7 +3,7 @@ import { IconButton } from '../ui/Primitives';
 import { Glyph, Icon, IconStyleContext, type IconName } from '../icons/Icon';
 import { TooltipLayer, useTipTracking, type TipRect } from '../ui/Tooltip';
 import { FlatSlider, Scrubber, fmtNetSpeed, fmtTime } from './Scrubber';
-import { PlayerCard, fmtSpeed } from './PlayerCards';
+import { PlayerCard, SPEED_MAX, SPEED_MIN, fmtSpeed } from './PlayerCards';
 import { BusySpinner, ScrubBubble } from './PopupLayerView';
 import { setStatsOpen, splashFormat, statsOpen, usePopupSender, useStatsOpen, type BusyState, type CardKind, type PopupMessage, type ScrubPreview } from './popupLayer';
 import { currentTime, useTicker, type PlayerController } from './usePlayer';
@@ -785,8 +785,8 @@ export const PlayerChrome: React.FC<{
         case 'volumeDown': actions.volumeBy(-5); return true;
         case 'mute': actions.toggleMute(); return true;
         case 'fullscreen': actions.fullscreen(); return true;
-        case 'speedUp': actions.speed(Math.min(3, Math.round((c.snap.speed + 0.25) * 100) / 100)); return true;
-        case 'speedDown': actions.speed(Math.max(0.25, Math.round((c.snap.speed - 0.25) * 100) / 100)); return true;
+        case 'speedUp': actions.speed(Math.min(SPEED_MAX, Math.round((c.snap.speed + 0.25) * 100) / 100)); return true;
+        case 'speedDown': actions.speed(Math.max(SPEED_MIN, Math.round((c.snap.speed - 0.25) * 100) / 100)); return true;
         case 'speedReset':
           if (c.snap.speed === 1) return false;
           actions.speed(1);

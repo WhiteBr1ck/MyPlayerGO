@@ -18,9 +18,9 @@ import { OnlineSubsPanel } from './OnlineSubsPanel';
 import { AspectPanel, AudioOutputPanel, ChaptersPanel, ChoiceRow, InfoPanel, PicturePanel, SubtitleStylePanel } from './PlayerPanels';
 import { useT, type MessageKey } from '../../i18n';
 
-export const SPEED_PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 2];
-const SPEED_MIN = 0.25;
-const SPEED_MAX = 3;
+export const SPEED_PRESETS = [0.5, 0.75, 1, 1.25, 1.5, 2, 3, 4];
+export const SPEED_MIN = 0.25;
+export const SPEED_MAX = 4;
 /** Each menu's width: the small cards, and the wider panels. */
 const CARD_W: Record<CardKind, number> = { speed: 300, subtitle: 356, audio: 344, picture: 364, aspect: 300, chapters: 336, info: 356, enhance: 364, channels: 372, danmaku: 344, playlist: 352 };
 const LABEL_KEY: Record<CardKind, MessageKey> = {
@@ -199,7 +199,7 @@ const SpeedCard: React.FC<{ ctl: PlayerController }> = ({ ctl }) => {
           {fmtSpeed(speed)}
         </span>
       </div>
-      <div className="mt-3 grid grid-cols-6 gap-1">
+      <div className="mt-3 grid grid-cols-4 gap-1">
         {SPEED_PRESETS.map((s) => {
           const on = Math.abs(s - speed) < 0.001;
           return (
