@@ -692,17 +692,19 @@ cat > "$APP_OUT/Contents/Resources/vulkan/icd.d/MoltenVK_icd.json" <<'EOF'
 }
 EOF
 
-python3 - "$APP_OUT" "$LIBMPV_DYLIB" "$MOLTENVK_DYLIB" "$MPV_CLI" "$MEDIAINFO_CLI" "$MEDIAINFO_LICENSE" "$DEPS_PREFIX" <<'PYEOF'
+python3 - "$APP_OUT" "$LIBMPV_DYLIB" "$MOLTENVK_DYLIB" "$MPV_CLI" "$MEDIAINFO_CLI" "$MEDIAINFO_LICENSE" "$DEPS_PREFIX" "$LIBMPV_PREFIX" "$REPO_ROOT" <<'PYEOF'
+import json
 import os
 import shutil
 import stat
 import subprocess
 import sys
 
-app_out, libmpv_dylib, moltenvk_dylib, mpv_cli, mediainfo_cli, mediainfo_license, deps_prefix = sys.argv[1:8]
+app_out, libmpv_dylib, moltenvk_dylib, mpv_cli, mediainfo_cli, mediainfo_license, deps_prefix, libmpv_prefix, repo_root = sys.argv[1:10]
 frameworks_dir = os.path.join(app_out, "Contents", "Frameworks")
 macos_dir = os.path.join(app_out, "Contents", "MacOS")
 mediainfo_dir = os.path.join(app_out, "Contents", "Resources", "runtime", "mediainfo")
+licenses_dir = os.path.join(app_out, "Contents", "Resources", "licenses")
 
 SYSTEM_PREFIXES = ("/System/", "/usr/lib/")
 
@@ -898,6 +900,70 @@ for base, real_src in bundled_sources.items():
             ffmpeg_found[pref] = base
 
 print(f"Relocated {len(bundled_sources)} dylibs into {frameworks_dir}")
+
+# Collect licence texts for the app and every bundled library into
+# Contents/Resources/licenses/ (matching Linux's collect.py).
+os.makedirs(licenses_dir, exist_ok=True)
+for top in ("LICENSE", "THIRD_PARTY_NOTICES.md"):
+    src = os.path.join(repo_root, top)
+    if os.path.isfile(src):
+        shutil.copy2(src, os.path.join(licenses_dir, top))
+
+# From-source library licences prepared by build-libmpv.sh and setup-deps.sh.
+for src_lic_dir in (
+    os.path.join(libmpv_prefix, "share", "licenses"),
+    os.path.join(deps_prefix, "share", "licenses"),
+):
+    if not os.path.isdir(src_lic_dir):
+        continue
+    for entry in sorted(os.listdir(src_lic_dir)):
+        src = os.path.join(src_lic_dir, entry)
+        if os.path.isfile(src):
+            shutil.copy2(src, os.path.join(licenses_dir, entry))
+        elif entry in ("libudfread", "uchardet", "libvmaf") and os.path.isdir(src):
+            shutil.copytree(src, os.path.join(licenses_dir, entry), dirs_exist_ok=True)
+
+# Conda-forge packages owning the bundled dylibs.
+owner = {}
+conda_real = os.path.realpath(deps_prefix)
+meta_dir = os.path.join(deps_prefix, "conda-meta")
+if os.path.isdir(meta_dir):
+    for fn in sorted(os.listdir(meta_dir)):
+        if not fn.endswith(".json"):
+            continue
+        with open(os.path.join(meta_dir, fn), encoding="utf-8") as fh:
+            m = json.load(fh)
+        for rel_file in m.get("files", []):
+            owner[rel_file] = m
+            full = os.path.join(conda_real, rel_file)
+            if os.path.exists(full):
+                owner[os.path.relpath(os.path.realpath(full), conda_real)] = m
+
+rows = {}
+for base, real_src in bundled_sources.items():
+    if real_src.startswith(conda_real + os.sep):
+        rel = os.path.relpath(real_src, conda_real)
+        m = owner.get(rel)
+        if m:
+            rows[m["name"]] = (m.get("version", ""), m.get("license", ""))
+
+with open(os.path.join(licenses_dir, "LIBRARIES.txt"), "w", encoding="utf-8") as fh:
+    for name, (ver, lic) in sorted(rows.items()):
+        fh.write(f"{name} {ver}: {lic}\n")
+
+deps_lic_root = os.path.join(deps_prefix, "share", "licenses")
+if os.path.isdir(deps_lic_root):
+    missing_lic = []
+    for name in sorted(rows):
+        src = os.path.join(deps_lic_root, name)
+        if os.path.isdir(src):
+            shutil.copytree(src, os.path.join(licenses_dir, name), dirs_exist_ok=True)
+        else:
+            missing_lic.append(name)
+    if missing_lic:
+        print(f"ERROR: missing licence text in {deps_lic_root} for: {', '.join(missing_lic)}", file=sys.stderr)
+        sys.exit(1)
+print(f"Collected licences for {len(rows)} conda-forge packages in {licenses_dir}")
 PYEOF
 
 verify_app_macho "$APP_OUT" "$LIPO_ARCH"
@@ -920,8 +986,9 @@ echo "==> Verifying HTTP Blu-ray marker in bundled libmpv..."
 LC_ALL=C grep -aFq "Opening Blu-ray folder over HTTP." "$APP_OUT/Contents/Frameworks/libmpv.2.dylib"
 
 if [ -x "$APP_OUT/Contents/MacOS/mpv" ] && [ "$(uname -m)" = "$LIPO_ARCH" ]; then
-  echo "==> Verifying libplacebo avfilter in bundled mpv..."
+  echo "==> Verifying libplacebo avfilter and libjxl decoder in bundled mpv..."
   "$APP_OUT/Contents/MacOS/mpv" --no-config --vf=help | grep -F "  libplacebo " >/dev/null
+  "$APP_OUT/Contents/MacOS/mpv" --no-config --vd=help | grep -F " libjxl " >/dev/null
 fi
 
 echo "==> Bundle size:"
