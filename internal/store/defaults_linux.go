@@ -13,12 +13,14 @@ func defaultFallbackFont() string {
 
 func defaultHwdecMode() string { return "auto" }
 
-// normalizeFallbackFont: the default of Windows and of macOS (settings that
-// came with an account) is not on Linux; fontconfig would pick any font.
+// normalizeFallbackFont: the default of Windows and of macOS (data that
+// came from there) is not on Linux; fontconfig would pick any font.
 func normalizeFallbackFont(f string) string {
 	switch f {
 	case "", "Microsoft YaHei", "PingFang SC":
 		return defaultFallbackFont()
+	case "Microsoft JhengHei", "PingFang TC":
+		return "Noto Sans CJK TC"
 	}
 	return f
 }

@@ -11,7 +11,8 @@
 #
 # BUILD_DIR (about 6 GB) should be on a Linux file system.
 #
-# Refreshing the lock files, with micromamba:
+# Refreshing the lock files, with micromamba (zimg from 3.0.6 on needs a newer
+# libstdc++ than Ubuntu 22.04 and Debian 12 have):
 #   export CONDA_OVERRIDE_GLIBC=2.28
 #   micromamba create -y --no-rc -p <tmp>/deps --platform linux-64 \
 #     -c conda-forge --override-channels \
@@ -21,7 +22,7 @@
 #     libdrm ffnvcodec-headers alsa-lib pulseaudio-client xorg-libx11 \
 #     xorg-libxext xorg-libxrandr xorg-libxscrnsaver xorg-libxfixes \
 #     xorg-libxrender xorg-xorgproto libxcb libgl-devel libegl-devel \
-#     wayland wayland-protocols libxkbcommon \
+#     wayland wayland-protocols libxkbcommon libvpx zimg=3.0.5 libjxl \
 #     "sysroot_linux-64=2.28"
 #   micromamba create -y --no-rc -p <tmp>/tools --platform linux-64 \
 #     -c conda-forge --override-channels nasm cmake meson ninja pkg-config \
@@ -159,7 +160,8 @@ meson setup b-bluray "$SRC/libbluray" --prefix="$PREFIX" --libdir=lib --buildtyp
   -Denable_examples=false -Dbdj_jar=disabled -Dfreetype=enabled -Dfontconfig=enabled -Dlibxml2=enabled
 meson install -C b-bluray --quiet
 
-# 4. FFmpeg.
+# 4. FFmpeg. libvpx and zimg are for the previews on the library's
+# cards, libjxl reads JPEG XL pictures.
 fetch "https://ffmpeg.org/releases/ffmpeg-$FFMPEG_VERSION.tar.xz" "$SRC/ffmpeg-$FFMPEG_VERSION.tar.xz" "$FFMPEG_SHA256"
 tar -xJf "$SRC/ffmpeg-$FFMPEG_VERSION.tar.xz"
 # Needed with these Vulkan headers on every system, not only on macOS.
@@ -173,7 +175,7 @@ mkdir b-ffmpeg
     --enable-shared --disable-static --disable-programs --disable-doc --disable-debug \
     --enable-gpl --enable-version3 --disable-autodetect \
     --enable-zlib --enable-bzlib --enable-lzma --enable-iconv --enable-openssl --enable-libxml2 \
-    --enable-libdav1d --enable-libplacebo --enable-vulkan \
+    --enable-libdav1d --enable-libvpx --enable-libzimg --enable-libjxl --enable-libplacebo --enable-vulkan \
     --enable-vaapi --enable-ffnvcodec --enable-cuvid --enable-nvdec \
     --disable-hwaccel='ffv1_vulkan,prores_vulkan,prores_raw_vulkan,dpx_vulkan,apv_vulkan' \
     --disable-encoder='*_vulkan,*_vaapi,*_nvenc' --disable-filter='*_vulkan'
