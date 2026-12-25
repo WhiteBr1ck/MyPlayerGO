@@ -90,7 +90,7 @@ const HomeStylePicker: React.FC<{ value: HomeStyle; onChange: (id: HomeStyle) =>
 
 const Header: React.FC = () => {
   const t = useT();
-  const { nav, servers, shortcuts, pins, settings, resolvedTheme, updateSettings, openLocalFilePicker, isDesktop, playRawPath } = useApp();
+  const { nav, servers, shortcuts, pins, settings, resolvedTheme, updateSettings, openLocalFilePicker, pickAndAddShortcut, isDesktop, playRawPath } = useApp();
   const accentBtn = useRef<HTMLButtonElement | null>(null);
   const [accentOpen, setAccentOpen] = useState(false);
   // Open: a local file, or a network video by its address.
@@ -205,6 +205,15 @@ const Header: React.FC = () => {
             }}
           >
             {t('header.openUrl')}
+          </MenuItem>
+          <MenuItem
+            leading={<Icon name="folder-plus" size={15} />}
+            onClick={() => {
+              setOpenMenu(false);
+              void pickAndAddShortcut();
+            }}
+          >
+            {t('home.welcome.addFolderTitle')}
           </MenuItem>
         </div>
       </Popover>

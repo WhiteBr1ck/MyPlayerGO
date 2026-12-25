@@ -183,8 +183,9 @@
 .tt-stage[data-tone="light"] .tt-chip[data-hi] { --tt-chip-on: #f6f4f0; }
 
 /* ---------- Lyrics ----------
-   A column of its own between the title and the format: the line being
-   sung in ink, the others faint. Only colours change; the box scrolls. */
+   A column of its own between the title and the format (LyricsView.tsx).
+   The further from the line being sung, the fainter, smaller and more
+   blurred. Only transforms, filters, opacity and colours change. */
 
 .tt-stage[data-lyrics] .tt-unit { width: min(88cqh, 48cqw, 900px); }
 .tt-stage[data-lyrics][data-layer="full"] .tt-unit { width: min(calc((100cqh - 240px) * 1.25), 48cqw, 980px); }
@@ -198,13 +199,14 @@
   flex: 1 1 0;
   align-self: stretch;
   min-height: 0;
-  margin-top: clamp(14px, 3cqh, 30px);
-  padding: 8% 0 45%;
+  /* Room at the sides, or the blur of a line is cut off there. */
+  margin: clamp(14px, 3cqh, 30px) -18px 0;
+  padding: 8% 18px 60%;
   overflow: hidden auto;
   scrollbar-width: none;
   pointer-events: auto;
   user-select: text;
-  mask-image: linear-gradient(transparent, #000 9%, #000 82%, transparent);
+  mask-image: linear-gradient(transparent, #000 14%, #000 74%, transparent);
 }
 .tt-lyrics[data-synced] { user-select: none; }
 .tt-line {
@@ -220,8 +222,25 @@
   font-weight: 600;
   overflow-wrap: anywhere;
   text-wrap: balance;
-  transition: color 280ms var(--ease-out);
+  transition: color 420ms var(--ease-out), opacity 420ms var(--ease-out), filter 520ms var(--ease-out), scale 620ms cubic-bezier(0.3, 1.25, 0.5, 1);
 }
+.tt-lyrics[data-synced] .tt-line { scale: 0.94; transform-origin: 0 50%; }
+.tt-lyrics[data-synced] .tt-line[data-now] { scale: 1; }
+.tt-line[data-far="1"] { filter: blur(0.6px); }
+.tt-line[data-far="2"] { filter: blur(1.3px); opacity: 0.9; }
+.tt-line[data-far="3"] { filter: blur(2.1px); opacity: 0.8; }
+.tt-line[data-far="4"] { filter: blur(3px); opacity: 0.7; }
+.tt-line[data-far="5"] { filter: blur(4px); opacity: 0.6; }
+/* The first line before it is sung, a line pointed at, and looking around:
+   sharp. */
+.tt-line[data-now], .tt-line:hover, .tt-lyrics[data-browsing] .tt-line, [data-blur="off"] .tt-line { filter: none; opacity: 1; }
+/* A break: only there while it lasts. */
+.tt-line[data-break]:not([data-now]) { height: 0; padding: 0; }
+.tt-dots { display: inline-flex; gap: 0.34em; padding: 0.3em 0.1em; animation: tt-fade-in 500ms var(--ease-out) both, tt-breathe 2.4s ease-in-out infinite alternate; transform-origin: 0 50%; }
+.tt-dots i { width: 0.42em; height: 0.42em; border-radius: 50%; background: var(--tt-ink); opacity: 0.22; animation: tt-dot linear both; }
+.tt-dots[data-paused], .tt-dots[data-paused] i { animation-play-state: paused; }
+@keyframes tt-dot { from { opacity: 0.22; } to { opacity: 1; } }
+@keyframes tt-breathe { from { scale: 0.92; } to { scale: 1.08; } }
 .tt-stage[data-layer="full"] .tt-line { font-size: clamp(18px, 1.85cqw, 36px); }
 .tt-lyrics:not([data-synced]) .tt-line { min-height: 1em; color: var(--tt-ink-2); font-size: clamp(15px, 1.35cqw, 20px); font-weight: 500; }
 button.tt-line { cursor: pointer; }
@@ -237,6 +256,7 @@ button.tt-line:hover { color: var(--tt-ink-2); }
   .tt-stage[data-lyrics] .tt-title { -webkit-line-clamp: 1; }
   .tt-stage[data-lyrics] .tt-album { display: none; }
   .tt-line { margin-inline: auto; }
+  .tt-lyrics[data-synced] .tt-line, .tt-dots { transform-origin: 50% 50%; }
 }
 
 /* ---------- The deck ---------- */
@@ -367,10 +387,12 @@ button.tt-line:hover { color: var(--tt-ink-2); }
 
 @media (prefers-reduced-motion: reduce) {
   .tt-plinth, .tt-info, .tt-backdrop-tint, .tt-label-art, .tt-label-cover { animation: none; }
-  .tt-cue, .tt-knob-cap { transition: none; }
+  .tt-cue, .tt-knob-cap, .tt-line { transition: none; }
+  .tt-dots { animation: none; }
 }
 :root[data-motion="reduced"] :is(.tt-plinth, .tt-info, .tt-backdrop-tint, .tt-label-art, .tt-label-cover) { animation: none; }
-:root[data-motion="reduced"] :is(.tt-cue, .tt-knob-cap) { transition: none; }
+:root[data-motion="reduced"] :is(.tt-cue, .tt-knob-cap, .tt-line) { transition: none; }
+:root[data-motion="reduced"] .tt-dots { animation: none; }
 
 /* Full screen: the words grow with the deck. */
 .tt-stage[data-layer="full"] .tt-info { max-width: 560px; }

@@ -94,6 +94,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
     sidebarOrder,
     saveSidebarOrder,
     removeShortcut,
+    pickAndAddShortcut,
     deleteServer,
     refreshServer,
     settings,
@@ -242,7 +243,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
       </span>
     ) : undefined;
 
-  const section = (title: string) =>
+  const section = (title: string, add?: { label: string; onClick: () => void }) =>
     collapsed ? (
       <div className="mx-auto my-2 h-px w-6" style={{ background: 'var(--line)' }} />
     ) : (
@@ -250,6 +251,12 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
         <span className="t-xs font-semibold tracking-[0.04em]" style={{ color: 'var(--ink-3)' }}>
           {title}
         </span>
+        {add && (
+          <>
+            <span className="flex-1" />
+            <IconButton icon="circle-plus" label={add.label} size="xs" tone="ghost" tipSide="right" onClick={add.onClick} />
+          </>
+        )}
       </div>
     );
   return (
@@ -357,7 +364,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
           {/* Folder bookmarks: pinned folders of any source, and local folders. */}
           {folders.length > 0 && (
             <>
-              {section(t('nav.folderFavorites'))}
+              {section(t('nav.folderFavorites'), { label: t('home.welcome.addFolderTitle'), onClick: () => void pickAndAddShortcut() })}
               <div className="space-y-[2px]">
                 {folders.map(({ key, pin: p, sc }) => (
                   <div key={key} {...reorderProps('folders', key)}>

@@ -42,6 +42,15 @@ export function useLyrics(ctl: PlayerController): SongLyrics | null {
   return on && got && got.lines.length > 0 && (ctl.kind === 'sim' || got.key === key) ? got : null;
 }
 
+/** An intro of this many seconds shows as a break. */
+const INTRO = 5;
+
+/** The words with the wait before the first line as a break of its own. */
+export function withIntro(l: SongLyrics): SongLyrics {
+  if (!l.synced || !l.lines.length || !l.lines[0].text || l.lines[0].at < INTRO) return l;
+  return { ...l, lines: [{ at: 0, text: '' }, ...l.lines] };
+}
+
 /** The line sung at t, -1 before the first. */
 export function lineAt(lines: LyricLine[], t: number): number {
   let lo = 0;
