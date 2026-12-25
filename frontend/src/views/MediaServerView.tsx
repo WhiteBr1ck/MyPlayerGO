@@ -71,7 +71,7 @@ const OpenInitial: React.FC<{ home: MSHome | null; viewId?: string }> = ({ home,
     if (done.current || !home || !viewId) return;
     done.current = true;
     const v = home.views.find((x) => x.id === viewId);
-    if (v) nav.push({ kind: 'library', serverId: home.serverId, view: v }, true);
+    if (v) nav.push({ kind: 'library', serverId: home.serverId, view: v });
   }, [home, viewId, nav]);
   return null;
 };

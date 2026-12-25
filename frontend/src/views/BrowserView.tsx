@@ -481,7 +481,7 @@ const Breadcrumbs: React.FC<{
 
 export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: string; initialPath?: string; onEditServer: (s: MountServer) => void }> = ({ kind, targetId, initialPath = '/', onEditServer }) => {
   const tr = useT();
-  const { servers, shortcuts, listDirectory, isDesktop, gatewayBase, media, removeShortcut, toggleHomeFolder, isHomeFolder, togglePin, isPinned, settings, updateSettings, goBack, pages } = useApp();
+  const { servers, shortcuts, listDirectory, isDesktop, gatewayBase, media, removeShortcut, toggleHomeFolder, isHomeFolder, togglePin, isPinned, settings, updateSettings, goBack } = useApp();
   const menu = useContextMenu();
   const menus = useItemMenus();
   const server = kind === 'server' ? servers.find((s) => s.id === targetId) : undefined;
@@ -675,10 +675,10 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
       setFolderShow(null);
       return;
     }
-    // Where this page was opened, back leaves it for the one before.
-    if ((path === '/' || path === initialPath) && goBack()) return;
-    parent();
-  }, [path, initialPath, goBack, parent, detail, seriesKey, folderShow]);
+    // At the top there is no level above: to the page before.
+    if (path === '/') goBack();
+    else parent();
+  }, [path, goBack, parent, detail, seriesKey, folderShow]);
 
   // Back goes up a level; a page or dialog open over the folder closes first.
   useBack(up);
@@ -856,7 +856,7 @@ export const BrowserView: React.FC<{ kind: 'server' | 'shortcut'; targetId: stri
 
   const toolbar = (
     <div className="flex flex-wrap items-center gap-2">
-      <IconButton glyph="arrow-left" label={tr('browser.upLevel')} kbd={path === initialPath && pages.length > 1 ? undefined : 'Backspace'} tipSide="bottom" size="sm" disabled={path === '/'} onClick={parent} />
+      <IconButton glyph="arrow-left" label={tr('browser.upLevel')} kbd="Backspace" tipSide="bottom" size="sm" disabled={path === '/'} onClick={parent} />
       <Breadcrumbs
         crumbs={crumbs}
         busy={loading && Boolean(listing)}

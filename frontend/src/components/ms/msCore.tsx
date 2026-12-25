@@ -21,8 +21,7 @@ export type MSRoute =
   | { kind: 'person'; serverId: string; id: string; name: string; imageUrl?: string };
 
 interface MSNav {
-  /** entry: the page this place was opened for (a pinned library): back leaves it for the page before. */
-  push: (r: MSRoute, entry?: boolean) => void;
+  push: (r: MSRoute) => void;
   back: () => void;
   depth: number;
 }
@@ -65,27 +64,17 @@ export const MSStack: React.FC<{ root: React.ReactNode; render: (r: MSRoute) => 
   // to the same place. Pages under the top stay mounted (hidden): going
   // back shows them as they were, without loading them again.
   const places = useRef<Place[]>([]);
-  const entered = useRef(false);
-  const { goBack } = useApp();
-  useChanged(() => {
-    entered.current = false;
-    setStack([]);
-  }, [resetKey]);
+  useChanged(() => setStack([]), [resetKey]);
   const nav = useMemo<MSNav>(
     () => ({
-      push: (r, entry) => {
-        if (entry) entered.current = true;
+      push: (r) => {
         places.current[stack.length] = takePlace();
         setStack((s) => [...s, r]);
       },
-      back: () => {
-        if (stack.length === 1 && entered.current && goBack()) return;
-        entered.current = false;
-        setStack((s) => s.slice(0, -1));
-      },
+      back: () => setStack((s) => s.slice(0, -1)),
       depth: stack.length,
     }),
-    [stack.length, goBack],
+    [stack.length],
   );
   useBack(nav.back, stack.length > 0);
   // A new page starts at the top; going back restores where that level was.
