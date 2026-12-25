@@ -8,6 +8,9 @@ struct MusicScreen: View {
     @Environment(PlayerSession.self) private var session
     @State private var info = API.MusicInfo()
     @State private var tone: Color?
+    @State private var lyrics = SongWords()
+    @Environment(AppModel.self) private var model
+    @Namespace private var space
 
     private var cover: String { info.coverUrl.isEmpty ? session.item?.posterUrl ?? "" : info.coverUrl }
     private var title: String { info.title.isEmpty ? session.title : info.title }
@@ -19,21 +22,28 @@ struct MusicScreen: View {
             PlayerGestures(ui: ui)
             if metrics.pose != .flat {
                 let stage = metrics.stage, side = min(stage.width - metrics.leading * 2, stage.height - 96, 520)
-                art(side).position(x: stage.midX, y: stage.midY)
+                Group { if lyrics.isOpen { board.frame(width: stage.width - metrics.leading * 2, height: stage.height - 96) } else { art(side) } }.position(x: stage.midX, y: stage.midY)
             } else if metrics.isLandscape {
                 HStack(spacing: metrics.isPad ? 64 : 40) {
                     // The buttons beside it need 300 points.
-                    art(min(metrics.size.height - metrics.top - metrics.bottom - (metrics.isPad ? 160 : 24), metrics.size.width * 0.42, metrics.size.width - metrics.leading - metrics.trailing - 396))
+                    let side = min(metrics.size.height - metrics.top - metrics.bottom - (metrics.isPad ? 160 : 24), metrics.size.width * 0.42, metrics.size.width - metrics.leading - metrics.trailing - 396)
+                    if lyrics.isOpen { board.frame(width: max(side, min(metrics.size.width * 0.44, metrics.size.width - metrics.leading - metrics.trailing - 396)), height: metrics.size.height - metrics.top - metrics.bottom - (metrics.isPad ? 80 : 8)) } else { art(side) }
                     VStack(spacing: metrics.isPad ? 28 : 14) { Spacer(minLength: 0); words; line; transport; tools; Spacer(minLength: 0) }.frame(maxWidth: 520)
                 }
                 .padding(.leading, metrics.isPad ? 0 : 56)
                 .padding(.leading, metrics.leading).padding(.trailing, metrics.trailing).padding(.top, metrics.top).padding(.bottom, metrics.bottom)
             } else {
                 VStack(spacing: 0) {
-                    Spacer(minLength: metrics.top + 60)
-                    // What stands below it takes some 300 points: on a low screen the cover gives way.
-                    art(min(metrics.size.width - metrics.leading - metrics.trailing - 12, metrics.size.height * 0.46, 520, metrics.size.height - metrics.top - metrics.bottom - 386))
-                    Spacer(minLength: 20)
+                    if lyrics.isOpen {
+                        Color.clear.frame(height: metrics.top + 50)
+                        board.frame(maxWidth: 640, maxHeight: .infinity)
+                        Color.clear.frame(height: 18)
+                    } else {
+                        Spacer(minLength: metrics.top + 60)
+                        // What stands below it takes some 300 points: on a low screen the cover gives way.
+                        art(min(metrics.size.width - metrics.leading - metrics.trailing - 12, metrics.size.height * 0.46, 520, metrics.size.height - metrics.top - metrics.bottom - 386))
+                        Spacer(minLength: 20)
+                    }
                     VStack(spacing: metrics.size.height < 760 ? 18 : 26) { words; line; transport; tools }.frame(maxWidth: 560)
                 }
                 .padding(.leading, metrics.leading + 4).padding(.trailing, metrics.trailing + 4).padding(.bottom, metrics.bottom + 6)
@@ -55,6 +65,9 @@ struct MusicScreen: View {
             guard session.request != nil, let i = try? await Backend.shared.playerMusicInfo() else { return }
             withMotion(.fade) { info = i }
         }
+        .task(id: "\(session.request?.displayPath ?? "") \(ui.engine.details != nil) \(model.settings.lyricsOff)") {
+            await lyrics.follow(session.request?.displayPath ?? "", ready: ui.engine.details != nil, on: !model.settings.lyricsOff)
+        }
         .task(id: cover) {
             guard !cover.isEmpty, let c = await ImageStore.shared.tone(cover) else { withMotion(.fade) { tone = nil }; return }
             // Dark enough for white words, whatever the cover.
@@ -64,9 +77,15 @@ struct MusicScreen: View {
         }
     }
 
+    private var board: some View {
+        LyricsView(words: lyrics.words) { ui.engine.currentPosition } seek: { ui.jump(to: $0) }.transition(.blurFade).accessibilityLabel(L("player.music.lyrics"))
+    }
+
     private func art(_ side: CGFloat) -> some View {
         Artwork(image: cover, shape: .square, radius: side * 0.055)
-            .frame(width: max(80, side), height: max(80, side))
+            .matchedGeometryEffect(id: "cover", in: space)
+            // As large as that, or as there is room for.
+            .frame(maxWidth: max(80, side), maxHeight: max(80, side)).layoutPriority(1)
             // Steps back while nothing plays.
             .scaleEffect(ui.engine.wantsToPlay || Motion.isReduced ? 1 : 0.86)
             .animation(Motion.isReduced ? nil : .spring(duration: 0.5, bounce: 0.28), value: ui.engine.wantsToPlay)
@@ -75,7 +94,9 @@ struct MusicScreen: View {
     }
 
     private var words: some View {
-        HStack(alignment: .bottom, spacing: 12) {
+        HStack(spacing: 14) {
+            // The words have the cover's place.
+            if lyrics.isOpen { Artwork(image: cover, shape: .square, radius: 7).matchedGeometryEffect(id: "cover", in: space).frame(width: 60, height: 60).accessibilityHidden(true) }
             VStack(alignment: .leading, spacing: 3) {
                 Text(verbatim: title).font(.system(.title2, weight: .bold)).lineLimit(2).contentTransition(.opacity).accessibilityIdentifier("player.title")
                 let second = [info.artist, info.album].filter { !$0.isEmpty }
@@ -151,6 +172,15 @@ struct MusicScreen: View {
             HStack(spacing: 10) {
                 CardButton(ui: ui, kind: .speed, title: L("player.cards.speed")) { SpeedGlyph(ui: ui) }
                 AirPlayDisc(ui: ui)
+                let on = lyrics.isOpen
+                PlayerDisc(L(on ? "player.music.lyricsOff" : "player.music.lyrics"), size: 40) {
+                    Haptics.select()
+                    // Switched on already, and there are none.
+                    if !model.settings.lyricsOff, lyrics.areMissing { Toast.show(L("player.music.lyricsNone"), icon: .quote) } else { model.settings.lyricsOff.toggle() }
+                } label: {
+                    Icon(.quote, size: 21).foregroundStyle(on ? .black : .white).background { if on { Circle().fill(.white.opacity(0.92)).frame(width: 40, height: 40).blurFade() } }
+                }
+                .motion(.quick, value: on).accessibilityAddTraits(on ? .isSelected : []).accessibilityIdentifier("player.lyrics")
                 Spacer()
                 if session.queue.items.count > 1 { CardButton(ui: ui, kind: .episodes, title: L("pl.queue")) { Icon(.listVideo, size: 21) } }
                 MoreMenu(ui: ui)

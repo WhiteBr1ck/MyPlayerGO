@@ -25,6 +25,8 @@ struct PlaybackSettings: View {
                 SettingsToggle(L("settings.playback.autoNextLabel"), icon: .skipForward, isOn: $model.settings.autoNext).setting("settings.playback.autoNextLabel")
                 SettingsPicker(L("settings.playback.musicEndLabel"), icon: .music, selection: Binding { model.settings.musicEnd == "stop" ? "stop" : "next" } set: { model.settings.musicEnd = $0 },
                                [("next", L("settings.playback.musicEndNext")), ("stop", L("settings.playback.musicEndStop"))]).setting("settings.playback.musicEndLabel")
+                SettingsToggle(L("settings.playback.lyricsLabel"), icon: .quote, isOn: Binding { !model.settings.lyricsOff } set: { model.settings.lyricsOff = !$0 }).setting("settings.playback.lyricsLabel")
+                SettingsToggle(L("settings.playback.lyricsOnlineLabel"), icon: .globe, isOn: Binding { !model.settings.lyricsOnlineOff } set: { model.settings.lyricsOnlineOff = !$0 }).setting("settings.playback.lyricsOnlineLabel")
                 SettingsToggle(L("settings.playback.rememberProgressLabel"), icon: .history, isOn: $model.settings.rememberProgress).setting("settings.playback.rememberProgressLabel")
                 SettingsPicker(L("prefs.minimizing"), icon: .minimize, selection: $own.minimizing, Preferences.Minimizing.allCases.map { ($0, L("prefs.minimizing.\($0.rawValue)")) }).setting("prefs.minimizing")
                 SettingsToggle(L("ticket.settingLabel"), icon: .ticket, isOn: Binding { !model.settings.ticketPromptOff } set: { model.settings.ticketPromptOff = !$0 }).setting("ticket.settingLabel")
