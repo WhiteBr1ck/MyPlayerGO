@@ -10,7 +10,8 @@ nonisolated struct Picture: Identifiable, Hashable {
     var thumb: String
     var server: String
     var path: String
-    var bytes = 0
+    /// Another when the file was exchanged: what was kept of the old one is no use.
+    var version = ""
     var id: String { server + "|" + path }
 
     init(_ s: API.Still) { (title, thumb, server, path) = (s.title, s.thumbUrl, s.serverId, s.path) }
@@ -18,8 +19,10 @@ nonisolated struct Picture: Identifiable, Hashable {
     /// Nil for what isn't a picture.
     @MainActor init?(_ e: API.Entry) {
         guard let m = e.media, m.kind == "image" else { return nil }
-        (title, server, path, bytes) = (e.name, m.serverId, m.path, e.size)
+        (title, server, path, version) = (e.name, m.serverId, m.path, "\(e.size) \(e.modTime)")
         thumb = m.path.hasPrefix("/") ? m.path : Self.small(m)
+        // Read by nobody but the keeper of pictures.
+        if thumb.hasPrefix("http") { thumb += (thumb.contains("?") ? "&v=" : "?v=") + "\(e.size)-\(e.modTime)" }
     }
 
     /// The backend makes small copies of the usual formats. The others iOS
@@ -46,7 +49,7 @@ nonisolated enum PictureFiles {
         if p.path.hasPrefix("/") { return URL(filePath: p.path) }
         let address = try await Backend.shared.hostPicture(p.server, path: p.path)
         // The gateway's port changes with every launch.
-        let key = SHA256.hash(data: Data((p.path.hasPrefix("http://127.0.0.1:") ? String(address.dropFirst(17).drop { $0 != "/" }) : p.id).utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
+        let key = SHA256.hash(data: Data((p.path.hasPrefix("http://127.0.0.1:") ? String(address.dropFirst(17).drop { $0 != "/" }) : p.id + "|" + p.version).utf8)).prefix(12).map { String(format: "%02x", $0) }.joined()
         let ending = (p.title as NSString).pathExtension
         let name = p.title.replacingOccurrences(of: "/", with: "-") + (ending.isEmpty ? ".jpg" : "")
         let file = folder.appending(path: key, directoryHint: .isDirectory).appending(path: name)

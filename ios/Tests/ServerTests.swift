@@ -52,7 +52,31 @@ final class ServerTests: XCTestCase {
         }
     }
 
-    /// Pictures are the desktop's to show: in no folder one stands among the films.
+    /// Every usual format is read from a share, whole and small (testlab/make-pictures.sh).
+    @MainActor func testPictureFormats() async throws {
+        try await Lab.requireRunning()
+        let server = try await Backend.shared.upsertServer(Lab.server("SMB"))
+        AppModel.shared.receive(try await Backend.shared.getState())
+        var l = try await Backend.shared.listDirectory(server.id, path: "/")
+        for part in ["照片", "格式 #1 + 50%"] {
+            guard let e = l.entries.first(where: { $0.name == part }) else { throw XCTSkip("no \(part)") }
+            l = try await Backend.shared.listDirectory(server.id, path: e.path)
+        }
+        let all = l.images.compactMap(Picture.init)
+        XCTAssertEqual(Set(all.map { ($0.title as NSString).pathExtension }), ["jpg", "png", "gif", "heic", "avif", "tiff", "bmp"])
+        for p in all {
+            let file = try await PictureFiles.file(of: p)
+            let f = try XCTUnwrap(PictureFiles.facts(file), p.title)
+            XCTAssertEqual([f.size.width, f.size.height], p.title.hasPrefix("lies") ? [240, 320] : [320, 240], p.title)
+            XCTAssertEqual(f.moves, p.title.hasSuffix(".gif"), p.title)
+            let whole = await PictureFiles.image(file, pixels: nil)
+            XCTAssertEqual(whole.map { $0.size.width * $0.scale }, f.size.width, p.title)
+            let small = await ImageStore.shared.load(p.thumb, pixels: 120)
+            XCTAssertNotNil(small, "\(p.title): no small copy")
+        }
+    }
+
+    /// In no folder a picture stands among the films.
     func testPicturesStayOut() async throws {
         try await Lab.requireRunning()
         for proto in ["SMB", "WebDAV", "NFS", "SFTP", "FTP"] {

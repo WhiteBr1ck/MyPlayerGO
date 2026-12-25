@@ -22,7 +22,11 @@ struct MusicScreen: View {
             PlayerGestures(ui: ui)
             if metrics.pose != .flat {
                 let stage = metrics.stage, side = min(stage.width - metrics.leading * 2, stage.height - 96, 520)
-                Group { if lyrics.isOpen { board.frame(width: stage.width - metrics.leading * 2, height: stage.height - 96) } else { art(side) } }.position(x: stage.midX, y: stage.midY)
+                if lyrics.isOpen {
+                    // Below the button in the corner.
+                    let top = metrics.top + 50, height = max(80, stage.height - top - 20)
+                    board.frame(width: stage.width - metrics.leading * 2, height: height).position(x: stage.midX, y: stage.minY + top + height / 2)
+                } else { art(side).position(x: stage.midX, y: stage.midY) }
             } else if metrics.isLandscape {
                 HStack(spacing: metrics.isPad ? 64 : 40) {
                     // The buttons beside it need 300 points.

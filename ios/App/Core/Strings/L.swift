@@ -33,7 +33,11 @@ extension Language.Code {
 
     /// What the phone is set to; Chinese when it is neither.
     static var preferred: Language.Code {
-        let first = Locale.preferredLanguages.first ?? "zh"
+        of(Locale.preferredLanguages.first ?? "zh")
+    }
+
+    /// "zh-Hant-TW", "zh-HK", "en-GB": what a phone may say.
+    static func of(_ first: String) -> Language.Code {
         if first.hasPrefix("en") { return .english }
         // "zh-Hant-TW", "zh-HK": what the phone says without a script, too.
         let l = Locale.Language(identifier: first).maximalIdentifier

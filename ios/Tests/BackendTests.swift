@@ -46,6 +46,13 @@ final class BackendTests: XCTestCase {
         XCTAssertEqual(model.settings.language, "ja-JP", "the PC's setting stays")
     }
 
+    @MainActor func testLanguageOfThePhone() {
+        for (tag, want) in [("zh-Hans-CN", Language.Code.chinese), ("zh-CN", .chinese), ("zh-Hans-HK", .chinese), ("zh", .chinese), ("zh-Hant-TW", .traditional), ("zh-Hant", .traditional),
+                            ("zh-TW", .traditional), ("zh-HK", .traditional), ("zh-Hant-MO", .traditional), ("en-GB", .english), ("de-DE", .chinese)] {
+            XCTAssertEqual(Language.Code.of(tag), want, tag)
+        }
+    }
+
     @MainActor func testExportLeavesSecretsOut() throws {
         let config: [String: Any] = ["servers": [["protocol": "SMB", "host": "nas", "password": "geheim"]], "settings": ["tmdbKey": "geheim", "theme": "dark"], "iptv": ["url": "geheim"]]
         let out = String(decoding: try DataSettings.withoutSecrets(config), as: UTF8.self)
