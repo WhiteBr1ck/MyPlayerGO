@@ -323,6 +323,7 @@ The full guides are in the **[documentation](https://myplayergo.whitebr1ck.com/e
 - **Scraping** Episodes in renamed folders are recognized
 - **Emby** Fixed an empty list under Continue Watching (contributed by sep-zxy)
 - **Mac** Smoother scrolling
+- **Linux** Chinese subtitles no longer appear in Japanese letter shapes; JPEG XL pictures open
 
 ---
 
