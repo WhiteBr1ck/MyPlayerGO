@@ -523,13 +523,14 @@ func (a *AppAPI) onPlayerClosed(w *mygo.Window) {
 			ps.mu.Unlock()
 			close(done)
 		}()
+		// First: a slow disk may keep saveProgress for seconds.
+		a.SpeechStop()
+		a.SubTransStop()
 		a.saveProgress(true)
 		a.ticketOnPlayerClosed()
 		a.mpv.Stop()
 		// Stop doesn't report an exit: tell the downloads playback is over.
 		a.downloadsObserve(mpv.LiveSnapshot{})
-		a.SpeechStop()
-		a.SubTransStop()
 		a.mediaObserve(mpv.LiveSnapshot{})
 		a.dmObserve(mpv.LiveSnapshot{}) // the same film again starts anew
 		a.closeThumbBar()
