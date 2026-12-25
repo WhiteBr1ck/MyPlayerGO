@@ -65,6 +65,10 @@ are the same transparent overlay window as on Windows.
   (`internal/mpv/platform_linux.go`). mpv skips Vulkan on the processor.
   conda-forge's libplacebo has no OpenGL, so it is built here.
 - Decoding: `--hwdec=auto` (Vulkan, VA-API, NVDEC).
+- FFmpeg has libvpx and zimg for 悬停预览: WebKitGTK plays VP9 everywhere, H.264
+  only with GStreamer's libav. libjxl reads JPEG XL.
+- Programs that end with the app (`internal/sysproc/tied_linux.go`) are tied to it
+  by the kernel, without a shell: dash gives a background program no input.
 - mygo turns WebKitGTK's accelerated renderer off (blank windows on NVIDIA). The
   app turns it on, passing frames in memory (`cmd/myplayergo/platform_linux.go`):
   without it frosted panels don't blur, and versions before 2.52 never clear a
@@ -151,6 +155,7 @@ the .deb, updates are only announced, with the release page.
   on Windows beside Temurin's JRE 17 for Linux x64, unpacked as `jre`:
   `go run ./build/tools/extpack -out dist/extensions -only ext-bdj-menu -platform linux-amd64 -bdj <folder>`
   (on Linux, for the files' modes).
+- JPEG XR pictures: Windows only.
 - File types are registered by the .deb; the AppImage registers nothing.
 - On a Wayland session without XWayland and without colour management the app says
   so and ends.
