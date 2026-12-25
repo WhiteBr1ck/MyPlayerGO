@@ -202,6 +202,7 @@ func (ft *frameThumbs) grab(exe, src, dst string) error {
 			"--vo-image-outdir=" + tmp, "--frames=1", "--ao=null", "--aid=no", "--sid=no", "--hwdec=no",
 			"--vf=lavfi=[scale=w='min(480,iw)':h=-2:flags=area]", "--msg-level=all=no"}
 	}
+	args = append(args, mpv.NoMediaControls()...)
 	if ua := streamua.For(src); ua != "" {
 		args = append(args, "--user-agent="+ua)
 	}

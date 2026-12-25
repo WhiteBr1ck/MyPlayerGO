@@ -35,6 +35,7 @@ func (c *Controller) ExtractSound(ctx context.Context, path string, aid, channel
 		"--ao=pcm", "--ao-pcm-file=" + out,
 		"--audio-channels=" + layout, fmt.Sprintf("--audio-samplerate=%d", extractRate), "--audio-format=s16",
 	}
+	args = append(args, NoMediaControls()...)
 	if ua := streamua.For(path); ua != "" {
 		args = append(args, "--user-agent="+ua)
 	}

@@ -101,7 +101,7 @@ func (c *Controller) AudioOutputs() []AudioDevice {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, c.mpvExe, "--no-config", "--audio-device=help")
+	cmd := exec.CommandContext(ctx, c.mpvExe, append([]string{"--no-config", "--audio-device=help"}, NoMediaControls()...)...)
 	sysproc.Background(cmd, true, 0)
 	out, _ := cmd.Output()
 	return parseAudioDevices(string(out))

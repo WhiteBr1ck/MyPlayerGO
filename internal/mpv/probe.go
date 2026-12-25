@@ -94,6 +94,7 @@ func (c *Controller) probe(path string, discStreams []DiscStreamMeta) (ProbeResu
 		"--vo=null", "--ao=null", "--sid=no", "--hwdec=no",
 		"--cache=no", "--demuxer-max-bytes=8MiB", "--msg-level=all=no",
 		"--input-ipc-server=" + pipe}
+	args = append(args, NoMediaControls()...)
 	if ua := streamua.For(path); ua != "" {
 		args = append(args, "--user-agent="+ua)
 	}

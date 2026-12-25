@@ -152,6 +152,7 @@ func runClip(ctx context.Context, exe, src, start, look, dst string, guess bool)
 		"--of=mp4", "--ofopts=movflags=+faststart", "--ovc=libx264", "--ovcopts=preset=veryfast,crf=27,profile=main,g=48",
 		"--msg-level=all=no,vd=v", "--o=" + dst,
 	}
+	args = append(args, mpv.NoMediaControls()...)
 	if ua := streamua.For(src); ua != "" {
 		args = append(args, "--user-agent="+ua)
 	}

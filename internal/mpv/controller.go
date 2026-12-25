@@ -741,9 +741,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 		args = append(args, audioFilters(leveled))
 	}
 	args = append(args, audioOutArgs(st.Settings)...)
-	if runtime.GOOS == "windows" {
-		args = append(args, "--media-controls=no") // service/mediacontrols.go
-	}
+	args = append(args, NoMediaControls()...)
 	args = append(args, subtitleArgs(st.DefaultSubtitleStyle, st.Settings.FallbackFont)...)
 	// A disc's menu: a still screen (a language choice) ends its title, and
 	// keep-open's pause at the end would still hold the disc after the next
@@ -1041,6 +1039,18 @@ func (c *Controller) connect(pipe string, launched *exec.Cmd, launchedProc mpvPr
 	c.evc = ec
 	c.mu.Unlock()
 	go ec.loop(c.onEvent)
+	return nil
+}
+
+// NoMediaControls keeps an mpv, the player's or a helper's, away from the
+// system's media controls and media keys (service/mediacontrols.go has them).
+func NoMediaControls() []string {
+	switch runtime.GOOS {
+	case "darwin":
+		return []string{"--media-controls=no", "--input-media-keys=no"}
+	case "windows":
+		return []string{"--media-controls=no"}
+	}
 	return nil
 }
 

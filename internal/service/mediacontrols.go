@@ -38,7 +38,9 @@ var media struct {
 
 // mediaObserve keeps the controls with the player.
 func (a *AppAPI) mediaObserve(s mpv.LiveSnapshot) {
-	if runtime.GOOS != "windows" && runtime.GOOS != "darwin" {
+	// On macOS mygo keeps the media keys after Clear: other apps would miss
+	// them until this one quits.
+	if runtime.GOOS != "windows" {
 		return
 	}
 	m := &media

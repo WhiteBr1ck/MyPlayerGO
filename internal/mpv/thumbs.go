@@ -285,6 +285,7 @@ func (t *thumbnailer) ensureLocked() error {
 		"--cache=no", "--demuxer-max-bytes=16MiB", "--demuxer-readahead-secs=0",
 		"--input-ipc-server=" + pipe, "--msg-level=all=no",
 	}
+	args = append(args, NoMediaControls()...)
 	if ua := streamua.For(t.path); ua != "" {
 		args = append(args, "--user-agent="+ua)
 	}

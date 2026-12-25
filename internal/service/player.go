@@ -734,8 +734,10 @@ var NowPlayingEvent = mygo.NewEvent[NowPlaying]("myplayergo:now-playing")
 // emitNowPlaying tells the library window about playback, when something
 // visible changed or once a second.
 func (a *AppAPI) emitNowPlaying(s mpv.LiveSnapshot) {
+	// mpv's last news may come after the window has closed.
+	s.Running = s.Running && len(a.playerWindows()) > 0
 	a.mediaObserve(s)
-	np := NowPlaying{Running: s.Running && len(a.playerWindows()) > 0, Title: s.Title, Playing: s.Playing, TimePos: s.TimePos, Duration: nowPlayingDur(s), MediaID: s.MediaID}
+	np := NowPlaying{Running: s.Running, Title: s.Title, Playing: s.Playing, TimePos: s.TimePos, Duration: nowPlayingDur(s), MediaID: s.MediaID}
 	a.mu.Lock()
 	mw := a.mainWin
 	last := a.lastNowPlaying

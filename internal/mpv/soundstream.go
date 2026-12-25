@@ -37,6 +37,7 @@ func (c *Controller) SoundStream(path string, aid, channels int, start float64) 
 		filter = "pan=mono|c0=0.8*FC+0.15*FL+0.15*FR," + filter
 	}
 	args = append(args, "--af=lavfi=["+filter+"]")
+	args = append(args, NoMediaControls()...)
 	if ua := streamua.For(path); ua != "" {
 		args = append(args, "--user-agent="+ua)
 	}
