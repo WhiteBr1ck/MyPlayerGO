@@ -3,7 +3,6 @@ package winx
 import (
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 )
 
@@ -30,7 +29,9 @@ func TestStartEntry(t *testing.T) {
 	}
 	points := func(to string) {
 		t.Helper()
-		if got, id := readLink(own); !strings.EqualFold(got, to) || id != AppID {
+		got, id := readLink(own)
+		a, _ := os.Stat(got) // the shell writes a short path out in full
+		if b, _ := os.Stat(to); !os.SameFile(a, b) || id != AppID {
 			t.Fatalf("%q %q, want %q", got, id, to)
 		}
 	}
