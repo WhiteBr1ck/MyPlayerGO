@@ -73,6 +73,9 @@ func dialSMBSession(srv store.MountServer, timeout time.Duration) (*smbCredits, 
 		_ = tcp.Close()
 		return nil, nil, Humanize(err, e.Port)
 	}
+	if tcp.signs {
+		takeInterim(sess)
+	}
 	return tcp, sess, nil
 }
 

@@ -3,8 +3,13 @@ package vfs
 import (
 	"context"
 	"encoding/binary"
+	"errors"
 	"net"
+	"reflect"
 	"sync"
+	"unsafe"
+
+	"github.com/hirochachacha/go-smb2"
 )
 
 // SMB2 credits: a server lets a connection have so many, a request costs one
@@ -46,6 +51,8 @@ type smbCredits struct {
 
 	// From the server's answer to the first request.
 	readSize int
+	signs    bool // it wants everything signed
+	forged   bool // an answer wasn't
 }
 
 type creditWait struct {
@@ -76,7 +83,12 @@ func (s *smbCredits) Read(p []byte) (int, error) {
 	s.mu.Lock()
 	s.in.feed(p[:max(n, 0)])
 	s.wake()
+	forged := s.forged
 	s.mu.Unlock()
+	if forged {
+		_ = s.Close()
+		return 0, errUnsigned
+	}
 	if err != nil {
 		s.end()
 	}
@@ -135,9 +147,13 @@ func (f *smbFrames) feed(p []byte) {
 
 const (
 	smbNegotiate = 0
+	smbSetup     = 1
 	smbCancel    = 12
 	smbPending   = 0x103
+	smbSigned    = 8
 )
+
+var errUnsigned = errors.New("smb: connection closed: the server requires signing and sent an unsigned answer")
 
 func smbHeader(h []byte) bool { return len(h) >= 64 && string(h[:4]) == "\xfeSMB" }
 
@@ -162,12 +178,17 @@ func (s *smbCredits) received(h []byte) {
 		return
 	}
 	s.have += int(binary.LittleEndian.Uint16(h[14:]))
+	cmd := binary.LittleEndian.Uint16(h[12:])
 	if binary.LittleEndian.Uint32(h[8:]) != smbPending {
 		id := binary.LittleEndian.Uint64(h[24:])
+		if s.signs && cmd > smbSetup && id != 1<<64-1 && binary.LittleEndian.Uint32(h[16:])&smbSigned == 0 {
+			s.forged = true
+		}
 		s.spent -= s.charge[id]
 		delete(s.charge, id)
 	}
-	if binary.LittleEndian.Uint16(h[12:]) == smbNegotiate && len(h) >= 100 {
+	if cmd == smbNegotiate && len(h) >= 100 {
+		s.signs = binary.LittleEndian.Uint16(h[64+2:])&2 != 0
 		// Reads of more than 64 KB need SMB 2.1 and the server's consent.
 		if size := binary.LittleEndian.Uint32(h[64+32:]); binary.LittleEndian.Uint32(h[64+24:])&4 != 0 && size > smbCredit {
 			s.readSize = int(min(size, chunkSize))
@@ -177,7 +198,7 @@ func (s *smbCredits) received(h []byte) {
 
 // room is how many credits nobody has spoken for. mu held.
 func (s *smbCredits) room() int {
-	all := s.have + s.spent
+	all := min(s.have+s.spent, smbMaxBalance) // go-smb2 takes no more
 	if s.blind {
 		all = min(all, s.limit)
 	}
@@ -247,6 +268,23 @@ func (s *smbCredits) release(n int, ok bool) {
 	}
 	s.wake()
 	s.mu.Unlock()
+}
+
+// takeInterim lets sess take a server's word that an answer will take a while
+// (STATUS_PENDING) without a signature, as [MS-SMB2] 3.2.5.1.3 has it. Where
+// signing is required go-smb2 v1.1.0 takes such a word for a forgery and
+// fails the request: every read a disk was slow about failed, waited and
+// opened the file anew. Its check of the signatures there are stays, and
+// that every real answer has one is seen to by received. The switch is a
+// private field; without it all is as before.
+func takeInterim(sess *smb2.Session) (done bool) {
+	defer func() { _ = recover() }()
+	f := reflect.ValueOf(sess).Elem().FieldByName("s").Elem().FieldByName("conn").Elem().FieldByName("requireSigning")
+	if f.Kind() != reflect.Bool {
+		return false
+	}
+	*(*bool)(unsafe.Pointer(f.UnsafeAddr())) = false
+	return true
 }
 
 // blindLimits remembers, for servers with encrypted sessions, how many

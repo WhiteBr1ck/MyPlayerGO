@@ -6,8 +6,11 @@ import (
 	"errors"
 	"io"
 	"net"
+	"reflect"
 	"testing"
 	"time"
+
+	"github.com/hirochachacha/go-smb2"
 )
 
 type nullConn struct {
@@ -188,5 +191,49 @@ func TestSMBCreditsBlind(t *testing.T) {
 	l.lost("k")
 	if n := blindLimit("k"); n != 16 {
 		t.Fatalf("the next session starts with %d", n)
+	}
+}
+
+// A server that requires signing: its word that an answer takes a while may
+// come unsigned, an answer may not.
+func TestSMBCreditsSigning(t *testing.T) {
+	l := newCreditLab(t)
+	l.send(0, 0, 1)
+	f := smbTestFrame(0, 0, 0, 1, 0, 300)
+	f[4+64+2] = 3
+	l.c.in = f
+	b := make([]byte, 64)
+	for len(l.c.in) > 0 {
+		_, _ = l.Read(b)
+	}
+	if !l.signs {
+		t.Fatal("not noticed")
+	}
+	l.reply(1, 1, 30, 0xc0000016)
+	l.send(8, 2, 16)
+	l.reply(8, 2, 16, smbPending)
+	l.c.in = smbTestFrame(8, 2, 0, 0, 0, 300)
+	var err error
+	for len(l.c.in) > 0 && err == nil {
+		_, err = l.Read(b)
+	}
+	if !errors.Is(err, errUnsigned) || !isTransportErr(err) {
+		t.Fatalf("an unsigned answer passed: %v", err)
+	}
+}
+
+// takeInterim reaches into go-smb2: this fails when a new version of it has
+// the switch elsewhere, or no longer needs it.
+func TestSMBTakeInterimField(t *testing.T) {
+	typ := reflect.TypeOf(smb2.Session{})
+	for _, name := range []string{"s", "conn"} {
+		f, ok := typ.FieldByName(name)
+		if !ok || f.Type.Kind() != reflect.Pointer {
+			t.Fatalf("no field %s", name)
+		}
+		typ = f.Type.Elem()
+	}
+	if f, ok := typ.FieldByName("requireSigning"); !ok || f.Type.Kind() != reflect.Bool {
+		t.Fatal("no requireSigning")
 	}
 }
