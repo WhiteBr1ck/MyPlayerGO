@@ -94,7 +94,7 @@ func getSMB(srv store.MountServer, use string) (*smbConn, error) {
 	}
 	smbPool.Unlock()
 
-	tcp, sess, err := dialSMBSession(srv, 8*time.Second)
+	tcp, sess, err := dialSMBSession(srv, smbDialTimeout)
 	if err != nil {
 		return nil, err
 	}
@@ -442,6 +442,9 @@ type smbHandle struct {
 	cur    *smbOpened
 	gen    int
 	closed bool // reaped: a late read fails instead of reopening
+	// The last attempt to reopen it that failed.
+	triedAt  time.Time
+	triedErr error
 
 	refs int // guarded by smbHandles
 	idle time.Time
@@ -482,8 +485,10 @@ var smbHandles = struct {
 	reaping bool
 }{m: map[string]*smbHandle{}}
 
-const (
-	smbHandleIdle   = 15 * time.Second // an unused handle is closed after this
+const smbHandleIdle = 15 * time.Second // an unused handle is closed after this
+
+var ( // but for tests, constants
+	smbDialTimeout  = 8 * time.Second  // connecting and signing in
 	smbRetryWindow  = 15 * time.Second // how long a read or open keeps retrying
 	smbReadWatchdog = 30 * time.Second // a single read hung this long kills its session
 )
@@ -643,8 +648,11 @@ func (h *smbHandle) current() (*smbOpened, int) {
 }
 
 // reopen replaces the open of generation gen (a read on it failed) with a
-// fresh one, unless another reader already did.
+// fresh one, unless another reader already did. Readers that waited while
+// another's attempt failed take its word: each connecting anew, one after the
+// other, kept a film hanging for minutes when the server had vanished.
 func (h *smbHandle) reopen(gen int, cause error) error {
+	asked := time.Now()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	if h.closed {
@@ -659,10 +667,14 @@ func (h *smbHandle) reopen(gen int, cause error) error {
 		h.cur.conn.broken = true
 		smbPool.Unlock()
 	}
+	if h.cur == nil && h.triedAt.After(asked) {
+		return h.triedErr
+	}
 	h.cur.close()
 	h.cur = nil
 	o, size, mod, err := openSMB(h.srv, h.path)
 	if err != nil {
+		h.triedAt, h.triedErr = time.Now(), err
 		return err
 	}
 	if size != h.size || !mod.Equal(h.mod) {
@@ -686,7 +698,7 @@ func (h *smbHandle) ReadAt(p []byte, off int64) (int, error) {
 // one it forgets.
 func (h *smbHandle) ReadAtContext(ctx context.Context, p []byte, off int64) (int, error) {
 	n := 0
-	var deadline time.Time // from the first failure on
+	var deadline time.Time // from the sending of the first read that failed
 	delay := 200 * time.Millisecond
 	for n < len(p) {
 		at := off + int64(n)
@@ -695,16 +707,17 @@ func (h *smbHandle) ReadAtContext(ctx context.Context, p []byte, off int64) (int
 		}
 		o, gen := h.current()
 		var (
-			m   int
-			err error
+			m    int
+			err  error
+			sent time.Time
 		)
 		if o == nil {
 			err = errors.New("smb: file not open")
 		} else {
-			m, err = o.read(ctx, p[n:], at)
-			if ctx.Err() != nil && m == 0 {
-				return n, ctx.Err()
-			}
+			m, sent, err = o.read(ctx, p[n:], at)
+		}
+		if ctx.Err() != nil && m == 0 {
+			return n, ctx.Err()
 		}
 		n += m
 		if n == len(p) {
@@ -718,7 +731,10 @@ func (h *smbHandle) ReadAtContext(ctx context.Context, p []byte, off int64) (int
 			err = io.ErrUnexpectedEOF // nothing came back before the end of the file
 		}
 		if deadline.IsZero() {
-			deadline = time.Now().Add(smbRetryWindow)
+			if sent.IsZero() {
+				sent = time.Now()
+			}
+			deadline = sent.Add(smbRetryWindow)
 		}
 		if time.Now().Add(delay).After(deadline) {
 			return n, err
@@ -733,13 +749,13 @@ func (h *smbHandle) ReadAtContext(ctx context.Context, p []byte, off int64) (int
 }
 
 // read sends one read, once there are credits for it: of the size of p, or of
-// what the server ever gives credits for.
-func (o *smbOpened) read(ctx context.Context, p []byte, off int64) (int, error) {
+// what the server ever gives credits for. sent is when, zero if it wasn't.
+func (o *smbOpened) read(ctx context.Context, p []byte, off int64) (m int, sent time.Time, err error) {
 	c := o.conn.tcp
 	one := min(len(p), c.readSize) // go-smb2 sends a larger one in pieces
 	n, err := c.hold(ctx, (one+smbCredit-1)/smbCredit)
 	if err != nil {
-		return 0, err
+		return 0, sent, err
 	}
 	if n*smbCredit < one {
 		p = p[:n*smbCredit]
@@ -748,10 +764,11 @@ func (o *smbOpened) read(ctx context.Context, p []byte, off int64) (int, error) 
 		o.cancel()
 		o.conn.kill()
 	})
-	m, err := o.f.ReadAt(p, off)
+	sent = time.Now()
+	m, err = o.f.ReadAt(p, off)
 	dog.Stop()
 	c.release(n, err == nil || err == io.EOF)
-	return max(m, 0), err
+	return max(m, 0), sent, err
 }
 
 // scanSMBRoot is used by tests of a share: it mounts it.

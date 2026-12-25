@@ -189,6 +189,10 @@ func TestSMBCreditsBlind(t *testing.T) {
 	_ = holdNow(l.smbCredits, 16)
 	_ = holdNow(l.smbCredits, 16)
 	l.lost("k")
+	if n := blindLimit("k"); n != smbBlindMax {
+		t.Fatalf("one loss, which any network has, left %d", n)
+	}
+	l.lost("k")
 	if n := blindLimit("k"); n != 16 {
 		t.Fatalf("the next session starts with %d", n)
 	}

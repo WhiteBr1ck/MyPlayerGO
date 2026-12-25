@@ -7,6 +7,7 @@ import (
 	"net"
 	"reflect"
 	"sync"
+	"time"
 	"unsafe"
 
 	"github.com/hirochachacha/go-smb2"
@@ -294,11 +295,16 @@ func takeInterim(sess *smb2.Session) (done bool) {
 }
 
 // blindLimits remembers, for servers with encrypted sessions, how many
-// credits at a time ended one.
+// credits at a time ended one, and when one was lost last.
 var blindLimits = struct {
 	sync.Mutex
-	m map[string]int
-}{m: map[string]int{}}
+	m    map[string]int
+	lost map[string]time.Time
+}{m: map[string]int{}, lost: map[string]time.Time{}}
+
+// smbLossGap: a server that is asked too much ends session after session. One
+// alone is the network's doing (a phone changing it, a NAS going to sleep).
+const smbLossGap = 20 * time.Second
 
 func blindLimit(key string) int {
 	blindLimits.Lock()
@@ -318,8 +324,13 @@ func (s *smbCredits) lost(key string) {
 		return
 	}
 	blindLimits.Lock()
+	defer blindLimits.Unlock()
+	last := blindLimits.lost[key]
+	blindLimits.lost[key] = time.Now()
+	if time.Since(last) > smbLossGap {
+		return
+	}
 	if old := blindLimits.m[key]; old == 0 || n < old {
 		blindLimits.m[key] = max(n, chunkSize/smbCredit)
 	}
-	blindLimits.Unlock()
 }
