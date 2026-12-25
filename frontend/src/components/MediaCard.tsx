@@ -85,17 +85,17 @@ export const PlayOrb: React.FC<{ size?: number; onPlay?: () => void }> = ({ size
 export const Art: React.FC<{ item: MediaItem; aspect: 'poster' | 'wide'; bare?: boolean }> = ({ item, aspect, bare }) => {
   if (aspect === 'wide' && item.artTries?.length) return <TriedArt key={item.artTries[0]} item={item} tries={item.artTries} bare={bare} />;
   if (aspect === 'wide' && item.backdropUrl) {
-    return <img src={item.backdropUrl} alt="" draggable={false} loading="lazy" className="media-art h-full w-full object-cover" />;
+    return <img src={item.backdropUrl} alt="" draggable={false} loading="lazy" decoding="async" className="media-art h-full w-full object-cover" />;
   }
   if (aspect === 'wide' && item.posterUrl) {
     return (
       <div className="media-art relative h-full w-full overflow-hidden" style={{ background: '#111' }}>
-        <img src={item.posterUrl} alt="" draggable={false} loading="lazy" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-70" style={{ filter: 'blur(22px) saturate(1.2)' }} />
-        <img src={item.posterUrl} alt="" draggable={false} loading="lazy" className="absolute top-[10%] left-[6%] h-[80%] rounded-[6px] object-cover shadow-[0_8px_24px_-6px_rgba(0,0,0,0.6)]" />
+        <img src={item.posterUrl} alt="" draggable={false} loading="lazy" decoding="async" className="absolute inset-0 h-full w-full scale-125 object-cover opacity-70" style={{ filter: 'blur(22px) saturate(1.2)' }} />
+        <img src={item.posterUrl} alt="" draggable={false} loading="lazy" decoding="async" className="absolute top-[10%] left-[6%] h-[80%] rounded-[6px] object-cover shadow-[0_8px_24px_-6px_rgba(0,0,0,0.6)]" />
       </div>
     );
   }
-  if (item.posterUrl) return <img src={item.posterUrl} alt="" draggable={false} loading="lazy" className="media-art h-full w-full object-cover" />;
+  if (item.posterUrl) return <img src={item.posterUrl} alt="" draggable={false} loading="lazy" decoding="async" className="media-art h-full w-full object-cover" />;
   if (aspect === 'wide') return <FrameArt item={item} bare={bare} />;
   return <PosterArt media={item} aspect={aspect} bare={bare} className="media-art" />;
 };
@@ -104,7 +104,7 @@ export const Art: React.FC<{ item: MediaItem; aspect: 'poster' | 'wide'; bare?: 
 const TriedArt: React.FC<{ item: MediaItem; tries: string[]; bare?: boolean }> = ({ item, tries, bare }) => {
   const [i, setI] = React.useState(0);
   if (i >= tries.length) return <Art item={{ ...item, artTries: undefined }} aspect="wide" bare={bare} />;
-  return <img src={tries[i]} alt="" draggable={false} loading="lazy" onError={() => setI((n) => n + 1)} className="media-art h-full w-full object-cover" />;
+  return <img src={tries[i]} alt="" draggable={false} loading="lazy" decoding="async" onError={() => setI((n) => n + 1)} className="media-art h-full w-full object-cover" />;
 };
 
 /** A wide card of a file without artwork: the generated gradient, with a

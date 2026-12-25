@@ -8,6 +8,8 @@ import (
 	"syscall"
 
 	"github.com/egoist/mygo"
+
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/winx"
 )
 
 // On macOS, WKWebView composites directly above the layer-backed video NSView
@@ -44,7 +46,10 @@ func windowButtonsTheme(w *mygo.Window, t mygo.ThemeSource) { w.SetWindowButtons
 
 func beforeOverlayShows(*mygo.Window) {}
 
-func libraryWindowMade(*mygo.Window) {}
+// libraryWindowMade lets the library scroll at the screen's own rate.
+func libraryWindowMade(w *mygo.Window) {
+	mygo.RunOnMain(func() { winx.SmoothPage(w.NativeHandle()) })
+}
 
 func overlayMade(*mygo.Window) {}
 

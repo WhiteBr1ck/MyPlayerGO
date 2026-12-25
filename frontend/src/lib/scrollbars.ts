@@ -9,7 +9,7 @@ const timers = new WeakMap<Element, number>();
 function mark(el: Element) {
   if (!(el instanceof HTMLElement)) return;
   if (!el.classList.contains('scroll-area') && el.scrollHeight <= el.clientHeight) return;
-  el.setAttribute('data-scrolling', '');
+  if (!el.hasAttribute('data-scrolling')) el.setAttribute('data-scrolling', '');
   const t = timers.get(el);
   if (t) window.clearTimeout(t);
   timers.set(

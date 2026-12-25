@@ -44,7 +44,9 @@ export const Shelf: React.FC<{ children: React.ReactNode; gap?: number; bleed?: 
     const el = ref.current;
     if (!el || !el.clientWidth) return;
     at.current = el.scrollLeft;
-    setEdges({ start: el.scrollLeft < 4, end: el.scrollLeft + el.clientWidth >= el.scrollWidth - 4 });
+    const start = el.scrollLeft < 4;
+    const end = el.scrollLeft + el.clientWidth >= el.scrollWidth - 4;
+    setEdges((e) => (e.start === start && e.end === end ? e : { start, end }));
   };
   useEffect(update, [children]);
   useEffect(() => {
