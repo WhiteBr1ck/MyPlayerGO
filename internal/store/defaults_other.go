@@ -2,7 +2,14 @@
 
 package store
 
-func defaultFallbackFont() string { return "Microsoft YaHei" }
+import "github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
+
+func defaultFallbackFont() string {
+	if firstLanguage() == i18n.ZhTW {
+		return "Microsoft JhengHei"
+	}
+	return "Microsoft YaHei"
+}
 
 func defaultHwdecMode() string { return "d3d11va" }
 

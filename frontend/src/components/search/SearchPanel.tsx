@@ -287,7 +287,7 @@ const EmptyPanel: React.FC<{ recentRows: EmptyRow[]; sel: number; genres: [strin
           <span>{t('search.tips')}</span>
         </div>
         <div className="sb-chips">
-          {(getLocale().startsWith('zh') ? ['xjcy', '沙丘 2024', 's01e01', '诺兰'] : ['interstelar', 'dune 2024', 's01e01', 'nolan']).map((ex) => (
+          {(getLocale() === 'zh-TW' ? ['沙丘 2024', 's01e01', '諾蘭'] : getLocale() === 'zh-CN' ? ['xjcy', '沙丘 2024', 's01e01', '诺兰'] : ['interstelar', 'dune 2024', 's01e01', 'nolan']).map((ex) => (
             <button key={ex} type="button" className="sb-chip" onMouseDown={(e) => e.preventDefault()} onClick={() => search.setQuery(ex)}>
               <Glyph name="search" size={12} />
               {ex}

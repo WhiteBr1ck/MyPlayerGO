@@ -10,7 +10,9 @@
 package extcat
 
 import (
+	"bytes"
 	"context"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -23,6 +25,7 @@ import (
 	"runtime"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/buildinfo"
@@ -172,8 +175,43 @@ func FeedURL() string {
 	if f := strings.TrimSpace(os.Getenv("MPG_EXTENSIONS_FEED")); f != "" {
 		return f
 	}
-	return "https://github.com/" + buildinfo.Repo + "/releases/download/" + Tag + "/" + ManifestName
+	return releaseURL + ManifestName
 }
+
+const releaseURL = "https://github.com/" + buildinfo.Repo + "/releases/download/" + Tag + "/"
+
+// mirrors are public GitHub download mirrors, asked as
+// https://<mirror>/<the GitHub address>. Only for files whose SHA-256 is
+// known (never the manifest).
+var mirrors = []string{"gh-proxy.com", "fastgit.cc", "ghproxy.net"}
+
+// MirrorURLs are other addresses of a package's zip on the release; none for
+// any other address.
+func MirrorURLs(u string) []string {
+	if !strings.HasPrefix(u, releaseURL) {
+		return nil
+	}
+	var out []string
+	for _, m := range mirrors {
+		out = append(out, "https://"+m+"/"+u)
+	}
+	return out
+}
+
+//go:embed builtin.json
+var builtinJSON []byte
+
+// Builtin is the manifest as it was published when this build was made
+// (scripts/update-extension-snapshot.ps1 refreshes it), for when the online
+// one can't be read.
+var Builtin = sync.OnceValue(func() *Manifest {
+	base, _ := url.Parse(releaseURL + ManifestName)
+	m, err := parse(bytes.NewReader(builtinJSON), base)
+	if err != nil {
+		return nil
+	}
+	return m
+})
 
 // Manifest is extensions.json.
 type Manifest struct {
@@ -270,8 +308,12 @@ func Fetch(ctx context.Context, hc *http.Client, feed string) (*Manifest, error)
 	case resp.StatusCode != http.StatusOK:
 		return nil, fmt.Errorf("HTTP %d", resp.StatusCode)
 	}
+	return parse(io.LimitReader(resp.Body, 1<<20), base)
+}
+
+func parse(r io.Reader, base *url.URL) (*Manifest, error) {
 	var m Manifest
-	if err := json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(&m); err != nil {
+	if err := json.NewDecoder(r).Decode(&m); err != nil {
 		return nil, err
 	}
 	if m.Schema > Schema {

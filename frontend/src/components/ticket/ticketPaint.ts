@@ -1,4 +1,4 @@
-import { formatRuntime, getLocale, t, type Locale } from '../../i18n';
+import { formatRuntime, getLocale, isChinese, t, type Locale } from '../../i18n';
 import { encodeQR } from './qr';
 import { countsFor, seatOf, type Ticket } from './ticketModel';
 import logoUrl from '../../assets/brand/logo-light.png';
@@ -21,7 +21,8 @@ const RADIUS = 16;
 const NOTCH = 11;
 const HOLE = 2.4;
 const HOLE_GAP = 10;
-const FONT = '"MPG Latin", "MPG CJK", "Microsoft YaHei UI", system-ui, sans-serif';
+/** The interface's fonts (tokens.css). */
+const fonts = () => `"MPG Latin", ${getLocale() === 'zh-TW' ? '"MPG TC", ' : ''}"MPG CJK", "Microsoft YaHei UI", system-ui, sans-serif`;
 /** The header: the app's row, then the film (its logo or its title). Its
  * text ends by y 91 (a logo's subtitle baseline is at most 88). */
 export const PASS_HEAD = 104;
@@ -327,17 +328,20 @@ function drawTitleLogo(ctx: CanvasRenderingContext2D, img: HTMLImageElement, x: 
   return y + h;
 }
 
-let fontsReady: Promise<unknown> | null = null;
+const fontsReady = new Map<string, Promise<unknown>>();
 export function passFontsReady(): Promise<unknown> {
-  if (!fontsReady) {
+  const stack = fonts();
+  let ready = fontsReady.get(stack);
+  if (!ready) {
     const f = document.fonts;
-    fontsReady = Promise.all([
-      f.load(`300 46px ${FONT}`, '0123456789:'),
-      f.load(`600 16px ${FONT}`, 'A影'),
-      f.load(`500 14px ${FONT}`, 'A影'),
+    ready = Promise.all([
+      f.load(`300 46px ${stack}`, '0123456789:'),
+      f.load(`600 16px ${stack}`, 'A影'),
+      f.load(`500 14px ${stack}`, 'A影'),
     ]).catch(() => undefined);
+    fontsReady.set(stack, ready);
   }
-  return fontsReady;
+  return ready;
 }
 
 /* ---------- The view ---------- */
@@ -353,8 +357,8 @@ function hm(ms: number): string {
 
 function dayLine(ms: number, locale: Locale): string {
   const d = new Date(ms);
-  if (locale === 'zh-CN') {
-    const wd = new Intl.DateTimeFormat('zh-CN', { weekday: 'short' }).format(d);
+  if (isChinese(locale)) {
+    const wd = new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(d);
     return `${d.getMonth() + 1}月${d.getDate()}日 ${wd}`;
   }
   return new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric' }).format(d);
@@ -433,7 +437,7 @@ const POSTER_Y = 196 + SHIFT;
 const FIELD_ROW = 45;
 
 function font(weight: number, size: number): string {
-  return `${weight} ${size}px ${FONT}`;
+  return `${weight} ${size}px ${fonts()}`;
 }
 
 /** Breaks text into lines: CJK anywhere, words at spaces. */

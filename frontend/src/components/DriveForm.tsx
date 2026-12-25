@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useApp } from '../context/AppStore';
-import { getLocale, useT } from '../i18n';
+import { isChinese, useT } from '../i18n';
 import { desktopBridge, errorMessage } from '../lib/bridge';
 import { driveMeta, fieldLabel, isSecretField } from '../lib/drives';
 import { Button, PasswordField, Switch, TextField } from './ui/Primitives';
@@ -70,7 +70,7 @@ export const DriveForm: React.FC<{ kind: string; serverId?: string; onDone: (ser
       );
     const wide = /cookie|token|authorization|address/i.test(f.name) && f.name !== 'sms_code';
     // OpenList's own help is in English.
-    const props = { label, value, placeholder: f.required ? undefined : t('common.optional'), hint: f.help && getLocale() !== 'zh-CN' ? f.help : undefined, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(f.name, e.target.value) };
+    const props = { label, value, placeholder: f.required ? undefined : t('common.optional'), hint: f.help && !isChinese() ? f.help : undefined, onChange: (e: React.ChangeEvent<HTMLInputElement>) => set(f.name, e.target.value) };
     return (
       <div key={f.name} className={wide ? 'col-span-2' : ''}>
         {isSecretField(f) ? <PasswordField {...props} /> : <TextField {...props} {...(i === 0 ? { 'data-autofocus': true } : {})} />}

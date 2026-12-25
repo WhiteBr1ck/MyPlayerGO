@@ -100,7 +100,7 @@ func (a *AppAPI) SubSyncStart(extend bool) error {
 		return i18n.Error("subsync.film")
 	}
 	src, ok := a.mpv.SubtitleSource()
-	if !ok || src.Image || (src.File == "" && src.Nth == 0) {
+	if !ok || src.Image || (src.File == "" && src.Nth == 0) || isSpeechSub(src.File) {
 		return i18n.Error("subsync.subtitle")
 	}
 	audio, ok := subSyncAudio(snap)

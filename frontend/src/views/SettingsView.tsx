@@ -4,7 +4,7 @@ import { desktopBridge, errorMessage, isLinux, isMacOS, modKbd, noHdrOutput, not
 import { resetMetaMisses, useScrapeStatus } from '../lib/meta';
 import { forgetCovers } from '../lib/folderCover';
 import { onSettingsSection, takeSettingsSection } from '../lib/settingsNav';
-import { useSubTransLangs } from '../lib/subTransLangs';
+import { firstTransLang, useSubTransLangs } from '../lib/subTransLangs';
 import { formatBytes } from '../lib/servers';
 import { Badge, Button, IconButton, Segmented, SettingGroup, SettingRow, Slider, Switch, TextField } from '../components/ui/Primitives';
 import { Glyph, Icon, type IconName } from '../components/icons/Icon';
@@ -13,18 +13,19 @@ import { Popover, Sheet } from '../components/ui/Overlay';
 import { GlidePill, useGlideActive, useGlideHover } from '../components/ui/Glide';
 import { AccentPicker } from '../components/AccentPicker';
 import { SkipSettings } from '../components/player/SkipSettings';
+import { extSize, useExtensions } from '../components/player/playerExt';
 import { MirrorSheet } from '../components/MirrorSheet';
 import { ShortcutSettings } from '../components/ShortcutSettings';
 import { SearchExcludeList } from '../components/SearchExcludeList';
 import { Select } from '../components/ui/Select';
 import { AccountSettings } from '../components/AccountSettings';
 import { findSettings, jumpToSetting, settingsQuery, SettingsFindResults, useCjkVersion, useHarvest, type FindEntry, type FindSection } from '../components/SettingsFind';
-import type { BDJStatus, EndAction, EnhanceFeatureKey, EnhanceFeatures, ExtensionCatalog, ExtensionCategory, ExtensionItem, ExtensionProgress, FullscreenHide, HomeStyle, NvidiaInterpStatus, ThemePreference } from '../types/app';
+import type { AudioOutput, BDJStatus, EndAction, EnhanceFeatureKey, EnhanceFeatures, ExtensionCatalog, ExtensionCategory, ExtensionItem, ExtensionProgress, FullscreenHide, HomeStyle, NvidiaInterpStatus, ThemePreference } from '../types/app';
 import { AboutSection } from '../components/AboutSection';
 import { appApi, vLabel } from '../lib/appUpdate';
 import { downloadsApi, useDownloads } from '../lib/downloads';
 import { AgentSettings } from '../components/AgentSettings';
-import { extDescLabel, extLabel, extSizeLabel, extTagLabel, LOCALE_OPTIONS, t, useLocale, useT, type Locale, type MessageKey } from '../i18n';
+import { extDescLabel, extLabel, extTagLabel, LOCALE_OPTIONS, t, useLocale, useT, type Locale, type MessageKey } from '../i18n';
 
 type Section = 'appearance' | 'general' | 'playback' | 'media' | 'shortcuts' | 'fonts' | 'lab' | 'library' | 'account' | 'agent' | 'about';
 
@@ -429,7 +430,7 @@ const ScrapeSettings: React.FC = () => {
           <Select
             ariaLabel={tr('settings.scrape.langLabel')}
             width={200}
-            value={settings.scrapeLanguage || 'zh-CN'}
+            value={settings.scrapeLanguage || (settings.language === 'zh-TW' ? 'zh-TW' : 'zh-CN')}
             onChange={(scrapeLanguage) => updateSettings({ scrapeLanguage })}
             options={[
               { value: 'zh-CN', label: '简体中文' },
@@ -1203,7 +1204,7 @@ const SubTransSheet: React.FC<{ open: boolean; onClose: () => void; ext?: Extens
           <SettingRow icon="password" label="API Key" control={field('subTransKey', '', 'API Key', true)} />
         </>
       )}
-      <SettingRow icon="type" label={tr('subTrans.target')} control={<Select ariaLabel={tr('subTrans.target')} width={200} value={settings.subTransLang || 'zh-CN'} onChange={(subTransLang) => updateSettings({ subTransLang })} options={langs} />} />
+      <SettingRow icon="type" label={tr('subTrans.target')} control={<Select ariaLabel={tr('subTrans.target')} width={200} value={settings.subTransLang || firstTransLang()} onChange={(subTransLang) => updateSettings({ subTransLang })} options={langs} />} />
       <SettingRow icon="layers" label={tr('subTrans.both')} control={<Switch checked={Boolean(settings.subTransBoth)} onChange={(subTransBoth) => updateSettings({ subTransBoth })} ariaLabel={tr('subTrans.both')} />} />
       <SettingRow
         icon="gauge"
@@ -1402,13 +1403,58 @@ const ExtRow: React.FC<{ ext: ExtensionItem; last: boolean; sub: React.ReactNode
   );
 };
 
+/** 从文件安装: an extension's zip that came some other way (the browser). */
+const ExtFileRow: React.FC<{ last?: boolean }> = ({ last }) => {
+  const tr = useT();
+  const { isDesktop, extensions, showToast } = useApp();
+  const [busy, setBusy] = useState(false);
+  const pick = async () => {
+    setBusy(true);
+    try {
+      const id = isDesktop ? await desktopBridge.extensionInstallFile() : '';
+      if (id) showToast(tr('toast.extInstalled', { name: extLabel(id, extensions.find((e) => e.id === id)?.name ?? id) }));
+    } catch (e) {
+      showToast(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <SettingRow
+      icon="folder-open"
+      label={tr('settings.lab.installFileLabel')}
+      description={tr('settings.lab.installFileDesc')}
+      last={last}
+      control={
+        <Button size="sm" loading={busy} onClick={() => void pick()}>
+          {tr('settings.lab.installFilePick')}
+        </Button>
+      }
+    />
+  );
+};
+
 /** The extension list: 未安装 (download) and 已安装 (switches, settings, updates). */
 const ExtensionList: React.FC<{ list: ExtensionItem[] }> = ({ list }) => {
   const tr = useT();
-  const { extensions, extProgress, installExtension, uninstallExtension, toggleExtension } = useApp();
+  const { extensions, extProgress, installExtension, uninstallExtension, toggleExtension, showToast } = useApp();
   const bdj = useBdjStatus();
   const nvidia = useNvidiaInterp();
   const cat = useExtCatalog(extensions);
+  // Downloads that failed for good: the zip's address for the browser.
+  const { links } = useExtensions();
+  const failedNote = <span style={{ color: 'var(--warn)' }}>{tr('settings.lab.downloadFailed')}</span>;
+  const browserButton = (id: string) => (
+    <Button size="sm" icon="external-link" onClick={() => void desktopBridge.openExternal(links[id]).catch((e) => showToast(errorMessage(e)))}>
+      {tr('settings.lab.openInBrowser')}
+    </Button>
+  );
+  const stopButton = (id: string) =>
+    extProgress[id]?.phase === 'download' && (
+      <span className="anim-fade">
+        <IconButton icon="x" label={tr('settings.lab.stopDownload')} size="sm" onClick={() => void desktopBridge.extensionCancel(id).catch(() => {})} />
+      </span>
+    );
   // Whether an NVIDIA RTX card renders (画面增强's RTX part says when not).
   const [noRtx, setNoRtx] = useState(false);
   React.useEffect(() => {
@@ -1430,16 +1476,13 @@ const ExtensionList: React.FC<{ list: ExtensionItem[] }> = ({ list }) => {
   const hasSwitch = (e: ExtensionItem) => e.kind === 'download';
   const available = list.filter((e) => e.kind === 'download' && !e.installed);
   const installed = list.filter((e) => !(e.kind === 'download' && !e.installed));
-  const sizeOf = (e: ExtensionItem) => {
-    const o = offer(e.id);
-    return o ? formatBytes(o.size) : extSizeLabel(e.size);
-  };
   // A column shows when a row of the group needs it.
   const cols = {
     gear: installed.some((e) => hasSheet(e) || e.kind === 'download'),
     sw: installed.some(hasSwitch),
   };
-  const catalogNote = cat?.state === 'none' ? tr('settings.lab.catalogNone') : cat?.state === 'unavailable' ? tr('settings.lab.catalogUnavailable') : '';
+  // With the list built into the app (or read before) there is nothing to say.
+  const catalogNote = cat?.items.length ? '' : cat?.state === 'none' ? tr('settings.lab.catalogNone') : cat?.state === 'unavailable' ? tr('settings.lab.catalogUnavailable') : '';
 
   return (
     <>
@@ -1454,18 +1497,21 @@ const ExtensionList: React.FC<{ list: ExtensionItem[] }> = ({ list }) => {
             const o = offer(ext.id);
             const platformUnavailable = Boolean(o?.platformUnavailable);
             const blocked = Boolean(o && !o.compatible && !platformUnavailable);
+            const failed = Boolean(links[ext.id] && !extProgress[ext.id]);
             return (
               <ExtRow
                 key={ext.id}
                 ext={ext}
                 last={idx === available.length - 1}
-                sub={platformUnavailable ? tr('settings.lab.platformUnavailable') : blocked ? tr('settings.lab.needApp', { version: vLabel(o!.minApp) }) : extDescLabel(ext.id) || extTagLabel(ext.tag)}
+                sub={platformUnavailable ? tr('settings.lab.platformUnavailable') : blocked ? tr('settings.lab.needApp', { version: vLabel(o!.minApp) }) : failed ? failedNote : extDescLabel(ext.id) || extTagLabel(ext.tag)}
               >
                 {!platformUnavailable && (
                   <span className="t-xs t-num whitespace-nowrap" style={{ color: 'var(--ink-3)' }}>
-                    {sizeOf(ext)}
+                    {extSize(ext)}
                   </span>
                 )}
+                {failed && browserButton(ext.id)}
+                {stopButton(ext.id)}
                 <Slot w={120}>
                   {platformUnavailable ? (
                     <Badge tone="neutral">{tr('settings.lab.platformUnavailableBadge')}</Badge>
@@ -1493,8 +1539,9 @@ const ExtensionList: React.FC<{ list: ExtensionItem[] }> = ({ list }) => {
             const stuck = Boolean(ext.outdated && !(o?.compatible && o.newer));
             const builtin = ext.kind !== 'download';
             const prog = extProgress[ext.id];
+            const failed = Boolean(links[ext.id] && !prog);
             const sub =
-              ext.id === BDJ_ID ? (
+              failed ? failedNote : ext.id === BDJ_ID ? (
                 <span style={bdj.ok ? undefined : { color: 'var(--warn)' }}>{bdj.ok ? extDescLabel(ext.id) : bdj.label}</span>
               ) : ext.id === NV_INTERP_ID && nvidia.st && !(nvidia.st.supported && nvidia.st.libraries) ? (
                 <span style={{ color: 'var(--warn)' }}>{tr(nvidia.st.supported ? 'settings.lab.nvidiaInterp.filesMissing' : 'settings.lab.nvidiaInterp.gpuBad')}</span>
@@ -1505,6 +1552,8 @@ const ExtensionList: React.FC<{ list: ExtensionItem[] }> = ({ list }) => {
               );
             return (
               <ExtRow key={ext.id} ext={ext} last={idx === installed.length - 1} sub={sub}>
+                {failed && browserButton(ext.id)}
+                {stopButton(ext.id)}
                 {(newer || prog) && (
                   <DownloadButton
                     prog={prog}
@@ -1769,6 +1818,43 @@ const FallbackFontSelect: React.FC<{ value: string; onChange: (v: string) => voi
   }, [mac, macFonts, locale, value]);
 
   return <Select ariaLabel={tr('settings.fonts.fallbackLabel')} value={value} onChange={onChange} options={options} />;
+};
+
+/** Where the sound goes, for everything that plays. */
+const AudioOutSettings: React.FC = () => {
+  const tr = useT();
+  const { showToast } = useApp();
+  const [out, setOut] = useState<AudioOutput | null>(null);
+  const load = () => desktopBridge.audioOutputs().then(setOut);
+  useEffect(() => {
+    void load().catch(() => {});
+  }, []);
+  const set = (device: string, passthrough: boolean) => {
+    if (out) setOut({ ...out, device, passthrough });
+    void desktopBridge
+      .setAudioOutput(device, passthrough)
+      .then(load)
+      .catch((e) => showToast(errorMessage(e)));
+  };
+  const options = [{ value: '', label: tr('player.audioOut.systemDefault') }, ...(out?.devices ?? []).map((d) => ({ value: d.name, label: d.description || d.name }))];
+  if (out?.device && !options.some((o) => o.value === out.device)) options.push({ value: out.device, label: tr('player.audioOut.deviceAway', { name: out.name || out.device }) });
+  return (
+    <SettingGroup title={tr('settings.playback.groupSound')}>
+      <SettingRow
+        icon="audio-lines"
+        label={tr('player.audioOut.deviceGroup')}
+        description={tr('player.audioOut.deviceDesc')}
+        control={<Select ariaLabel={tr('player.audioOut.deviceGroup')} width={260} value={out?.device ?? ''} onChange={(v) => set(v, out?.passthrough ?? false)} options={options} />}
+      />
+      <SettingRow
+        icon="hard-drive"
+        label={tr('player.audioOut.passthrough')}
+        description={tr(isMacOS() ? 'player.audioOut.passthroughHintMac' : 'player.audioOut.passthroughHint')}
+        last
+        control={<Switch checked={out?.passthrough ?? false} onChange={(v) => set(out?.device ?? '', v)} ariaLabel={tr('player.audioOut.passthrough')} />}
+      />
+    </SettingGroup>
+  );
 };
 
 export const SettingsView: React.FC = () => {
@@ -2086,6 +2172,7 @@ export const SettingsView: React.FC = () => {
                 control={<LangOrder label={tr('settings.playback.prefAudioLabel')} allowOrig value={settings.audioLangs} onChange={(audioLangs) => updateSettings({ audioLangs })} />}
               />
             </SettingGroup>
+            {isDesktop && <AudioOutSettings />}
             <SettingGroup title={tr('settings.playback.groupSeek')}>
               <SettingRow
                 icon="fast-forward"
@@ -2467,9 +2554,9 @@ export const SettingsView: React.FC = () => {
                 icon="sync"
                 label={tr('settings.lab.autoUpdateLabel')}
                 description={tr('settings.lab.autoUpdateDesc')}
-                last
                 control={<Switch checked={!settings.extAutoUpdateOff} onChange={(on) => updateSettings({ extAutoUpdateOff: !on })} ariaLabel={tr('settings.lab.autoUpdateLabel')} />}
               />
+              <ExtFileRow last />
             </SettingGroup>
           </>
         )}

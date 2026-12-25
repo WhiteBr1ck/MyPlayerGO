@@ -1,6 +1,7 @@
 package service
 
 import (
+	"cmp"
 	"encoding/json"
 	"errors"
 	"os"
@@ -872,7 +873,20 @@ func (a *AppAPI) MpvAddSubtitle(path string) error           { return a.mpv.AddS
 func (a *AppAPI) MpvApplySubtitleStyle(s store.SubtitleStyleSettings) error {
 	return a.mpv.ApplySubtitleStyle(s)
 }
+
+// MpvSetAudioOptions is the player's: a device it changes to and the
+// passthrough are kept, the delay is this film's.
 func (a *AppAPI) MpvSetAudioOptions(dev string, pass bool, delay int) error {
+	cur, set := a.mpv.Snapshot(), a.store.Snapshot().Settings
+	if playing := cmp.Or(cur.AudioDevice, "auto"); dev != "" && dev != playing || pass != set.AudioPassthrough {
+		if dev == "" || dev == playing {
+			dev = set.AudioDevice // it may only be away
+		}
+		if err := a.SetAudioOutput(dev, pass); err != nil {
+			return err
+		}
+		dev = ""
+	}
 	return a.mpv.SetAudioOptions(dev, pass, delay)
 }
 func (a *AppAPI) MpvApplyHdrMap(h store.HdrToneMappingSettings) error {

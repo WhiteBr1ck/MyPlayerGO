@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { desktopBridge, errorMessage, isMyGoDesktop, onDesktopEvent } from '../../lib/bridge';
-import { getLocale, t, useT } from '../../i18n';
+import { formatBytes } from '../../lib/servers';
+import { extSizeLabel, getLocale, t, useT } from '../../i18n';
 import type { EnhanceCaps, ExtensionItem, ExtensionProgress, HdrPreset } from '../../types/app';
 
 /*
@@ -18,8 +19,12 @@ export const SUBTRANS_ID = 'ext-subtitle-translate';
 export const SUBSYNC_ID = 'ext-subtitle-sync';
 export const SPEECH_ID = 'ext-speech-subtitles';
 
+/** An extension's download size, wherever it is shown ('' when not known). */
+export const extSize = (e?: ExtensionItem) => (e?.sizeBytes ? formatBytes(e.sizeBytes) : extSizeLabel(e?.size ?? ''));
+
 /** obj without key. */
 function without<T>(obj: Record<string, T>, key: string): Record<string, T> {
+  if (!(key in obj)) return obj;
   const next = { ...obj };
   delete next[key];
   return next;
@@ -28,10 +33,12 @@ function without<T>(obj: Record<string, T>, key: string): Record<string, T> {
 let list: ExtensionItem[] | null = null;
 let prog: Record<string, ExtensionProgress> = {};
 let errors: Record<string, string> = {};
+/** Zips whose download failed for good, by extension: their addresses for the browser. */
+let links: Record<string, string> = {};
 const subs = new Set<() => void>();
-let snap: { list: ExtensionItem[] | null; prog: Record<string, ExtensionProgress>; errors: Record<string, string> } = { list, prog, errors };
+let snap: { list: ExtensionItem[] | null; prog: Record<string, ExtensionProgress>; errors: Record<string, string>; links: Record<string, string> } = { list, prog, errors, links };
 const notify = () => {
-  snap = { list, prog, errors };
+  snap = { list, prog, errors, links };
   subs.forEach((f) => f());
 };
 
@@ -64,8 +71,9 @@ if (typeof window !== 'undefined' && isMyGoDesktop()) {
     setExtList(l);
   });
   onDesktopEvent<ExtensionProgress>('myplayergo:extension-progress', (p) => {
-    prog = p.phase === 'done' || p.phase === 'error' ? without(prog, p.id) : { ...prog, [p.id]: p };
-    if (p.phase === 'error') errors = { ...errors, [p.id]: p.error || t('player.enhance.downloadFailed') };
+    prog = p.phase === 'done' || p.phase === 'error' || p.phase === 'stopped' ? without(prog, p.id) : { ...prog, [p.id]: p };
+    errors = p.phase === 'error' ? { ...errors, [p.id]: p.error || t('player.enhance.downloadFailed') } : without(errors, p.id);
+    links = p.url ? { ...links, [p.id]: p.url } : without(links, p.id);
     notify();
   });
 }
@@ -102,7 +110,7 @@ export function installExt(id: string) {
     .extensionInstall(id)
     .then((l) => setExtList(l))
     .catch((err) => {
-      errors = { ...errors, [id]: errorMessage(err) };
+      if (errorMessage(err) !== 'cancelled') errors = { ...errors, [id]: errorMessage(err) };
     })
     .finally(() => {
       prog = without(prog, id);
@@ -122,14 +130,14 @@ export const ExtDownload: React.FC<{ id: string; text: string; update?: boolean 
     void desktopBridge
       .extensionStatus(id)
       .then((s) => {
-        if (s.phase && s.phase !== 'done' && s.phase !== 'error' && !prog[id]) {
+        if (s.phase && s.phase !== 'done' && s.phase !== 'error' && s.phase !== 'stopped' && !prog[id]) {
           prog = { ...prog, [id]: s };
           notify();
         }
       })
       .catch(() => {});
   }, [id]);
-  const size = l?.find((x) => x.id === id)?.size ?? '';
+  const size = extSize(l?.find((x) => x.id === id));
   const pct = p && p.total > 0 ? Math.min(100, Math.round((p.bytes / p.total) * 100)) : 0;
   const label = !p ? '' : p.phase === 'verify' ? tr('player.enhance.phaseVerify') : p.phase === 'extract' ? tr('player.enhance.phaseExtract') : tr('player.enhance.phaseDownloadPct', { pct });
   return (
@@ -137,7 +145,14 @@ export const ExtDownload: React.FC<{ id: string; text: string; update?: boolean 
       <div className="flex items-center justify-between gap-3">
         <div className="t-xs min-w-0 text-white/55">{text}</div>
         {p ? (
-          <span className="t-xs t-num shrink-0 text-white/75">{label}</span>
+          <span className="flex shrink-0 items-center gap-2.5">
+            <span className="t-xs t-num text-white/75">{label}</span>
+            {p.phase === 'download' && (
+              <button type="button" onClick={() => void desktopBridge.extensionCancel(id).catch(() => {})} className="ease-ui rounded-full px-3 py-1 text-[12px] font-medium text-white hover:bg-white/20" style={{ background: 'rgba(255,255,255,0.12)' }}>
+                {tr('common.cancel')}
+              </button>
+            )}
+          </span>
         ) : (
           <button
             type="button"

@@ -21,3 +21,22 @@
   descent-override: 24.4%;
   line-gap-override: 0%;
 }
+
+/* Traditional Chinese: OPPO Sans draws the mainland forms, so the system's
+   Taiwanese face goes before it (tokens.css), with the same line metrics. */
+@font-face {
+  font-family: 'MPG TC';
+  src: local('Microsoft JhengHei UI'), local('Microsoft JhengHei'), local('PingFangTC-Regular'), local('PingFang TC'), local('NotoSansCJKtc-Regular'), local('Noto Sans CJK TC'), local('Noto Sans TC');
+  font-weight: 100 549;
+  ascent-override: 92.8%;
+  descent-override: 24.4%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: 'MPG TC';
+  src: local('Microsoft JhengHei UI Bold'), local('Microsoft JhengHei Bold'), local('PingFangTC-Semibold'), local('PingFang TC Semibold'), local('NotoSansCJKtc-Bold'), local('Noto Sans CJK TC Bold'), local('Noto Sans TC Bold');
+  font-weight: 550 900;
+  ascent-override: 92.8%;
+  descent-override: 24.4%;
+  line-gap-override: 0%;
+}

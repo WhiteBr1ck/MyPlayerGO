@@ -2,7 +2,14 @@
 
 package store
 
-func defaultFallbackFont() string { return "Noto Sans CJK SC" }
+import "github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
+
+func defaultFallbackFont() string {
+	if firstLanguage() == i18n.ZhTW {
+		return "Noto Sans CJK TC"
+	}
+	return "Noto Sans CJK SC"
+}
 
 func defaultHwdecMode() string { return "auto" }
 

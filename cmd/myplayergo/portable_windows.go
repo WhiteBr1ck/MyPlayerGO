@@ -3,7 +3,6 @@ package main
 import (
 	"os"
 	"path/filepath"
-	"strings"
 
 	"github.com/egoist/mygo"
 	"golang.org/x/sys/windows"
@@ -66,12 +65,7 @@ func onLocalDrive(dir string) bool {
 }
 
 // startLang is Windows' language: the settings are not read yet.
-func startLang() string {
-	if l, err := windows.GetUserPreferredUILanguages(windows.MUI_LANGUAGE_NAME); err == nil && len(l) > 0 && strings.HasPrefix(strings.ToLower(l[0]), "zh") {
-		return i18n.ZhCN
-	}
-	return i18n.EnUS
-}
+func startLang() string { return i18n.SystemLang() }
 
 func startMessage(key string) {
 	text, _ := windows.UTF16PtrFromString(i18n.TLang(startLang(), key))

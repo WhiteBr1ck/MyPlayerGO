@@ -238,7 +238,9 @@ type tmdbDetail struct {
 	Genres         []struct {
 		Name string `json:"name"`
 	} `json:"genres"`
-	Credits struct {
+	OriginalLanguage string           `json:"original_language"`
+	Translations     tmdbTranslations `json:"translations"`
+	Credits          struct {
 		Cast []struct {
 			Name        string `json:"name"`
 			Character   string `json:"character"`
@@ -257,6 +259,52 @@ type tmdbEpisode struct {
 	Overview  string `json:"overview"`
 	StillPath string `json:"still_path"`
 	Runtime   int    `json:"runtime"`
+
+	Translations tmdbTranslations `json:"translations"`
+}
+
+type tmdbTranslations struct {
+	List []struct {
+		Lang    string `json:"iso_639_1"`
+		Country string `json:"iso_3166_1"`
+		Data    struct {
+			Title    string `json:"title"` // film
+			Name     string `json:"name"`  // show, episode
+			Overview string `json:"overview"`
+			Tagline  string `json:"tagline"`
+		} `json:"data"`
+	} `json:"translations"`
+}
+
+// tmdbNextChinese are the countries whose Chinese stands in, in this order,
+// for what an entry lacks in Traditional Chinese.
+var tmdbNextChinese = map[string][]string{"zh-TW": {"HK", "CN"}, "zh-HK": {"TW", "CN"}}
+
+// fill puts the first of them that has it where the language asked for has
+// no text of its own (TMDB then sends the original title and an empty story).
+func (c *tmdb) fill(t tmdbTranslations, title, overview, tagline *string) {
+	_, country, _ := strings.Cut(c.cfg.Language, "-")
+	find := func(country string) (name, story, line string) {
+		for _, x := range t.List {
+			if x.Lang == "zh" && x.Country == country {
+				return firstNonEmpty(x.Data.Title, x.Data.Name), x.Data.Overview, x.Data.Tagline
+			}
+		}
+		return "", "", ""
+	}
+	own, _, _ := find(country)
+	for _, next := range tmdbNextChinese[c.cfg.Language] {
+		name, story, line := find(next)
+		if title != nil && own == "" && name != "" {
+			*title, own = name, name
+		}
+		if *overview == "" {
+			*overview = story
+		}
+		if tagline != nil && *tagline == "" {
+			*tagline = line
+		}
+	}
 }
 
 func (c *tmdb) lang() string {
@@ -267,7 +315,11 @@ func (c *tmdb) lang() string {
 func (c *tmdb) detail(ctx context.Context, kind string, id int) (*tmdbDetail, error) {
 	q := url.Values{}
 	q.Set("language", c.cfg.Language)
-	q.Set("append_to_response", "credits,images")
+	more := "credits,images"
+	if tmdbNextChinese[c.cfg.Language] != nil {
+		more += ",translations"
+	}
+	q.Set("append_to_response", more)
 	langs := c.lang() + ",en,null"
 	if c.lang() == "en" || c.lang() == "" {
 		langs = "en,null"
@@ -277,6 +329,14 @@ func (c *tmdb) detail(ctx context.Context, kind string, id int) (*tmdbDetail, er
 	if err := c.get(ctx, "/"+kind+"/"+strconv.Itoa(id), q, &d); err != nil {
 		return nil, err
 	}
+	title := &d.Title
+	if kind == "tv" {
+		title = &d.Name
+	}
+	if d.OriginalLanguage == "zh" || d.OriginalLanguage == "cn" {
+		title = nil // the original title is Chinese
+	}
+	c.fill(d.Translations, title, &d.Overview, &d.Tagline)
 	if d.Overview == "" && c.lang() != "en" {
 		// Untranslated overview: fall back to English.
 		var en struct {
@@ -294,11 +354,15 @@ func (c *tmdb) detail(ctx context.Context, kind string, id int) (*tmdbDetail, er
 func (c *tmdb) getEpisode(ctx context.Context, id, season, episode int) (*tmdbEpisode, error) {
 	q := url.Values{}
 	q.Set("language", c.cfg.Language)
+	if tmdbNextChinese[c.cfg.Language] != nil {
+		q.Set("append_to_response", "translations")
+	}
 	var e tmdbEpisode
 	p := fmt.Sprintf("/tv/%d/season/%d/episode/%d", id, season, episode)
 	if err := c.get(ctx, p, q, &e); err != nil {
 		return nil, err
 	}
+	c.fill(e.Translations, &e.Name, &e.Overview, nil)
 	return &e, nil
 }
 

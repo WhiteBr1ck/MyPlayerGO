@@ -1,5 +1,5 @@
 import React, { useRef, useState } from 'react';
-import { useT, type MessageKey } from '../i18n';
+import { getLocale, useT, type MessageKey } from '../i18n';
 import { errorMessage, type OnlineSub, type OnlineSubSourceId } from '../lib/bridge';
 import { formatDuration } from '../data/mockData';
 import { Glyph, Icon } from './icons/Icon';
@@ -147,7 +147,7 @@ export const SubRows: React.FC<{
         return (
           <div key={x.id} data-glide={x.id} data-picked={mine || undefined} data-bad={dead || undefined} data-tap={compact || undefined} className="osub-row osub-enter" style={{ '--i': i } as React.CSSProperties} onClick={compact ? () => !mine && pick(x, false) : undefined}>
             <span className="osub-tile" aria-hidden="true">
-              <span>{compact && using ? <i className="osub-spin" style={{ width: 13, height: 13 }} /> : LANG_TILE[x.lang] ?? <Icon name="subtitles" size={compact ? 14 : 17} still />}</span>
+              <span>{compact && using ? <i className="osub-spin" style={{ width: 13, height: 13 }} /> : (x.lang === 'zh-Hans' && getLocale() === 'zh-TW' ? '簡' : LANG_TILE[x.lang]) ?? <Icon name="subtitles" size={compact ? 14 : 17} still />}</span>
               <span>
                 <Glyph name="check" size={compact ? 14 : 16} strokeWidth={2.4} />
               </span>

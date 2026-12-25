@@ -161,11 +161,20 @@ func useCatalog(t *testing.T, feed string) {
 	t.Setenv("MPG_EXTENSIONS_FEED", feed)
 	resetCatalog := func() {
 		extCat.Lock()
-		extCat.m, extCat.err, extCat.at = nil, nil, time.Time{}
+		extCat.err, extCat.at = nil, time.Time{}
 		extCat.Unlock()
+		extOnline.Store(nil)
 	}
 	resetCatalog()
 	t.Cleanup(resetCatalog)
+	useBuiltin(t, nil)
+}
+
+// useBuiltin puts m in place of the built-in snapshot for the test.
+func useBuiltin(t *testing.T, m *extcat.Manifest) {
+	old := extBuiltin
+	extBuiltin = func() *extcat.Manifest { return m }
+	t.Cleanup(func() { extBuiltin = old })
 }
 
 // noCatalog: the catalogue isn't published (404).

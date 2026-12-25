@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/egoist/mygo"
@@ -41,11 +42,15 @@ import (
  * whole feature on), HDR 分析 (its shader, stamped with the ABI this build
  * expects) are fetched on request from
  * the extension catalogue (package extcat: one "extensions" release of the
- * app's repository with a zip per package and extensions.json), checked
+ * app's repository with a zip per package and extensions.json; a snapshot
+ * of that built into the app stands in when it can't be read), checked
  * against the manifest's SHA-256 and unpacked into <data>\extensions\<dir>,
  * with a marker that records the version (ExtensionCatalog says when a
- * newer one is out). 画面增强 falls back to Anime4K's official release
- * when the catalogue can't be read. An HDR 分析 of another ABI counts as
+ * newer one is out). A download goes on where it broke off, after a restart
+ * too, and turns to mirrors when GitHub fails (update.Get); a zip the user
+ * got another way installs from the file (ExtensionInstallFile). 画面增强
+ * falls back to Anime4K's official release when no catalogue has it. An HDR
+ * 分析 of another ABI counts as
  * installed but outdated: mpv never loads it, the page offers its update.
  * A part that is switched off, missing, or whose extension is off is taken
  * out of every 画质增强 setup sent to mpv; a disc without 蓝光菜单 plays
@@ -90,6 +95,9 @@ type extSource struct {
 	SHA256  string
 	Size    int64
 	MaxSize int64
+	// Listed: the catalogue describes the archive, so Size is exact and
+	// mirrors may serve it.
+	Listed bool
 	// Version is what the archive installs.
 	Version string
 	// Files are the archive entries kept (matched by base name; nil keeps
@@ -194,6 +202,9 @@ type ExtensionProgress struct {
 	Bytes int64  `json:"bytes"`
 	Total int64  `json:"total"`
 	Error string `json:"error,omitempty"`
+	// URL is the zip's address when its download failed for good: it can be
+	// fetched in the browser and installed from the file.
+	URL string `json:"url,omitempty"`
 }
 
 var (
@@ -207,6 +218,7 @@ type extJob struct {
 	err    error
 	prog   ExtensionProgress
 	cancel context.CancelFunc // nil: it can't be stopped
+	next   *extJob            // took over from this one (an install from a file)
 }
 
 var extJobs = struct {
@@ -236,62 +248,153 @@ func (a *AppAPI) ExtensionInstall(id string) ([]store.ExtensionItem, error) {
 	extJobs.Lock()
 	job, running := extJobs.m[id]
 	if !running {
-		job = &extJob{done: make(chan struct{}), prog: ExtensionProgress{ID: id, Phase: "download", Total: base.Size}}
-		extJobs.m[id] = job
+		job = a.startExtJob(id, func(ctx context.Context, report func(ExtensionProgress)) (extSource, error) {
+			src, err := extDownloadSource(ctx, id, base)
+			if err != nil {
+				return src, err
+			}
+			return src, installExtension(ctx, extClient(), src, a.store.DataDir, report)
+		})
 	}
 	extJobs.Unlock()
-	if !running {
-		go func() {
-			ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
-			defer cancel()
-			report := func(p ExtensionProgress) {
-				p.ID = id
-				extJobs.Lock()
-				job.prog = p
-				extJobs.Unlock()
-				a.emitExtProgress(p)
-			}
-			report(ExtensionProgress{Phase: "download", Total: base.Size})
-			src, err := extDownloadSource(ctx, id, base)
-			if err == nil {
-				err = installExtension(ctx, extClient(), src, a.store.DataDir, report)
-			}
-			if err == nil {
-				// Installed into the data folder: the bundled copy of an older
-				// build is no longer needed (best effort, it may be in use).
-				if src.Legacy != nil {
-					if old := src.Legacy(a.store.PortableRoot); old != "" {
-						_ = removeDir(old)
-					}
-				}
-				err = a.store.Update(func(st *store.State) {
-					setExtInstalled(st.Extensions, id, true)
-					setExtVersion(st.Extensions, id, src.Version)
-				})
-			}
-			if err != nil {
-				report(ExtensionProgress{Phase: "error", Error: err.Error()})
-			} else {
-				extJobs.Lock()
-				t := max(job.prog.Total, job.prog.Bytes)
-				extJobs.Unlock()
-				report(ExtensionProgress{Phase: "done", Bytes: t, Total: t})
-			}
-			job.err = err
-			extJobs.Lock()
-			delete(extJobs.m, id)
-			extJobs.Unlock()
-			close(job.done)
-			if err == nil {
-				a.extensionsChanged()
-			}
-		}()
-	}
-	<-job.done
-	if job.err != nil {
-		return nil, job.err
+	if err := job.wait(); err != nil {
+		return nil, err
 	}
 	return a.store.Snapshot().Extensions, nil
+}
+
+// ExtensionInstallFile has the user pick an extension's zip, fetched some
+// other way, and installs it; it returns the extension's id ("" when nothing
+// was picked).
+func (a *AppAPI) ExtensionInstallFile() (string, error) {
+	a.mu.Lock()
+	mw := a.mainWin
+	a.mu.Unlock()
+	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
+		Parent:  mw,
+		Title:   i18n.T("dialog.openExt.title"),
+		Filters: []mygo.FileFilter{{Name: i18n.T("dialog.openExt.filter"), Extensions: []string{"zip"}}},
+	})
+	if err != nil || len(paths) == 0 {
+		return "", nil
+	}
+	return a.installExtFile(paths[0])
+}
+
+// installExtFile installs the zip at file when a catalogue knows it; a
+// download of the same extension in flight gives way.
+func (a *AppAPI) installExtFile(file string) (string, error) {
+	src, err := extFileSource(file)
+	if err != nil {
+		return "", err
+	}
+	extJobs.Lock()
+	if old := extJobs.m[src.ID]; old != nil && old.cancel == nil {
+		extJobs.Unlock()
+		return "", errors.New(i18n.T("ext.err.downloading"))
+	}
+	job := a.startExtJob(src.ID, func(_ context.Context, report func(ExtensionProgress)) (extSource, error) {
+		return src, installExtensionFile(file, src, a.store.DataDir, report)
+	})
+	extJobs.Unlock()
+	return src.ID, job.wait()
+}
+
+// errExtStopped: the user stopped the download (the page shows no message).
+var errExtStopped = errors.New("cancelled")
+
+// ExtensionCancel stops an extension's download; what has arrived stays for
+// the next time.
+func (a *AppAPI) ExtensionCancel(id string) {
+	extJobs.Lock()
+	defer extJobs.Unlock()
+	if j := extJobs.m[extID(id)]; j != nil && j.cancel != nil && j.prog.Phase == "download" {
+		j.cancel()
+	}
+}
+
+// wait waits for the job, or for the one that took over from it.
+func (j *extJob) wait() error {
+	<-j.done
+	extJobs.Lock()
+	next := j.next
+	extJobs.Unlock()
+	if next != nil {
+		return next.wait()
+	}
+	return j.err
+}
+
+// startExtJob runs install as id's job (extJobs is locked), once the one in
+// flight has ended: that one is cancelled, and its waiters get this one's
+// result.
+func (a *AppAPI) startExtJob(id string, install func(context.Context, func(ExtensionProgress)) (extSource, error)) *extJob {
+	ctx, cancel := context.WithCancel(context.Background())
+	begin := ExtensionProgress{ID: id, Phase: "download", Total: extKnownSize(id)}
+	job := &extJob{done: make(chan struct{}), prog: begin, cancel: cancel}
+	old := extJobs.m[id]
+	if old != nil {
+		old.next = job
+		old.cancel()
+	}
+	extJobs.m[id] = job
+	go func() {
+		defer cancel()
+		if old != nil {
+			<-old.done
+		}
+		report := func(p ExtensionProgress) {
+			p.ID = id
+			extJobs.Lock()
+			job.prog = p
+			gone := job.next != nil
+			extJobs.Unlock()
+			if !gone {
+				a.emitExtProgress(p)
+			}
+		}
+		report(begin)
+		src, err := install(ctx, report)
+		if err == nil {
+			// Installed into the data folder: the bundled copy of an older
+			// build is no longer needed (best effort, it may be in use).
+			if src.Legacy != nil {
+				if old := src.Legacy(a.store.PortableRoot); old != "" {
+					_ = removeDir(old)
+				}
+			}
+			err = a.store.Update(func(st *store.State) {
+				setExtInstalled(st.Extensions, id, true)
+				setExtVersion(st.Extensions, id, src.Version)
+			})
+		}
+		if err != nil && ctx.Err() != nil {
+			err = errExtStopped
+			report(ExtensionProgress{Phase: "stopped"})
+		} else if err != nil {
+			p := ExtensionProgress{Phase: "error", Error: err.Error()}
+			if errors.As(err, &extDownloadError{}) && src.Listed {
+				p.URL = src.URL
+			}
+			report(p)
+		} else {
+			extJobs.Lock()
+			t := max(job.prog.Total, job.prog.Bytes)
+			extJobs.Unlock()
+			report(ExtensionProgress{Phase: "done", Bytes: t, Total: t})
+		}
+		job.err = err
+		extJobs.Lock()
+		if extJobs.m[id] == job {
+			delete(extJobs.m, id)
+		}
+		extJobs.Unlock()
+		close(job.done)
+		if err == nil {
+			a.extensionsChanged()
+		}
+	}()
+	return job
 }
 
 // ExtensionUninstall removes a downloaded extension's files (the bundled
@@ -361,7 +464,8 @@ type ExtCatalogItem struct {
 }
 
 // ExtCatalog is what 扩展插件 knows about the catalogue. State: "ok",
-// "none" (not published yet) or "unavailable" (couldn't be read now).
+// "none" (not published yet) or "unavailable" (couldn't be read now): Items
+// are then what was read before, or the built-in snapshot's.
 // Installed maps each downloadable extension to its installed version
 // ("" when it isn't installed).
 type ExtCatalog struct {
@@ -376,6 +480,9 @@ func (a *AppAPI) ExtensionCatalog(refresh bool) ExtCatalog {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 	defer cancel()
 	m, err := extCatalog(ctx, refresh)
+	if a.syncExtensions() { // the sizes may be news
+		a.emitExtensions()
+	}
 	out := ExtCatalog{State: "ok", Items: []ExtCatalogItem{}, Installed: map[string]string{}}
 	for id := range extSources {
 		out.Installed[id] = a.extInstalledVersion(id)
@@ -515,8 +622,9 @@ func extCompatible(e extcat.Entry) bool {
 // syncExtensions makes the list agree with the disk: an extension is
 // installed when its files are there, at the version its marker records,
 // and outdated when they don't fit this build (画面增强's Anime4K part
-// follows it).
-func (a *AppAPI) syncExtensions() {
+// follows it). The sizes follow the catalogue, else this build's labels
+// (whatever an older one saved). It reports whether anything changed.
+func (a *AppAPI) syncExtensions() bool {
 	installed := map[string]bool{}
 	outdated := map[string]bool{}
 	versions := map[string]string{}
@@ -524,9 +632,16 @@ func (a *AppAPI) syncExtensions() {
 		installed[id], versions[id] = a.extInstalled(id), a.extInstalledVersion(id)
 		outdated[id] = installed[id] && a.extOutdated(id)
 	}
+	labels := map[string]string{}
+	for _, e := range store.DefaultState().Extensions {
+		labels[e.ID] = e.Size
+	}
 	fix := func(e *store.ExtensionItem) bool {
 		changed := false
 		if _, ok := extSources[e.ID]; ok {
+			if n := extKnownSize(e.ID); e.SizeBytes != n || e.Size != labels[e.ID] {
+				e.SizeBytes, e.Size, changed = n, labels[e.ID], true
+			}
 			if e.Installed != installed[e.ID] || e.Kind != "download" || e.Outdated != outdated[e.ID] {
 				e.Installed, e.Kind, e.Outdated, changed = installed[e.ID], "download", outdated[e.ID], true
 			}
@@ -553,13 +668,14 @@ func (a *AppAPI) syncExtensions() {
 		changed = fix(&e) || changed
 	}
 	if !changed {
-		return
+		return false
 	}
 	_ = a.store.Update(func(st *store.State) {
 		for i := range st.Extensions {
 			fix(&st.Extensions[i])
 		}
 	})
+	return true
 }
 
 // saveExtensions keeps the page's list (switches) but not its idea of
@@ -691,13 +807,38 @@ func (a *AppAPI) emitExtProgress(p ExtensionProgress) {
 // extCat caches the manifest (a few minutes; a failure for less).
 var extCat = struct {
 	sync.Mutex
-	m   *extcat.Manifest
 	err error
 	at  time.Time
 }{}
 
+var (
+	// extOnline is extCat's manifest, for reading while it is being fetched.
+	extOnline atomic.Pointer[extcat.Manifest]
+	// Replaced in tests.
+	extBuiltin = extcat.Builtin
+	extMirrors = extcat.MirrorURLs
+)
+
+// extKnown is the catalogue as far as it is known without asking: the online
+// one read last, else the built-in snapshot.
+func extKnown() *extcat.Manifest {
+	if m := extOnline.Load(); m != nil {
+		return m
+	}
+	return extBuiltin()
+}
+
+// extKnownSize is the size of id's zip for this platform (0: not known).
+func extKnownSize(id string) int64 {
+	if e := extKnown().Find(id); e != nil {
+		return e.Size
+	}
+	return 0
+}
+
 // extCatalog is the manifest, read again when the cache is stale or refresh
-// asks (a stale manifest stays usable when reading fails).
+// asks. When reading fails, a stale one stays usable, or the built-in
+// snapshot stands in (with the error).
 func extCatalog(ctx context.Context, refresh bool) (*extcat.Manifest, error) {
 	extCat.Lock()
 	defer extCat.Unlock()
@@ -706,14 +847,14 @@ func extCatalog(ctx context.Context, refresh bool) (*extcat.Manifest, error) {
 		ttl = time.Minute
 	}
 	if !refresh && !extCat.at.IsZero() && time.Since(extCat.at) < ttl {
-		return extCat.m, extCat.err
+		return extKnown(), extCat.err
 	}
 	m, err := extcat.Fetch(ctx, extClient(), extcat.FeedURL())
 	extCat.at, extCat.err = time.Now(), err
 	if err == nil || errors.Is(err, extcat.ErrNoCatalog) {
-		extCat.m = m
+		extOnline.Store(m)
 	}
-	return extCat.m, err
+	return extKnown(), err
 }
 
 // appSatisfies says this build can use what needs app version min. A
@@ -728,16 +869,7 @@ func appSatisfies(min string) bool {
 func extDownloadSource(ctx context.Context, id string, base extSource) (extSource, error) {
 	m, err := extCatalog(ctx, false)
 	if e := m.Find(id); e != nil {
-		if !appSatisfies(e.MinApp) {
-			return base, errors.New(i18n.T("ext.err.needApp", "v"+strings.TrimPrefix(e.MinApp, "v")))
-		}
-		if !extCompatible(*e) {
-			return base, errors.New(i18n.T("ext.err.incompatible"))
-		}
-		src := base
-		src.URL, src.SHA256, src.Size, src.MaxSize, src.Version = e.URL, e.SHA256, e.Size, e.Size, e.Version
-		src.Files, src.Notes = nil, nil
-		return src, nil
+		return entrySource(*e, base)
 	}
 	if base.URL != "" {
 		return base, nil
@@ -755,12 +887,166 @@ func extDownloadSource(ctx context.Context, id string, base extSource) (extSourc
 	return base, errors.New(i18n.T("ext.err.notPublished"))
 }
 
+// entrySource is base with the archive the catalogue's entry describes (the
+// whole zip, folders included).
+func entrySource(e extcat.Entry, base extSource) (extSource, error) {
+	if !appSatisfies(e.MinApp) {
+		return base, errors.New(i18n.T("ext.err.needApp", "v"+strings.TrimPrefix(e.MinApp, "v")))
+	}
+	if !extCompatible(e) {
+		return base, errors.New(i18n.T("ext.err.incompatible"))
+	}
+	src := base
+	src.URL, src.SHA256, src.Size, src.MaxSize, src.Version, src.Listed = e.URL, e.SHA256, e.Size, e.Size, e.Version, true
+	src.Files, src.Notes = nil, nil
+	return src, nil
+}
+
+// extFileSource recognises an extension's zip by its size and SHA-256: in
+// what is known of the catalogue, then in the online one read now.
+func extFileSource(file string) (extSource, error) {
+	fi, err := os.Stat(file)
+	if err != nil {
+		return extSource{}, err
+	}
+	sum, other := "", false
+	match := func(m *extcat.Manifest) (*extcat.Entry, error) {
+		if m == nil {
+			return nil, nil
+		}
+		for _, e := range m.Extensions {
+			if _, ok := extSources[e.ID]; !ok || e.Size != fi.Size() {
+				continue
+			}
+			if sum == "" {
+				if sum, err = update.FileSHA256(file); err != nil {
+					return nil, err
+				}
+			}
+			if e.SHA256 != sum {
+				continue
+			}
+			if e.MatchesPlatform(extcat.CurrentPlatform()) {
+				return &e, nil
+			}
+			other = true
+		}
+		return nil, nil
+	}
+	for _, get := range []func() *extcat.Manifest{extOnline.Load, extBuiltin, func() *extcat.Manifest {
+		m, _ := extCatalog(context.Background(), false)
+		return m
+	}} {
+		e, err := match(get())
+		if err != nil {
+			return extSource{}, err
+		}
+		if e != nil {
+			return entrySource(*e, extSources[e.ID])
+		}
+		if other {
+			return extSource{}, errors.New(i18n.T("ext.err.fileOtherSystem"))
+		}
+	}
+	return extSource{}, errors.New(i18n.T("ext.err.fileUnknown"))
+}
+
 /* ---------- Downloading ---------- */
 
-// installExtension downloads src's archive, checks its SHA-256, unpacks
-// what it needs into a fresh folder (with a marker of the version) and swaps
-// that folder in.
+// extDownloadError is a download that failed for good.
+type extDownloadError struct{ error }
+
+// extPartsDir holds the archives being downloaded, each named by its SHA-256.
+func extPartsDir(root string) string { return filepath.Join(root, "extensions", ".download") }
+
+// installExtension downloads src's archive (or the rest of it), checked
+// against its SHA-256, and unpacks it into place. What has arrived stays for
+// the next try when it fails.
 func installExtension(ctx context.Context, hc *http.Client, src extSource, root string, report func(ExtensionProgress)) error {
+	dir := extPartsDir(root)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	defer os.Remove(dir) // when empty
+	part := filepath.Join(dir, strings.ToLower(src.SHA256)+".part")
+	var n int64
+	job := update.Job{
+		URLs: []string{src.URL}, Part: part, MaxSize: src.MaxSize, SHA256: src.SHA256,
+		OnProgress: func(p update.Progress) {
+			n = p.Bytes
+			report(ExtensionProgress{Phase: "download", Bytes: n, Total: max(p.Total, n, src.Size)})
+		},
+		OnVerify: func() {
+			if fi, err := os.Stat(part); err == nil {
+				n = fi.Size()
+			}
+			report(ExtensionProgress{Phase: "verify", Bytes: n, Total: n})
+		},
+	}
+	if src.Listed {
+		job.Size = src.Size
+		job.URLs = append(job.URLs, extMirrors(src.URL)...)
+	}
+	if err := update.Get(ctx, hc, job); err != nil {
+		if errors.Is(err, update.ErrChecksum) || errors.Is(err, update.ErrSize) {
+			// Another file than the catalogue's: read that again next time.
+			extCat.Lock()
+			extCat.at = time.Time{}
+			extCat.Unlock()
+		}
+		return extDownloadError{downloadError(err)}
+	}
+	if err := unpackExtension(part, src, root, report); err != nil {
+		return err
+	}
+	_ = os.Remove(part)
+	return nil
+}
+
+// installExtensionFile installs src from a copy of the zip at file, checked
+// again as it is copied.
+func installExtensionFile(file string, src extSource, root string, report func(ExtensionProgress)) error {
+	dir := extPartsDir(root)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		return err
+	}
+	defer os.Remove(dir) // when empty
+	in, err := os.Open(file)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	tmp, err := os.CreateTemp(dir, "file-*.part")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(tmp.Name())
+	report(ExtensionProgress{Phase: "verify", Bytes: src.Size, Total: src.Size})
+	h := sha256.New()
+	_, err = io.Copy(io.MultiWriter(tmp, h), io.LimitReader(in, src.Size+1))
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err != nil {
+		return err
+	}
+	if !strings.EqualFold(hex.EncodeToString(h.Sum(nil)), src.SHA256) {
+		return errors.New(i18n.T("ext.err.fileUnknown"))
+	}
+	if err := unpackExtension(tmp.Name(), src, root, report); err != nil {
+		return err
+	}
+	// A download it makes needless.
+	_ = os.Remove(filepath.Join(dir, strings.ToLower(src.SHA256)+".part"))
+	return nil
+}
+
+// unpackExtension unpacks what src needs of its checked archive into a fresh
+// folder (with a marker of the version) and swaps that folder in.
+func unpackExtension(archive string, src extSource, root string, report func(ExtensionProgress)) error {
+	if fi, err := os.Stat(archive); err == nil {
+		report(ExtensionProgress{Phase: "extract", Bytes: fi.Size(), Total: fi.Size()})
+	}
 	final := src.Dir(root)
 	parent := filepath.Dir(final)
 	if err := os.MkdirAll(parent, 0o755); err != nil {
@@ -772,19 +1058,7 @@ func installExtension(ctx context.Context, hc *http.Client, src extSource, root 
 	}
 	defer discard(stage)
 
-	// 1. Download into the staging folder, hashing as it comes.
-	archive := filepath.Join(stage, "download.zip")
-	sum, n, err := download(ctx, hc, src, archive, report)
-	if err != nil {
-		return err
-	}
-	report(ExtensionProgress{Phase: "verify", Bytes: n, Total: n})
-	if !strings.EqualFold(sum, src.SHA256) {
-		return errors.New(i18n.T("ext.err.verify"))
-	}
-
-	// 2. The files the extension uses (the whole archive when it is ours).
-	report(ExtensionProgress{Phase: "extract", Bytes: n, Total: n})
+	// 1. The files the extension uses (the whole archive when it is ours).
 	out := filepath.Join(stage, "files")
 	if err := os.Mkdir(out, 0o755); err != nil {
 		return err
@@ -805,9 +1079,9 @@ func installExtension(ctx context.Context, hc *http.Client, src extSource, root 
 	if src.Valid != nil && !src.Valid(out) {
 		return errors.New(i18n.T("ext.err.badZipContent"))
 	}
-	_ = extcat.WriteMarker(out, extcat.Marker{ID: src.ID, Version: src.Version, SHA256: strings.ToLower(sum), Installed: time.Now().Unix()})
+	_ = extcat.WriteMarker(out, extcat.Marker{ID: src.ID, Version: src.Version, SHA256: strings.ToLower(src.SHA256), Installed: time.Now().Unix()})
 
-	// 3. Swap it in.
+	// 2. Swap it in.
 	return swapDir(out, final, filepath.Join(stage, "old"))
 }
 
@@ -832,71 +1106,18 @@ func swapDir(next, final, aside string) error {
 	return nil
 }
 
-// download fetches src.URL into dst and returns its SHA-256 (hex) and size.
-func download(ctx context.Context, hc *http.Client, src extSource, dst string, report func(ExtensionProgress)) (string, int64, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, src.URL, nil)
-	if err != nil {
-		return "", 0, err
-	}
-	req.Header.Set("User-Agent", "MyPlayerGO")
-	resp, err := hc.Do(req)
-	if err != nil {
-		return "", 0, netError(ctx, err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		return "", 0, errors.New(i18n.T("ext.err.httpStatus", resp.StatusCode))
-	}
-	total := resp.ContentLength
-	if total <= 0 {
-		total = src.Size
-	}
-	if src.MaxSize > 0 && total > src.MaxSize {
-		return "", 0, errors.New(i18n.T("ext.err.badSize"))
-	}
-	f, err := os.Create(dst)
-	if err != nil {
-		return "", 0, err
-	}
-	defer f.Close()
-	h := sha256.New()
-	var n int64
-	last := time.Time{}
-	buf := make([]byte, 64<<10)
-	report(ExtensionProgress{Phase: "download", Total: total})
-	for {
-		k, rerr := resp.Body.Read(buf)
-		if k > 0 {
-			n += int64(k)
-			if src.MaxSize > 0 && n > src.MaxSize {
-				return "", 0, errors.New(i18n.T("ext.err.badSize"))
-			}
-			h.Write(buf[:k])
-			if _, werr := f.Write(buf[:k]); werr != nil {
-				return "", 0, werr
-			}
-			if time.Since(last) > 120*time.Millisecond {
-				last = time.Now()
-				report(ExtensionProgress{Phase: "download", Bytes: n, Total: max(total, n)})
-			}
-		}
-		if rerr == io.EOF {
-			break
-		}
-		if rerr != nil {
-			return "", 0, netError(ctx, rerr)
-		}
-	}
-	report(ExtensionProgress{Phase: "download", Bytes: n, Total: max(total, n)})
-	if err := f.Close(); err != nil {
-		return "", 0, err
-	}
-	return hex.EncodeToString(h.Sum(nil)), n, nil
-}
-
-func netError(ctx context.Context, err error) error {
-	if ctx.Err() != nil {
+// downloadError is what went wrong, in the user's words.
+func downloadError(err error) error {
+	var code update.StatusError
+	switch {
+	case errors.Is(err, update.ErrChecksum):
+		return errors.New(i18n.T("ext.err.verify"))
+	case errors.Is(err, update.ErrSize):
+		return errors.New(i18n.T("ext.err.badSize"))
+	case errors.Is(err, update.ErrStalled):
 		return errors.New(i18n.T("ext.err.timeout"))
+	case errors.As(err, &code):
+		return errors.New(i18n.T("ext.err.httpStatus", int(code)))
 	}
 	return errors.New(i18n.T("ext.err.download", err))
 }
@@ -1053,7 +1274,18 @@ func (a *AppAPI) dropExtLeftovers() {
 	for _, d := range dirs {
 		_ = os.RemoveAll(d)
 	}
+	// Downloads broken off stay a while: the next try goes on from there.
+	parts := extPartsDir(a.store.DataDir)
+	es, _ := os.ReadDir(parts)
+	for _, e := range es {
+		if fi, err := e.Info(); err == nil && time.Since(fi.ModTime()) > extPartKeep {
+			_ = os.Remove(filepath.Join(parts, e.Name()))
+		}
+	}
+	_ = os.Remove(parts) // when empty
 }
+
+const extPartKeep = 14 * 24 * time.Hour
 
 /* ---------- HTTP ---------- */
 

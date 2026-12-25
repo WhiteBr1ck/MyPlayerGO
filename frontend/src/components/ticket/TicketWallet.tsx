@@ -1,5 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { getLocale, useT } from '../../i18n';
+import { isChinese, useT } from '../../i18n';
 import { Button, EmptyState } from '../ui/Primitives';
 import { TicketPass, usePassImages } from './TicketPass';
 import { passHeight, passView, PASS_PEEK, PASS_PRIMARY, STUB_H, type PassView } from './ticketPaint';
@@ -185,7 +185,7 @@ const Stack: React.FC<{ items: Ticket[]; all: Ticket[]; openId: string; onToggle
 
 function monthLabel(ms: number): string {
   const d = new Date(ms);
-  return getLocale() === 'zh-CN' ? `${d.getMonth() + 1} 月` : new Intl.DateTimeFormat('en-US', { month: 'long' }).format(d);
+  return isChinese() ? `${d.getMonth() + 1} 月` : new Intl.DateTimeFormat('en-US', { month: 'long' }).format(d);
 }
 
 /** 票夹: the passes by year, each month a stack (newest at the front). */

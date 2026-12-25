@@ -47,6 +47,8 @@ type TrackInfo struct {
 	Height       int     `json:"height,omitempty"`
 	FPS          float64 `json:"fps,omitempty"`
 	DoviProfile  int     `json:"doviProfile,omitempty"`
+	// Made: what of ours made it, see madeOf.
+	Made string `json:"made,omitempty"`
 	// ExternalFile is an external track's file (not sent to the pages).
 	ExternalFile string `json:"-"`
 	// SrcID is the stream's id in the source (an m2ts PID on a disc).
@@ -339,6 +341,7 @@ type Controller struct {
 	haSent       string
 	splitCompare bool
 	passthrough  bool
+	wantDevice   string // the output chosen, see audioout.go
 	leveled      string // the 音量均衡 mpv has
 	levelMode    string // and the one set
 	sleepAt      int64
@@ -579,7 +582,7 @@ var langTags = map[string]string{
 	// fell through to English. The script-specific tags come first, the
 	// bare ones (which also match the other script) last.
 	"zh-Hans": "chs,sc,zh-Hans,cmn-Hans,zh-CN,zh-SG,cmn-CN,zh,cmn,chi,zho",
-	"zh-Hant": "cht,tc,zh-Hant,cmn-Hant,zh-TW,zh-HK,cmn-TW",
+	"zh-Hant": "cht,tc,zh-Hant,cmn-Hant,zh-TW,zh-HK,cmn-TW,zh,cmn,chi,zho",
 	"yue":     "yue,can",
 	"en":      "eng,en",
 	"ja":      "jpn,ja",
@@ -701,6 +704,9 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 		loopOpt = "no"
 	}
 	leveled := levelingFor(st.Settings, req)
+	if st.Settings.AudioPassthrough {
+		leveled = ""
+	}
 	args := []string{
 		"--vo=gpu-next",
 	}
@@ -730,8 +736,11 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 		// A music file's cover is drawn by the player page (on the
 		// turntable), not decoded by mpv as a still picture.
 		"--audio-display=no",
-		audioFilters(leveled),
 	)
+	if !st.Settings.AudioPassthrough { // takes no filters
+		args = append(args, audioFilters(leveled))
+	}
+	args = append(args, audioOutArgs(st.Settings)...)
 	if runtime.GOOS == "windows" {
 		args = append(args, "--media-controls=no") // service/mediacontrols.go
 	}
@@ -911,7 +920,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 	c.shaderList = ""
 	c.haSent = ""
 	c.splitCompare = st.DefaultHdrMap.SplitCompare
-	c.passthrough = false
+	c.passthrough, c.wantDevice = st.Settings.AudioPassthrough, st.Settings.AudioDevice
 	c.leveled, c.levelMode = leveled, st.Settings.AudioLeveling
 	c.aspectMode = "fit"
 	c.islandBlur = false
@@ -1490,7 +1499,8 @@ func (c *Controller) onProperty(name string, raw json.RawMessage) {
 	case "audio-device-list":
 		var list []AudioDevice
 		if json.Unmarshal(raw, &list) == nil {
-			s.AudioDevices = list
+			s.AudioDevices = offered(list)
+			c.followDevice(s)
 		}
 	case "track-list":
 		var list []mpvTrack
@@ -1517,7 +1527,7 @@ func (c *Controller) onProperty(name string, raw json.RawMessage) {
 					External: t.External, Default: t.Default, Forced: t.Forced, Image: t.Image,
 					Channels: t.DemuxChannels, ChannelCount: t.ChannelCount, SampleRate: t.SampleRate,
 					Width: t.W, Height: t.H, FPS: t.FPS, DoviProfile: t.DoviProfile, ExternalFile: t.ExternalFile,
-					SrcID: t.SrcID,
+					SrcID: t.SrcID, Made: madeOf(t.ExternalFile),
 				})
 				if t.Type == "video" && t.DoviProfile > 0 && (t.Selected || s.DoviProfile == 0) {
 					s.DoviProfile = t.DoviProfile
@@ -2053,11 +2063,7 @@ func (c *Controller) SetAudioOptions(device string, passthrough bool, delayMs in
 	if passthrough {
 		c.setLevelFilter(false)
 		c.ApplyLeveling()
-		codecs := "ac3,eac3,dts,dts-hd,truehd"
-		if runtime.GOOS == "darwin" {
-			codecs = "ac3,eac3,dts"
-		}
-		_ = c.send("set_property", "audio-spdif", codecs)
+		_ = c.send("set_property", "audio-spdif", spdifCodecs())
 	} else {
 		_ = c.send("set_property", "audio-spdif", "")
 		c.setLevelFilter(true)

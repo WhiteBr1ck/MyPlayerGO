@@ -14,7 +14,7 @@ import (
 // local one has; a title of its own stays.
 func externalTitle(title, file string, external bool) string {
 	// Our own (a translation, what was heard) are named by their file.
-	if dir := path.Base(path.Dir(strings.ReplaceAll(file, "\\", "/"))); external && (strings.HasPrefix(dir, "mpgtr-") || strings.HasPrefix(dir, "mpgsay-")) {
+	if external && madeOf(file) != "" {
 		return strings.TrimSuffix(title, ".srt")
 	}
 	if !external || file == "" || !strings.Contains(file, "/stream/") {
@@ -44,6 +44,19 @@ func externalTitle(title, file string, external bool) string {
 		return title
 	}
 	return title
+}
+
+// madeOf says what of ours made an external subtitle: "speech" (what was
+// heard, translated or not), "translate", or "".
+func madeOf(file string) string {
+	dir := path.Base(path.Dir(strings.ReplaceAll(file, "\\", "/")))
+	switch {
+	case strings.HasPrefix(dir, "mpgsay-"), strings.HasPrefix(dir, "mpgtr-say-"):
+		return "speech"
+	case strings.HasPrefix(dir, "mpgtr-"):
+		return "translate"
+	}
+	return ""
 }
 
 func unescaped(s string) string {

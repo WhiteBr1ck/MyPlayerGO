@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
 )
 
 type MountServer struct {
@@ -78,10 +80,13 @@ type FontFolder struct {
 }
 
 type ExtensionItem struct {
-	ID        string `json:"id"`
-	Name      string `json:"name"`
-	Category  string `json:"category"`
-	Version   string `json:"version"`
+	ID       string `json:"id"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	Version  string `json:"version"`
+	// SizeBytes is the download's size as the catalogue has it (0: it doesn't
+	// have it); Size is only a label for one it doesn't know yet.
+	SizeBytes int64  `json:"sizeBytes,omitempty"`
 	Size      string `json:"size"`
 	Author    string `json:"author"`
 	Installed bool   `json:"installed"`
@@ -117,7 +122,7 @@ const EnhanceExtensionID = "ext-enhance"
 // whether it is installed follows the disk).
 func EnhanceExtension() ExtensionItem {
 	return ExtensionItem{
-		ID: EnhanceExtensionID, Name: "画面增强", Category: "quality", Version: "1.0", Size: "0.3 MB", Author: "Anime4K / libplacebo / NVIDIA", Installed: false, Enabled: true, Tag: "超分 / HDR", Kind: "download",
+		ID: EnhanceExtensionID, Name: "画面增强", Category: "quality", Version: "1.0", Author: "Anime4K / libplacebo / NVIDIA", Installed: false, Enabled: true, Tag: "超分 / HDR", Kind: "download",
 		Enhance: &EnhanceFeatures{Anime4K: true, SdrToHdr: true, HdrToSdr: true, Interp: true, RTX: true},
 	}
 }
@@ -402,7 +407,8 @@ type SoftwareSettings struct {
 	// story) from the network; off, the NFO is used as it is.
 	ScrapeNFOOnline bool `json:"scrapeNfoOnline"`
 	// ScrapeLanguage is the language of scraped titles and overviews
-	// ("zh-CN", "zh-TW", "zh-HK", "en-US", "ja-JP", "ko-KR"; "" = zh-CN).
+	// ("zh-CN", "zh-TW", "zh-HK", "en-US", "ja-JP", "ko-KR"; "" = zh-TW with
+	// the interface in it, zh-CN with any other).
 	// ScrapeRegion is the country whose release titles/dates are preferred
 	// ("" = no preference).
 	ScrapeLanguage string `json:"scrapeLanguage"`
@@ -460,6 +466,11 @@ type SoftwareSettings struct {
 	// left at (1-150, 0 = 100), AudioLeveling the 音量均衡: "", "on", "strong".
 	PlayerVolume  int    `json:"playerVolume,omitempty"`
 	AudioLeveling string `json:"audioLeveling,omitempty"`
+	// The sound's way out (service.SetAudioOutput): AudioDevice is mpv's name
+	// for it ("": the system's), AudioDeviceName what people call it.
+	AudioDevice      string `json:"audioDevice,omitempty"`
+	AudioDeviceName  string `json:"audioDeviceName,omitempty"`
+	AudioPassthrough bool   `json:"audioPassthrough,omitempty"`
 	// DiscMenuKeep keeps a disc in its menu while the feature plays. By
 	// default the feature, once chosen in the menu, is handed to direct
 	// playback (Dolby Vision's enhancement layer, the app's subtitles and
@@ -493,6 +504,7 @@ type SoftwareSettings struct {
 // pages save all settings at once, and theirs may be from before.
 func (s *SoftwareSettings) KeepPlayerOwn(cur SoftwareSettings) {
 	s.PlayerVolume, s.AudioLeveling = cur.PlayerVolume, cur.AudioLeveling
+	s.AudioDevice, s.AudioDeviceName, s.AudioPassthrough = cur.AudioDevice, cur.AudioDeviceName, cur.AudioPassthrough
 }
 
 // DanmakuStyle is how 弹幕 look. 0 is the default everywhere.
@@ -652,7 +664,6 @@ func DefaultState() State {
 				Name:      "蓝光菜单",
 				Category:  "interact",
 				Version:   "1.0",
-				Size:      "126 MB",
 				Author:    "Temurin 17 + libbluray",
 				Installed: false,
 				Enabled:   true,
@@ -664,7 +675,6 @@ func DefaultState() State {
 				Name:      "HDR 分析",
 				Category:  "pro",
 				Version:   "1.0",
-				Size:      "0.2 MB",
 				Author:    "MyPlayerGO",
 				Installed: false,
 				Enabled:   true,
@@ -694,7 +704,7 @@ func DefaultState() State {
 		Settings: SoftwareSettings{
 			Theme:               "light",
 			WindowFrameMode:     "fullscreen",
-			Language:            "zh-CN",
+			Language:            firstLanguage(),
 			FileAssociation:     false,
 			StandaloneOnOpen:    true,
 			PreferredAudioLang:  "原声优先",
@@ -716,7 +726,7 @@ func DefaultState() State {
 			HomeStyle:           "library",
 			HiddenTips:          []string{},
 			AudioLangs:          []string{"orig"},
-			SubLangs:            []string{"zh-Hans", "zh-Hant", "en"},
+			SubLangs:            firstSubLangs(),
 			SeekShortSec:        5,
 			SeekLongSec:         10,
 			SeekForwardSec:      10,
@@ -784,29 +794,30 @@ func DefaultState() State {
 //	20: 实时生成字幕 joins them.
 const currentSchema = 20
 
-// SpeechExtension is 实时生成字幕's entry.
+// SpeechExtension is 实时生成字幕's entry. Its label goes once the built-in
+// catalogue (internal/extcat/builtin.json) has it.
 func SpeechExtension() ExtensionItem {
 	return ExtensionItem{ID: "ext-speech-subtitles", Name: "实时生成字幕", Category: "interact", Version: "1.0", Size: "197 MB", Author: "SenseVoice / sherpa-onnx", Enabled: true, Kind: "download"}
 }
 
 // SubSyncExtension is 字幕自动对轴's entry.
 func SubSyncExtension() ExtensionItem {
-	return ExtensionItem{ID: "ext-subtitle-sync", Name: "字幕自动对轴", Category: "interact", Version: "1.0", Size: "11 MB", Author: "LAPSE", Enabled: true, Kind: "download"}
+	return ExtensionItem{ID: "ext-subtitle-sync", Name: "字幕自动对轴", Category: "interact", Version: "1.0", Author: "LAPSE", Enabled: true, Kind: "download"}
 }
 
 // NvidiaInterpExtension is NVIDIA AI 插帧's entry.
 func NvidiaInterpExtension() ExtensionItem {
-	return ExtensionItem{ID: "ext-nvidia-interp", Name: "NVIDIA AI 插帧", Category: "quality", Version: "1.0", Size: "7.8 MB", Author: "MyPlayerGO / VapourSynth", Enabled: true, Tag: "RTX 40 / 50", Kind: "download"}
+	return ExtensionItem{ID: "ext-nvidia-interp", Name: "NVIDIA AI 插帧", Category: "quality", Version: "1.0", Author: "MyPlayerGO / VapourSynth", Enabled: true, Tag: "RTX 40 / 50", Kind: "download"}
 }
 
 // CloudDrivesExtension is 网盘's entry.
 func CloudDrivesExtension() ExtensionItem {
-	return ExtensionItem{ID: "ext-cloud-drives", Name: "网盘", Category: "interact", Version: "1.0", Size: "60 MB", Author: "OpenList", Enabled: true, Kind: "download"}
+	return ExtensionItem{ID: "ext-cloud-drives", Name: "网盘", Category: "interact", Version: "1.0", Author: "OpenList", Enabled: true, Kind: "download"}
 }
 
 // SubTransExtension is 字幕翻译's entry.
 func SubTransExtension() ExtensionItem {
-	return ExtensionItem{ID: "ext-subtitle-translate", Name: "字幕翻译", Category: "interact", Version: "1.0", Size: "1 KB", Author: "MyPlayerGO", Enabled: true, Tag: "Microsoft / AI", Kind: "download"}
+	return ExtensionItem{ID: "ext-subtitle-translate", Name: "字幕翻译", Category: "interact", Version: "1.0", Author: "MyPlayerGO", Enabled: true, Tag: "Microsoft / AI", Kind: "download"}
 }
 
 func defaultSubtitleStyle() SubtitleStyleSettings {
@@ -1218,6 +1229,25 @@ func (m *Manager) load() {
 	m.loadLegacy()
 }
 
+var systemLang = i18n.SystemLang
+
+// firstLanguage is the interface's until one is chosen: Traditional Chinese
+// where the system is, Simplified on every other.
+func firstLanguage() string {
+	if systemLang() == i18n.ZhTW {
+		return i18n.ZhTW
+	}
+	return i18n.ZhCN
+}
+
+// firstSubLangs are the subtitles preferred until the user says otherwise.
+func firstSubLangs() []string {
+	if firstLanguage() == i18n.ZhTW {
+		return []string{"zh-Hant", "zh-Hans", "en"}
+	}
+	return []string{"zh-Hans", "zh-Hant", "en"}
+}
+
 // loadLegacy reads the single state file of earlier versions.
 func (m *Manager) loadLegacy() {
 	raw, err := os.ReadFile(m.StatePath)
@@ -1227,6 +1257,7 @@ func (m *Manager) loadLegacy() {
 	}
 	st := DefaultState()
 	st.SchemaVersion = 0 // files without the field predate versioning
+	st.Settings.Language, st.Settings.SubLangs = i18n.ZhCN, []string{"zh-Hans", "zh-Hant", "en"}
 	// json reuses a slice's elements, so a default entry's fields (such as
 	// 画面增强's Enhance) would stick to the file's entry at that index.
 	st.Extensions = nil

@@ -5,9 +5,16 @@ package store
 import (
 	"os"
 	"path/filepath"
+
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
 )
 
-func defaultFallbackFont() string { return "PingFang SC" }
+func defaultFallbackFont() string {
+	if firstLanguage() == i18n.ZhTW {
+		return "PingFang TC"
+	}
+	return "PingFang SC"
+}
 
 func defaultHwdecMode() string { return "videotoolbox" }
 

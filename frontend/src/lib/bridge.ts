@@ -50,6 +50,7 @@ import type {
   SubtitleStyleSettings,
   SubTransState,
   SpeechState,
+  AudioOutput,
   SubSyncState,
   WatchedItem,
 } from '../types/app';
@@ -340,7 +341,7 @@ export interface PlayerPrefs {
   seekForwardSec: number;
   seekBackSec: number;
   keyframeSeek: boolean;
-  language?: 'zh-CN' | 'en-US';
+  language?: 'zh-CN' | 'zh-TW' | 'en-US';
   /** 关闭模糊: no blur anywhere (solid panels, no blur under the islands). */
   blurOff?: boolean;
   /** The picture is blurred under the player's buttons and menus. */
@@ -473,6 +474,8 @@ export const desktopBridge = {
   proxySet: (mode: '' | 'off' | 'custom', address: string) => rpc<string>('ProxySet', mode, address),
   metaSetMirrors: (m: MetaMirrors) => rpc<Partial<MetaMirrors>>('MetaSetMirrors', m),
   mpvSetLeveling: (mode: string) => rpc<void>('MpvSetLeveling', mode),
+  audioOutputs: () => rpc<AudioOutput>('AudioOutputs'),
+  setAudioOutput: (device: string, passthrough: boolean) => rpc<void>('SetAudioOutput', device, passthrough),
   playerLoopAB: (from: number, to: number) => rpc<void>('PlayerLoopAB', from, to),
   playerSleep: (minutes: number) => rpc<void>('PlayerSleep', minutes),
   metaTestKey: (key: string) => rpc<void>('MetaTestKey', key),
@@ -536,11 +539,13 @@ export const desktopBridge = {
   saveExtensions: (exts: ExtensionItem[]) => rpc<void>('SaveExtensions', exts),
   /** Downloads an extension (progress: myplayergo:extension-progress); returns the updated list. */
   extensionInstall: (id: string) => rpc<ExtensionItem[]>('ExtensionInstall', id),
+  /** Picks an extension's zip and installs it; returns its id ('' when nothing was picked). */
+  extensionInstallFile: () => rpc<string>('ExtensionInstallFile'),
   extensionUninstall: (id: string) => rpc<ExtensionItem[]>('ExtensionUninstall', id),
   subTransGet: () => rpc<SubTransState>('SubTransGet'),
   subTransStart: () => rpc<SubTransState>('SubTransStart'),
   speechGet: () => rpc<SpeechState>('SpeechGet'),
-  speechOptions: (lang: string, translate: boolean) => rpc<SpeechState>('SpeechOptions', lang, translate),
+  speechOptions: (lang: string, into: string, both: boolean) => rpc<SpeechState>('SpeechOptions', lang, into, both),
   speechStart: () => rpc<SpeechState>('SpeechStart'),
   speechStop: () => rpc<SpeechState>('SpeechStop'),
   subSyncGet: () => rpc<SubSyncState>('SubSyncGet'),
@@ -550,6 +555,7 @@ export const desktopBridge = {
   subTransStop: () => rpc<SubTransState>('SubTransStop'),
   subTransOptions: (lang: string, both: boolean) => rpc<SubTransState>('SubTransOptions', lang, both),
   subTransTest: (s: SoftwareSettings) => rpc<string>('SubTransTest', s),
+  extensionCancel: (id: string) => rpc<void>('ExtensionCancel', id),
   extensionStatus: (id: string) => rpc<ExtensionProgress>('ExtensionStatus', id),
   /** The extension catalogue (cached by Go for a few minutes unless refresh). */
   extensionCatalog: (refresh = false) => rpc<ExtensionCatalog>('ExtensionCatalog', refresh),

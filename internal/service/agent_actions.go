@@ -1094,7 +1094,7 @@ var agentSettings = []agentSetting{
 	{Key: "windowMaterial", Type: "string", Enum: []string{"solid", "system"}},
 	{Key: "motion", Type: "string", Enum: []string{"full", "reduced"}},
 	{Key: "blurOff", Type: "bool"},
-	{Key: "language", Type: "string", Enum: []string{"zh-CN", "en-US"}},
+	{Key: "language", Type: "string", Enum: []string{"zh-CN", "zh-TW", "en-US"}},
 	{Key: "homeStyle", Type: "string", Enum: []string{"welcome", "library", "media"}},
 	{Key: "closeToTray", Type: "bool"},
 	{Key: "standaloneOnOpen", Type: "bool"},

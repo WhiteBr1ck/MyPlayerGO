@@ -106,7 +106,7 @@ export interface MediaItem {
 
 /** 实时生成字幕 as the player shows it (Go: service.SpeechState). */
 export interface SpeechState {
-  phase: '' | 'starting' | 'running' | 'done' | 'error';
+  phase: '' | 'starting' | 'running' | 'paused' | 'done' | 'error';
   error?: string;
   /** How far the film is written down from where it is. */
   until: number;
@@ -116,7 +116,17 @@ export interface SpeechState {
   /** 字幕翻译 is there, and translates into this. */
   canTranslate: boolean;
   into: string;
+  /** The original shows too. */
+  both: boolean;
   problem?: string;
+}
+
+/** Where the sound goes (Go: service.AudioOutput); device '' is the system's own. */
+export interface AudioOutput {
+  device: string;
+  name: string;
+  passthrough: boolean;
+  devices: { name: string; description: string }[];
 }
 
 /** 字幕自动对轴 as the player shows it (Go: service.SubSyncState). */
@@ -651,6 +661,8 @@ export interface ExtensionItem {
   name: string;
   category: ExtensionCategory;
   version: string;
+  /** The download's size (extSize shows it); size is only a label for one the catalogue lacks. */
+  sizeBytes?: number;
   size: string;
   author: string;
   installed: boolean;
@@ -689,10 +701,12 @@ export interface ExtensionCatalog {
 
 export interface ExtensionProgress {
   id: string;
-  phase: '' | 'download' | 'verify' | 'extract' | 'done' | 'error';
+  phase: '' | 'download' | 'verify' | 'extract' | 'done' | 'error' | 'stopped';
   bytes: number;
   total: number;
   error?: string;
+  /** The zip's address when its download failed for good. */
+  url?: string;
 }
 
 export interface LocalProfile {
@@ -819,7 +833,7 @@ export type ToneMode = 'standard' | 'detail' | 'bright' | 'dynamic';
 export interface SoftwareSettings {
   theme: ThemePreference;
   windowFrameMode: 'floating' | 'fullscreen';
-  language: 'zh-CN' | 'en-US';
+  language: 'zh-CN' | 'zh-TW' | 'en-US';
   fileAssociation: boolean;
   standaloneOnOpen: boolean;
   preferredAudioLang: string;
@@ -916,7 +930,7 @@ export interface SoftwareSettings {
   scrapeAuto: boolean;
   /** Fill what an NFO next to a film lacks from the network; off = the NFO as it is. */
   scrapeNfoOnline?: boolean;
-  /** Language of scraped titles/overviews ('' = zh-CN) and preferred release country ('' = none). */
+  /** Language of scraped titles/overviews ('' = zh-TW with the interface in it, else zh-CN) and preferred release country ('' = none). */
   scrapeLanguage: string;
   scrapeRegion: string;
   /** Open Blu-ray discs into their interactive menu by default instead of skipping straight to the main feature. */
@@ -1026,6 +1040,8 @@ export interface MpvTrack {
   height?: number;
   fps?: number;
   doviProfile?: number;
+  /** What of ours made it: live subtitles or a translation. */
+  made?: 'speech' | 'translate';
 }
 
 export interface DiscTitleItem {

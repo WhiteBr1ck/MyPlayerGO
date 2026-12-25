@@ -5,6 +5,8 @@ package store
 import "testing"
 
 func TestDarwinDefaultsAndNormalization(t *testing.T) {
+	defer func(f func() string) { systemLang = f }(systemLang)
+	systemLang = func() string { return "zh-CN" }
 	def := DefaultState()
 	if def.Settings.FallbackFont != "PingFang SC" {
 		t.Fatalf("DefaultState FallbackFont = %q, want PingFang SC", def.Settings.FallbackFont)

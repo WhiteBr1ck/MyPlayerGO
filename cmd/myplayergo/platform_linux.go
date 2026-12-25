@@ -150,17 +150,7 @@ func repaintShown(win *mygo.Window) {
 }
 
 // systemLang is the language to use before the settings are read.
-func systemLang() string {
-	for _, k := range []string{"LC_ALL", "LC_MESSAGES", "LANG"} {
-		if v := os.Getenv(k); v != "" {
-			if strings.HasPrefix(v, "zh") {
-				return i18n.ZhCN
-			}
-			return i18n.EnUS
-		}
-	}
-	return i18n.EnUS
-}
+func systemLang() string { return i18n.SystemLang() }
 
 // tellMissing shows text in a window, by GTK itself or whatever dialog
 // program the desktop has, and on the terminal.

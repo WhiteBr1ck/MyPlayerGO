@@ -5,6 +5,7 @@ Lightweight, zero-dependency localization layer shared by the library window, pl
 ## Files
 
 - `zh-CN.ts` — source catalogue (Simplified Chinese). Defines the canonical nested key shape.
+- `zh-TW.ts` — Traditional Chinese (Taiwan): Taiwanese terms, not converted characters.
 - `en-US.ts` — English catalogue, type-checked against `zh-CN.ts` via `satisfies Messages`.
 - `index.ts` — locale registry, `useT()`, `useLocale()`, module-level `t()`, `setLocale()`, and formatting helpers.
 

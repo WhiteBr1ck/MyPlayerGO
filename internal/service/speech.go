@@ -37,21 +37,25 @@ const (
 	speechAhead  = 600.0 // seconds listened to in advance
 	speechRefill = 300.0 // and when that much is left, it goes on
 	speechModel  = "sensevoice-2024-07-17"
+	speechPrefix = "mpgsay-" // the folder's name, as subTransPrefix; mpv.madeOf knows both
 )
 
 // SpeechState is what the player's panel shows.
 type SpeechState struct {
-	// Phase: "" (off), "starting", "running", "done" (all written down), "error".
+	// Phase: "" (off), "starting", "running", "paused" (another subtitle is
+	// on), "done" (all written down), "error".
 	Phase string `json:"phase"`
 	Error string `json:"error,omitempty"`
 	// Until is how far the film is written down from where it is now.
 	Until float64 `json:"until"`
 	// Lang is what is spoken: the user's choice, "" to find out.
 	Lang string `json:"lang"`
-	// Translate: into the language of 字幕翻译. CanTranslate: that is there.
+	// Translate: as 字幕翻译 is set, into Into, with the original as well
+	// (Both). CanTranslate: that extension is there.
 	Translate    bool   `json:"translate"`
 	CanTranslate bool   `json:"canTranslate"`
 	Into         string `json:"into"`
+	Both         bool   `json:"both"`
 	// Problem is why lines stay untranslated.
 	Problem string `json:"problem,omitempty"`
 }
@@ -82,6 +86,7 @@ type speechRun struct {
 	notes speechNotes
 	tr    map[string]string // translations by line
 	dirty bool              // the file on screen lacks something
+	aside bool              // another subtitle is on, or none
 	saved time.Time
 }
 
@@ -102,7 +107,7 @@ func (a *AppAPI) speechFill(st SpeechState) SpeechState {
 	s := a.store.Snapshot()
 	st.Lang, st.Translate = s.Settings.SpeechLang, s.Settings.SpeechTranslate
 	st.CanTranslate = extOn(s.Extensions, extSubTrans) && a.extInstalled(extSubTrans)
-	st.Into = subtrans.LanguageOf(s.Settings.SubTransLang).Code
+	st.Into, st.Both = transLang(s.Settings).Code, s.Settings.SubTransBoth
 	return st
 }
 
@@ -134,13 +139,19 @@ func (a *AppAPI) emitSpeech(st SpeechState) {
 	}
 }
 
-// SpeechOptions changes what is spoken and whether it is translated; a run
-// that is on goes on with them.
-func (a *AppAPI) SpeechOptions(lang string, translate bool) (SpeechState, error) {
+// SpeechOptions changes what is spoken and the language it is translated
+// into ("": it isn't), with the original as well or not; a run that is on
+// goes on with them. Language and original are 字幕翻译's own settings.
+func (a *AppAPI) SpeechOptions(lang, into string, both bool) (SpeechState, error) {
 	if !slices.Contains(speech.Languages, lang) {
 		lang = ""
 	}
-	if err := a.store.Update(func(st *store.State) { st.Settings.SpeechLang, st.Settings.SpeechTranslate = lang, translate }); err != nil {
+	if err := a.store.Update(func(st *store.State) {
+		st.Settings.SpeechLang, st.Settings.SpeechTranslate = lang, into != ""
+		if into != "" {
+			st.Settings.SubTransLang, st.Settings.SubTransBoth = subtrans.LanguageOf(into).Code, both
+		}
+	}); err != nil {
 		return a.SpeechGet(), err
 	}
 	speeches.Lock()
@@ -204,7 +215,7 @@ func (a *AppAPI) SpeechStart() (SpeechState, error) {
 	}
 	sum := sha1.Sum(fmt.Appendf(nil, "%s\n%s\n%.0f\n%d\n%s", speechModel, store.StripMediaToken(film), snap.Duration, sound.index, st.Settings.SpeechLang))
 	key := hex.EncodeToString(sum[:10])
-	title, mode, prefix := i18n.T("speech.title"), "", "mpgsay-"
+	title, mode, prefix := i18n.T("speech.title"), "", speechPrefix
 	if translate {
 		prefix = subTransPrefix + "say-" // 字幕翻译 leaves it alone
 		title = i18n.T("speech.titleInto", i18n.T("subtr.lang."+eng.Lang.Code))
@@ -239,6 +250,7 @@ func (a *AppAPI) SpeechStart() (SpeechState, error) {
 	}
 	speeches.run, speeches.st = r, SpeechState{Phase: "starting"}
 	speeches.Unlock()
+	a.SubTransStop() // one subtitle at a time
 	if old != nil && old.out != r.out {
 		a.mpv.DropSubtitleFile(old.out)
 	}
@@ -387,7 +399,7 @@ func (a *AppAPI) speechListen(ctx context.Context, r *speechRun, req mpv.PlayReq
 		pos := a.mpv.Snapshot().TimePos
 		at, more := r.need(pos)
 		a.speechTell(r, at, more)
-		if !more || at-pos > speechRefill {
+		if !more || at-pos > speechRefill || r.isAside() {
 			// Nothing to do for some minutes: the model's memory goes.
 			if w != nil && (!more || time.Since(worked) > 20*time.Second) {
 				w.Close()
@@ -436,12 +448,21 @@ func (a *AppAPI) speechListen(ctx context.Context, r *speechRun, req mpv.PlayReq
 	return ctx.Err()
 }
 
+func (r *speechRun) isAside() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.aside
+}
+
 // speechTell shows how far it is.
 func (a *AppAPI) speechTell(r *speechRun, until float64, more bool) {
 	a.speechSet(r, func(s *SpeechState) {
 		s.Until = math.Floor(min(until, r.duration))
-		if s.Phase = "running"; !more {
+		switch s.Phase = "running"; {
+		case !more:
 			s.Phase = "done"
+		case r.isAside():
+			s.Phase = "paused"
 		}
 	})
 }
@@ -529,7 +550,7 @@ func (a *AppAPI) speechStretch(ctx context.Context, r *speechRun, w *speechWorke
 			a.speechTell(r, until, more)
 			r.save20()
 			front := at + float64(given.Load())/speechBytes
-			if !more || until-pos > speechAhead || until < at-1 || until > front+30 {
+			if !more || r.isAside() || until-pos > speechAhead || until < at-1 || until > front+30 {
 				return true, nil
 			}
 		}
@@ -543,7 +564,7 @@ var speechRuns atomic.Int64
 func (a *AppAPI) speechShow(ctx context.Context, r *speechRun, eng *subtrans.Engine, both bool) {
 	tick := time.NewTicker(300 * time.Millisecond)
 	defer tick.Stop()
-	loaded, busy := false, false
+	loaded, busy, off := false, false, 0
 	var wrote, again time.Time
 	shown := -1.0 // how far the file on screen goes from the playhead
 	back := make(chan error, 1)
@@ -561,6 +582,25 @@ func (a *AppAPI) speechShow(ctx context.Context, r *speechRun, eng *subtrans.Eng
 			a.speechSet(r, func(s *SpeechState) { s.Problem = problem })
 			continue
 		case <-tick.C:
+		}
+		if loaded {
+			// Another subtitle was chosen, or none: nothing is written down or
+			// translated until this one is on again.
+			src, ok := a.mpv.SubtitleSource()
+			aside := !ok || !strings.EqualFold(src.File, r.out)
+			if aside {
+				if off++; off < 4 {
+					continue // a file read again is off for a moment
+				}
+			} else {
+				off = 0
+			}
+			r.mu.Lock()
+			r.aside = aside
+			r.mu.Unlock()
+			if aside {
+				continue
+			}
 		}
 		pos := a.mpv.Snapshot().TimePos
 		ready, _ := r.need(pos)

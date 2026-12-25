@@ -9,7 +9,7 @@ import { Sheet } from './ui/Overlay';
 import { Select } from './ui/Select';
 import { BrandMark } from './Sidebar';
 import { openOnboarding } from './Onboarding';
-import { useLocale, useT } from '../i18n';
+import { isChinese, useLocale, useT } from '../i18n';
 
 /** A settings row whose description can hold more than text (a path, a progress bar). */
 const Row: React.FC<{ icon: IconName; label: string; desc?: React.ReactNode; searchDesc?: string; control?: React.ReactNode; last?: boolean; extra?: React.ReactNode }> = ({ icon, label, desc, searchDesc, control, last, extra }) => (
@@ -258,7 +258,7 @@ export const AboutSection: React.FC = () => {
   };
   const busy = prog?.phase === 'copying' || prog?.phase === 'restarting';
   const a = shownAsk.current;
-  const notes = noteBlocks(st?.notes || '', locale === 'zh-CN' ? 'zh' : 'en');
+  const notes = noteBlocks(st?.notes || '', isChinese(locale) ? 'zh' : 'en');
   // The notes sheet's buttons: close it, then act.
   const notesAction = (fn: () => Promise<UpdateState | void>) => () => {
     setNotesOpen(false);

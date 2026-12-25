@@ -58,7 +58,10 @@ MyPlayerGO 通过 GitHub Releases 分发和自动更新。v0.0.17 是第一个�
 # 1. 修改版本号
 Set-Content -NoNewline VERSION 0.2.0
 
-# 2. 构建（前端、Go 测试、程序、安装包）
+# 2. 更新内置的扩展清单（见「扩展插件」），和版本号一起提交
+./scripts/update-extension-snapshot.ps1
+
+# 3. 构建（前端、Go 测试、程序、安装包）
 ./scripts/build-installer.ps1
 ```
 
@@ -143,6 +146,10 @@ HDR 分析的着色器和应用代码互相依赖：`internal/shaders/hdr_analys
 
 客户端读取 `https://github.com/WhiteBr1ck/MyPlayerGO/releases/download/extensions/extensions.json`，下载 zip，按清单校验大小和 SHA-256，解压后写入版本标记（`.myplayergo-extension.json`），清单里的版本更新时显示「更新」。仓库为私有或这个 Release 还不存在时，下载按钮会提示“扩展暂未发布”（画面增强这时改从 Anime4K 的官方 Release 下载着色器）。旧版本装在程序目录 `runtime\bdj` 里的蓝光菜单算作已安装，从清单安装后会被移除。
 
+应用里还内置了一份清单 `internal/extcat/builtin.json`，读不到线上清单时用它安装和显示大小，读到了就以线上的为准。它是已发布清单的副本，每次发版前运行 `./scripts/update-extension-snapshot.ps1` 更新（要在扩展发布之后），不要手改。界面上的大小都来自清单；还不在内置清单里的扩展用 `internal/store/store.go` 里的 `Size`，进了清单就把它删掉。
+
+下载断了会接着下（`internal/update/download.go`），没下完的部分在数据目录的 `extensions\.download`，以 SHA-256 命名，留 14 天。GitHub 下不动时换公共镜像，镜像列表只在 `internal/extcat/extcat.go` 的 `mirrors` 里，只用来下载已知 SHA-256 的扩展 zip，不用于清单和应用自己的更新。用户也可以用浏览器下载 zip，再在 设置 › 扩展插件 里「从文件安装」：zip 按 SHA-256 识别，不在线上或内置清单里的不接受。
+
 ### 构建扩展
 
 ```powershell
@@ -222,7 +229,7 @@ gh release upload extensions --repo WhiteBr1ck/MyPlayerGO --clobber dist/extensi
 ```
 
 - 顺序很重要：清单最后上传，客户端看到新清单时 zip 已经在了。
-- 旧版本的 zip 可以过几天再删（`gh release delete-asset extensions bdj-menu-1.0.zip --repo WhiteBr1ck/MyPlayerGO`）。
+- 旧版本的 zip 不要删，也不要用同名文件覆盖：已发布的应用内置的清单还指着它们。
 - 不要把这个 Release 改成正式版或设为 latest。
 - 这个 Release 和 `mpv-runtime` 的说明留空：用户用不到它们，只放文件。
 
@@ -267,5 +274,5 @@ dist\MyPlayerGO-0.0.1-windows-x64-setup.exe /VERYSILENT /NOICONS /TASKS="" /DIR=
 - `internal/update`：检查、下载、校验和更新辅助进程
 - `internal/service/appupdate.go`：更新状态和自动检查
 - `scripts/build-extensions.ps1`、`build/tools/extpack`：构建扩展 zip 和清单
-- `internal/extcat`：扩展清单的格式和地址；`internal/service/extensions.go`：下载、校验、安装、卸载和更新
+- `internal/extcat`：扩展清单的格式、地址、内置副本和下载镜像；`scripts/update-extension-snapshot.ps1`：更新内置副本；`internal/service/extensions.go`：下载、校验、安装、卸载和更新
 - `internal/store/datadir.go`：数据目录（安装版在 `%APPDATA%\MyPlayerGO`，可更改位置）

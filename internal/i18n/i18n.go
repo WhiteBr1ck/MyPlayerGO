@@ -7,6 +7,7 @@ import (
 
 const (
 	ZhCN = "zh-CN"
+	ZhTW = "zh-TW"
 	EnUS = "en-US"
 )
 
@@ -14,6 +15,7 @@ const (
 // To add a new language, add a <lang>.go catalogue file and register it here.
 var catalogs = map[string]map[string]string{
 	ZhCN: zhCN,
+	ZhTW: zhTW,
 	EnUS: enUS,
 }
 

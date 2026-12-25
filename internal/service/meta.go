@@ -88,17 +88,25 @@ var (
 	metaSvc  *metaService
 )
 
+// metaLanguage is the language of titles and overviews: the one chosen, else
+// Traditional Chinese with the interface in it, Simplified with any other.
+func metaLanguage(s store.SoftwareSettings) string {
+	switch {
+	case s.ScrapeLanguage != "":
+		return s.ScrapeLanguage
+	case s.Language == i18n.ZhTW:
+		return "zh-TW"
+	}
+	return "zh-CN"
+}
+
 // meta starts the scraper on first use: its cache lives in data/meta.
 func (a *AppAPI) meta() *metaService {
 	metaOnce.Do(func() {
 		st := scrape.NewStore(filepath.Join(a.store.DataDir, "meta"))
 		sc := scrape.New(st, func() scrape.Config {
 			s := a.store.Snapshot().Settings
-			lang := s.ScrapeLanguage
-			if lang == "" {
-				lang = "zh-CN"
-			}
-			return scrape.Config{TMDBKey: s.TmdbKey, Language: lang, Region: s.ScrapeRegion, Providers: s.ScrapeProviders, NFOOnline: s.ScrapeNFOOnline,
+			return scrape.Config{TMDBKey: s.TmdbKey, Language: metaLanguage(s), Region: s.ScrapeRegion, Providers: s.ScrapeProviders, NFOOnline: s.ScrapeNFOOnline,
 				TMDBBase: s.TMDBAPIURL, ImageBase: s.TMDBImageURL, BangumiBase: s.BangumiAPIURL, BangumiImageBase: s.BangumiImageURL}
 		})
 		sc.UseClient(onlineClient(15 * time.Second))

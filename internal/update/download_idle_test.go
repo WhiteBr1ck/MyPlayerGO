@@ -14,9 +14,7 @@ import (
 // A server that stops sending mid-file: the download gives up after the
 // idle timeout (keeping what it got for the retry) instead of hanging.
 func TestDownloadStalledServer(t *testing.T) {
-	old := idleTimeout
-	idleTimeout = 200 * time.Millisecond
-	defer func() { idleTimeout = old }()
+	quick(t)
 	release := make(chan struct{})
 	defer close(release)
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

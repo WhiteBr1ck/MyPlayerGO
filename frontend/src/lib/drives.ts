@@ -1,4 +1,4 @@
-import { getLocale, t, type MessageKey } from '../i18n';
+import { getLocale, isChinese, t, type MessageKey } from '../i18n';
 import type { DriveField } from '../types/app';
 import quarkLogo from '../assets/drives/quark.webp';
 import logo115 from '../assets/drives/115.webp';
@@ -53,17 +53,17 @@ export const DRIVES: DriveMeta[] = [
   kind('uc', 'UC', '#f07b16', 'qr', { otherWays: true, logo: ucLogo }),
 ];
 
-/** Names of the other drives, by the kind in their address; the common ones first. Any not here shows OpenList's name. */
-const OTHERS: Record<string, [zh: string, en: string]> = {
+/** Names of the other drives (tw where it differs from zh), by the kind in their address; the common ones first. Any not here shows OpenList's name. */
+const OTHERS: Record<string, [zh: string, en: string, tw?: string]> = {
   onedrive: ['OneDrive', 'OneDrive'],
   googledrive: ['Google Drive', 'Google Drive'],
   dropbox: ['Dropbox', 'Dropbox'],
-  '139yun': ['移动云盘', 'China Mobile Cloud'],
-  wopan: ['联通云盘', 'China Unicom Cloud'],
-  thunder: ['迅雷云盘', 'Thunder'],
+  '139yun': ['移动云盘', 'China Mobile Cloud', '移動雲盤'],
+  wopan: ['联通云盘', 'China Unicom Cloud', '聯通雲盤'],
+  thunder: ['迅雷云盘', 'Thunder', '迅雷雲盤'],
   pikpak: ['PikPak', 'PikPak'],
-  weiyun: ['腾讯微云', 'Weiyun'],
-  guangyapan: ['光鸭云盘', 'Guangya Pan'],
+  weiyun: ['腾讯微云', 'Weiyun', '騰訊微雲'],
+  guangyapan: ['光鸭云盘', 'Guangya Pan', '光鴨雲盤'],
   meganz: ['MEGA', 'MEGA'],
   terabox: ['TeraBox', 'TeraBox'],
   yandexdisk: ['Yandex Disk', 'Yandex Disk'],
@@ -71,21 +71,21 @@ const OTHERS: Record<string, [zh: string, en: string]> = {
   seafile: ['Seafile', 'Seafile'],
   cloudrevev4: ['Cloudreve V4', 'Cloudreve V4'],
   cloudreve: ['Cloudreve V3', 'Cloudreve V3'],
-  ilanzou: ['蓝奏云优享版', 'iLanzou'],
-  feijipan: ['小飞机网盘', 'Feijipan'],
-  ctfile: ['城通网盘', 'CTFile'],
-  kodbox: ['可道云', 'KodBox'],
-  thunderbrowser: ['迅雷浏览器', 'Thunder Browser'],
-  thunderx: ['迅雷国际版', 'Thunder X'],
+  ilanzou: ['蓝奏云优享版', 'iLanzou', '藍奏雲優享版'],
+  feijipan: ['小飞机网盘', 'Feijipan', '小飛機網盤'],
+  ctfile: ['城通网盘', 'CTFile', '城通網盤'],
+  kodbox: ['可道云', 'KodBox', '可道雲'],
+  thunderbrowser: ['迅雷浏览器', 'Thunder Browser', '迅雷瀏覽器'],
+  thunderx: ['迅雷国际版', 'Thunder X', '迅雷國際版'],
   doubao: ['豆包', 'Doubao'],
   doubaonew: ['豆包（新）', 'Doubao (New)'],
-  alidoc: ['钉钉文档', 'DingTalk Docs'],
-  wps: ['WPS 云文档', 'WPS'],
-  chaoxinggroupdrive: ['超星小组网盘', 'Chaoxing'],
-  mopan: ['魔盘', 'MoPan'],
-  s3: ['S3 对象存储', 'S3'],
-  uss: ['又拍云', 'UPYUN'],
-  doge: ['多吉云', 'DogeCloud'],
+  alidoc: ['钉钉文档', 'DingTalk Docs', '釘釘文件'],
+  wps: ['WPS 云文档', 'WPS', 'WPS 雲文件'],
+  chaoxinggroupdrive: ['超星小组网盘', 'Chaoxing', '超星小組網盤'],
+  mopan: ['魔盘', 'MoPan', '魔盤'],
+  s3: ['S3 对象存储', 'S3', 'S3 物件儲存'],
+  uss: ['又拍云', 'UPYUN', '又拍雲'],
+  doge: ['多吉云', 'DogeCloud', '多吉雲'],
 };
 const ORDER = Object.keys(OTHERS);
 
@@ -101,13 +101,13 @@ export function driveMeta(id: string, name?: string): DriveMeta {
   const own = DRIVES.find((d) => d.id === id);
   if (own) return own;
   const known = OTHERS[id];
-  const label = known ? known[getLocale() === 'zh-CN' ? 0 : 1] : name || id.charAt(0).toUpperCase() + id.slice(1);
+  const label = known ? (getLocale() === 'zh-TW' && known[2]) || known[isChinese() ? 0 : 1] : name || id.charAt(0).toUpperCase() + id.slice(1);
   return { id, label, mark: label.match(/[\u4e00-\u9fff]/)?.[0] ?? label.slice(0, 1).toUpperCase(), hue: '#64748b', how: 'form' };
 }
 
 /** A name inside a Chinese sentence: 登录 115 网盘, but 登录夸克网盘. */
 export function inSentence(name: string): string {
-  return getLocale() === 'zh-CN' && /^[\x21-\x7e]/.test(name) ? ` ${name}` : name;
+  return isChinese() && /^[\x21-\x7e]/.test(name) ? ` ${name}` : name;
 }
 
 /** The common ones first, then by name. */

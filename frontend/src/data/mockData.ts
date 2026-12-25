@@ -167,7 +167,7 @@ export const INITIAL_EXTENSIONS: ExtensionItem[] = [
     name: '蓝光菜单',
     category: 'interact',
     version: '1.5.1',
-    size: '126 MB',
+    size: '44.5 MB',
     author: 'Temurin 17 + libbluray',
     installed: false,
     enabled: true,

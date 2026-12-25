@@ -66,6 +66,18 @@ var subTrans = struct {
 	sent time.Time
 }{}
 
+// transLang is the language to translate into: the interface's until one is
+// chosen.
+func transLang(s store.SoftwareSettings) subtrans.Language {
+	code := s.SubTransLang
+	if code == "" {
+		if code = i18n.Lang(); code == i18n.EnUS {
+			code = "en"
+		}
+	}
+	return subtrans.LanguageOf(code)
+}
+
 // subEngine is the engine the settings name.
 func (a *AppAPI) subEngine(s store.SoftwareSettings) (*subtrans.Engine, error) {
 	cfg, err := subtrans.LoadConfig(subtrans.Dir(a.store.DataDir))
@@ -74,7 +86,7 @@ func (a *AppAPI) subEngine(s store.SoftwareSettings) (*subtrans.Engine, error) {
 	}
 	hc := extClient()
 	hc.Timeout = 90 * time.Second
-	e := &subtrans.Engine{Config: cfg, Client: hc, Lang: subtrans.LanguageOf(s.SubTransLang)}
+	e := &subtrans.Engine{Config: cfg, Client: hc, Lang: transLang(s)}
 	if s.SubTransEngine == "ai" {
 		e.AI, e.Protocol, e.BaseURL, e.Model, e.Key = true, s.SubTransProtocol, s.SubTransBaseURL, strings.TrimSpace(s.SubTransModel), strings.TrimSpace(s.SubTransKey)
 		if !slices.Contains(subtrans.Protocols, e.Protocol) {
@@ -94,7 +106,7 @@ func (a *AppAPI) subTransFill(st SubTransState) SubTransState {
 		st.Engine, st.Model = "ai", s.SubTransModel
 		st.Ready = strings.TrimSpace(s.SubTransModel) != ""
 	}
-	st.Lang, st.Both = subtrans.LanguageOf(s.SubTransLang).Code, s.SubTransBoth
+	st.Lang, st.Both = transLang(s).Code, s.SubTransBoth
 	return st
 }
 
@@ -176,6 +188,14 @@ func (a *AppAPI) SubTransStart() (SubTransState, error) {
 	}
 	snap := a.mpv.Snapshot()
 	src, ok := a.mpv.SubtitleSource()
+	if ok && isSpeechSub(src.File) {
+		// 实时生成字幕 translates its own as they come.
+		_, err := a.SpeechOptions(st.Settings.SpeechLang, eng.Lang.Code, st.Settings.SubTransBoth)
+		if err == nil && a.SpeechGet().Phase == "" {
+			_, err = a.SpeechStart()
+		}
+		return a.SubTransGet(), err
+	}
 	subTrans.Lock()
 	var cues []subtrans.Cue
 	prev := ""
@@ -218,6 +238,12 @@ const subTransPrefix = "mpgtr-"
 
 func isSubTrans(file string) bool {
 	return strings.HasPrefix(filepath.Base(filepath.Dir(file)), subTransPrefix)
+}
+
+// isSpeechSub: 实时生成字幕 wrote it.
+func isSpeechSub(file string) bool {
+	dir := filepath.Base(filepath.Dir(file))
+	return strings.HasPrefix(dir, speechPrefix) || strings.HasPrefix(dir, subTransPrefix+"say-")
 }
 
 // subTransCues reads the lines of src.

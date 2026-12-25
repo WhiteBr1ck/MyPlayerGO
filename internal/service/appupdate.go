@@ -427,18 +427,11 @@ func (u *updater) download() UpdateState {
 	go func() {
 		a := rel.Asset
 		dst := filepath.Join(u.dir, a.Name)
-		// A broken connection retries (resuming); a bad checksum starts over.
-		backoff := []time.Duration{2 * time.Second, 5 * time.Second, 15 * time.Second, 30 * time.Second}
 		err := os.MkdirAll(u.dir, 0o755)
-		for attempt := 0; err == nil; attempt++ {
+		if err == nil {
 			err = update.Download(context.Background(), u.hc, a.URL, dst, a.Size, a.SHA256, func(p update.Progress) {
 				u.set(func(st *UpdateState) { st.Bytes, st.Total, st.Speed = p.Bytes, p.Total, p.Speed })
 			})
-			if err == nil || attempt >= len(backoff) {
-				break
-			}
-			time.Sleep(backoff[attempt])
-			err = nil
 		}
 		u.mu.Lock()
 		u.downloading = false

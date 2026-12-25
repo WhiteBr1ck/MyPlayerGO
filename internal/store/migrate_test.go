@@ -153,7 +153,7 @@ func TestMigrate15NothingBuiltIn(t *testing.T) {
 	migrateState(&st)
 	ids := extByID(t, st.Extensions)
 	for _, id := range []string{"ext-hdr-falsecolor", EnhanceExtensionID} {
-		if e := ids[id]; e.Kind != "download" || e.Installed || e.Size == "内置" || e.Size == "" {
+		if e := ids[id]; e.Kind != "download" || e.Installed || e.Size == "内置" {
 			t.Errorf("%s: %+v", id, e)
 		}
 	}

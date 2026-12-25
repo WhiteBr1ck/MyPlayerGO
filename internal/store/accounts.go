@@ -68,7 +68,7 @@ var settingScopes = map[string]Scope{
 	"fileAssociation": ScopeMachine, "standaloneOnOpen": ScopeMachine, "hwdecMode": ScopeMachine,
 	"cacheSizeMb": ScopeMachine, "prefetchThreads": ScopeMachine, "fallbackFont": ScopeMachine, "javaHomePath": ScopeMachine,
 	"screenshotFolder": ScopeMachine, "closeToTray": ScopeMachine, "multiInstance": ScopeMachine, "tmdbKey": ScopeMachine,
-	"assrtKey": ScopeMachine, "openSubKey": ScopeMachine, "playerVolume": ScopeMachine,
+	"assrtKey": ScopeMachine, "openSubKey": ScopeMachine, "playerVolume": ScopeMachine, "audioDevice": ScopeMachine, "audioDeviceName": ScopeMachine, "audioPassthrough": ScopeMachine,
 	"tmdbApiUrl": ScopeMachine, "tmdbImageUrl": ScopeMachine, "bangumiApiUrl": ScopeMachine, "bangumiImageUrl": ScopeMachine, // this PC's network
 	"proxyMode": ScopeMachine, "proxyUrl": ScopeMachine,
 	"danmakuServer":  ScopeMachine, // its address holds a token

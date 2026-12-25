@@ -1,0 +1,157 @@
+{
+  "schema": 1,
+  "generated": "2026-12-24T18:06:10Z",
+  "extensions": [
+    {
+      "id": "ext-anime4k",
+      "version": "4.0.1",
+      "category": "quality",
+      "size": 275682,
+      "sha256": "8c8633e44fc2b15f1e268809e6ffb7a5aa478d0a1adea5fe97bd583a7dd75b41",
+      "url": "anime4k-4.0.1.zip"
+    },
+    {
+      "id": "ext-bdj-menu",
+      "version": "1.0",
+      "category": "interact",
+      "size": 46648658,
+      "sha256": "d7dd0334af55838d0d5a6e7e67563961d28b0c943945202135c25d4a6326b359",
+      "url": "bdj-menu-1.0.zip"
+    },
+    {
+      "id": "ext-bdj-menu",
+      "version": "1.0",
+      "category": "interact",
+      "platform": "darwin-amd64",
+      "size": 40706683,
+      "sha256": "893be2e5d255100ef2a81d81166ae146606423a0a6ad405a49c8af75c4292e82",
+      "url": "bdj-menu-1.0-darwin-amd64.zip"
+    },
+    {
+      "id": "ext-bdj-menu",
+      "version": "1.0",
+      "category": "interact",
+      "platform": "darwin-arm64",
+      "size": 46115397,
+      "sha256": "ed2a8d96fa3b9d38b19acf83b1ccf32301cf576ee9536a0b9dc32a7b1ee470bb",
+      "url": "bdj-menu-1.0-darwin-arm64.zip"
+    },
+    {
+      "id": "ext-bdj-menu",
+      "version": "1.0",
+      "category": "interact",
+      "platform": "linux-amd64",
+      "size": 50637046,
+      "sha256": "7f9923c83b80d86d52ad069aa9c92d01967dbbb995bd3f3e2ba65ed4d3f25e36",
+      "url": "bdj-menu-1.0-linux-amd64.zip"
+    },
+    {
+      "id": "ext-cloud-drives",
+      "version": "1.0",
+      "category": "interact",
+      "size": 63186434,
+      "sha256": "0428d80802510340e96c050283e046c54c63d70fcce3f03062a8a333f76b62c7",
+      "url": "cloud-drives-1.0.zip",
+      "minApp": "0.0.23"
+    },
+    {
+      "id": "ext-cloud-drives",
+      "version": "1.0",
+      "category": "interact",
+      "platform": "darwin-amd64",
+      "size": 62616063,
+      "sha256": "c4d49dd681bb169c00994bd1b4a2d644137df37a6dd4273ec9f88860bb515152",
+      "url": "cloud-drives-1.0-darwin-amd64.zip",
+      "minApp": "0.0.23"
+    },
+    {
+      "id": "ext-cloud-drives",
+      "version": "1.0",
+      "category": "interact",
+      "platform": "darwin-arm64",
+      "size": 60750151,
+      "sha256": "84d0a28b910ef08c228e801a20021baa2b7996ad045b41061d839751d957ef8a",
+      "url": "cloud-drives-1.0-darwin-arm64.zip",
+      "minApp": "0.0.23"
+    },
+    {
+      "id": "ext-cloud-drives",
+      "version": "1.0",
+      "category": "interact",
+      "platform": "linux-amd64",
+      "size": 62656774,
+      "sha256": "8ee6d4b085bf912c283ca24063dbc3d768626187d62c85cf1c080091607e1de7",
+      "url": "cloud-drives-1.0-linux-amd64.zip"
+    },
+    {
+      "id": "ext-enhance",
+      "version": "1.0",
+      "category": "quality",
+      "size": 275682,
+      "sha256": "8c8633e44fc2b15f1e268809e6ffb7a5aa478d0a1adea5fe97bd583a7dd75b41",
+      "url": "enhance-1.0.zip"
+    },
+    {
+      "id": "ext-hdr-falsecolor",
+      "version": "1.1",
+      "category": "pro",
+      "size": 179112,
+      "sha256": "a175b8d72fd4cde4ae18f5aff0bedb10d482af37ff25d64fc8fcf3d5b9f79ecf",
+      "url": "hdr-analysis-1.1.zip",
+      "abi": 1
+    },
+    {
+      "id": "ext-nvidia-interp",
+      "version": "1.0",
+      "category": "quality",
+      "size": 8211852,
+      "sha256": "8514bf8d8ca32c105c8ca81330b6018c53cf1e420543e49245f13be9ef12d9ca",
+      "url": "nvidia-interp-1.0.zip",
+      "minApp": "0.0.23"
+    },
+    {
+      "id": "ext-subtitle-sync",
+      "version": "1.0",
+      "category": "interact",
+      "platform": "windows-amd64",
+      "size": 11598552,
+      "sha256": "6ef27c8411ef60473fb020b90cd514970f29f6acc519cc0996411fe25e42f335",
+      "url": "subtitle-sync-1.0.zip"
+    },
+    {
+      "id": "ext-subtitle-sync",
+      "version": "1.0",
+      "category": "interact",
+      "platform": "darwin-amd64",
+      "size": 15437625,
+      "sha256": "9cf486eb932ba253bf72673498799397d8885ad2953630d9915a5fd764f2d47c",
+      "url": "subtitle-sync-1.0-darwin-amd64.zip"
+    },
+    {
+      "id": "ext-subtitle-sync",
+      "version": "1.0",
+      "category": "interact",
+      "platform": "darwin-arm64",
+      "size": 15424002,
+      "sha256": "40de8daf5324736a33693b4fbdfa4cec1c0cafabe94c4b6511d8a9070090b7a6",
+      "url": "subtitle-sync-1.0-darwin-arm64.zip"
+    },
+    {
+      "id": "ext-subtitle-sync",
+      "version": "1.0",
+      "category": "interact",
+      "platform": "linux-amd64",
+      "size": 14268012,
+      "sha256": "021ee057841ba2c9fe867ec0d0da4aa97a6a0aefac65f26eb451b8b5766710a3",
+      "url": "subtitle-sync-1.0-linux-amd64.zip"
+    },
+    {
+      "id": "ext-subtitle-translate",
+      "version": "1.0",
+      "category": "interact",
+      "size": 610,
+      "sha256": "dfd48794b717175b9913d788440973b6caccc3a8b397b6db55c5a1eda6b9603a",
+      "url": "subtitle-translate-1.0.zip"
+    }
+  ]
+}

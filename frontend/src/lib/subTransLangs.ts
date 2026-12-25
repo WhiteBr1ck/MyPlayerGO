@@ -1,4 +1,4 @@
-import { useT, type MessageKey } from '../i18n';
+import { getLocale, useT, type MessageKey } from '../i18n';
 
 /** The target languages of 字幕翻译 (Go: subtrans.Languages). */
 const LANGS: [code: string, label: MessageKey][] = [
@@ -16,6 +16,12 @@ const LANGS: [code: string, label: MessageKey][] = [
   ['vi', 'subTrans.lang.vi'],
   ['th', 'subTrans.lang.th'],
 ];
+
+/** The one to begin with: the interface's (Go: transLang). */
+export function firstTransLang(): string {
+  const l: string = getLocale();
+  return l === 'en-US' ? 'en' : l;
+}
 
 export function useSubTransLangs(): { value: string; label: string }[] {
   const tr = useT();

@@ -53,6 +53,12 @@
   --accent-glow: rgba(29, 31, 36, 0.18);
 }
 
+/* Taiwanese character forms (fonts.css). */
+:root:lang(zh-TW) {
+  --font-sans: "MPG Latin", "MPG TC", "MPG CJK", "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Yu Gothic UI", "Meiryo UI", "Malgun Gothic", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", "Cascadia Code", "SF Mono", Consolas, "MPG TC", "Microsoft YaHei UI", "Microsoft YaHei", ui-monospace, monospace;
+}
+
 :root,
 [data-theme="light"] {
   color-scheme: light;

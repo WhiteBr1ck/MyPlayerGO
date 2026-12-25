@@ -1,6 +1,7 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { noHdrOutput, notWindows } from '../lib/bridge';
 import { zhCN } from './zh-CN';
+import { zhTW } from './zh-TW';
 import { enUS } from './en-US';
 
 /** Recursive structural type derived from zh-CN so every locale must supply every key. */
@@ -32,6 +33,7 @@ export type MessageKey = LeafKeys<typeof zhCN>;
  */
 export const LOCALES = {
   'zh-CN': zhCN,
+  'zh-TW': zhTW,
   'en-US': enUS,
 } as const satisfies Record<string, Messages>;
 
@@ -40,6 +42,7 @@ export type Locale = keyof typeof LOCALES;
 /** Language names are intentionally written in their own language. */
 export const LOCALE_OPTIONS: readonly { value: Locale; label: string }[] = [
   { value: 'zh-CN', label: '简体中文' },
+  { value: 'zh-TW', label: '繁體中文' },
   { value: 'en-US', label: 'English' },
 ];
 
@@ -67,6 +70,9 @@ export function setLocale(lang?: string | null): void {
   if (typeof document !== 'undefined') document.documentElement.lang = next;
   listeners.forEach((fn) => fn());
 }
+
+/** Either Chinese: full-width punctuation, dates as 10月3日. */
+export const isChinese = (locale: Locale = currentLocale): boolean => locale.startsWith('zh');
 
 export function subscribeLocale(fn: () => void): () => void {
   listeners.add(fn);

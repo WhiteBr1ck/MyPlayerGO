@@ -72,3 +72,32 @@ func TestPlatformMatchingAndCompat(t *testing.T) {
 		}
 	}
 }
+
+// The snapshot in the app: nothing in it dropped as unreadable, every
+// published package there, its zips on the release and its mirrors.
+func TestBuiltin(t *testing.T) {
+	m := Builtin()
+	if m == nil || len(m.Extensions) != strings.Count(string(builtinJSON), `"sha256"`) {
+		t.Fatalf("snapshot: %+v", m)
+	}
+	for _, e := range m.Extensions {
+		if !strings.HasPrefix(e.URL, releaseURL) {
+			t.Errorf("%s: %s", e.ID, e.URL)
+		}
+		us := MirrorURLs(e.URL)
+		if len(us) != len(mirrors) || !strings.HasSuffix(us[0], "/"+e.URL) || !strings.HasPrefix(us[0], "https://") {
+			t.Errorf("mirrors of %s: %v", e.URL, us)
+		}
+	}
+	for _, p := range Packages {
+		if p.ID == "ext-speech-subtitles" {
+			continue // not published yet
+		}
+		if m.FindFor(p.ID, DefaultWindowsPlatform) == nil {
+			t.Errorf("%s is missing", p.ID)
+		}
+	}
+	if us := MirrorURLs("https://github.com/WhiteBr1ck/MyPlayerGO/releases/download/v0.1.0/x.exe"); us != nil {
+		t.Errorf("the app itself has no mirrors: %v", us)
+	}
+}

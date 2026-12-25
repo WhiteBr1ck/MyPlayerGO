@@ -306,6 +306,8 @@ const TrackCard: React.FC<{ ctl: PlayerController; kind: 'sub' | 'audio'; maxH: 
   const tracks: MpvTrack[] = s.tracks.filter((t) => t.type === kind);
   const current = kind === 'sub' ? s.subId : s.audioId;
   const isSub = kind === 'sub';
+  // 实时生成字幕 translates its own, and its lines are in time.
+  const heard = isSub && tracks.some((t) => t.id === current && t.made === 'speech');
   if (online)
     return (
       <div key="online" className="card-page" data-dir="in">
@@ -390,7 +392,7 @@ const TrackCard: React.FC<{ ctl: PlayerController; kind: 'sub' | 'audio'; maxH: 
           </button>
         </div>
       )}
-      {isSub && has(SUBSYNC_ID) && ctl.kind === 'mpv' && !s.live && !s.discMenuMode && tracks.some((t) => !t.image) && (
+      {isSub && !heard && has(SUBSYNC_ID) && ctl.kind === 'mpv' && !s.live && !s.discMenuMode && tracks.some((t) => !t.image) && (
         <div className="shrink-0 px-1.5">
           <button type="button" className="card-row" onClick={() => setSync(true)}>
             <span className="t-base min-w-0 flex-1 truncate font-medium text-white">{tr('subSync.title')}</span>
@@ -400,7 +402,7 @@ const TrackCard: React.FC<{ ctl: PlayerController; kind: 'sub' | 'audio'; maxH: 
           </button>
         </div>
       )}
-      {isSub && has(SUBTRANS_ID) && ctl.kind === 'mpv' && tracks.some((t) => !t.image) && (
+      {isSub && !heard && has(SUBTRANS_ID) && ctl.kind === 'mpv' && tracks.some((t) => !t.image) && (
         <div className="shrink-0 px-1.5">
           <button type="button" className="card-row" onClick={() => setTranslate(true)}>
             <span className="t-base min-w-0 flex-1 truncate font-medium text-white">{tr('subTrans.title')}</span>

@@ -2,6 +2,8 @@ package i18n
 
 import (
 	"errors"
+	"regexp"
+	"slices"
 	"testing"
 )
 
@@ -20,12 +22,41 @@ func TestCatalogParity(t *testing.T) {
 	}
 }
 
+var verb = regexp.MustCompile(`%[-+# 0-9.]*[a-zA-Z%]`)
+
+func TestCatalogVerbs(t *testing.T) {
+	for lang, cat := range catalogs {
+		for k, text := range cat {
+			if got, want := verb.FindAllString(text, -1), verb.FindAllString(zhCN[k], -1); !slices.Equal(got, want) {
+				t.Errorf("%s %s: verbs %v, want %v", lang, k, got, want)
+			}
+		}
+	}
+}
+
+func TestSystemLang(t *testing.T) {
+	for tag, want := range map[string]string{
+		"zh-TW": ZhTW, "zh-HK": ZhTW, "zh-MO": ZhTW, "zh-Hant": ZhTW, "zh-Hant-TW": ZhTW, "zh_TW.UTF-8": ZhTW, "zh_HK.utf8@x": ZhTW,
+		"zh-CN": ZhCN, "zh": ZhCN, "zh-SG": ZhCN, "zh-Hans-HK": ZhCN, "zh_CN.UTF-8": ZhCN,
+		"en-US": EnUS, "ja-JP": EnUS, "C": EnUS, "": EnUS,
+	} {
+		if got := langOf(tag); got != want {
+			t.Errorf("%q: %s, want %s", tag, got, want)
+		}
+	}
+	t.Logf("this computer: %q, %s", systemTag(), SystemLang())
+}
+
 func TestTranslateAndSwitch(t *testing.T) {
 	defer SetLang(ZhCN)
 
 	SetLang(ZhCN)
 	if got := T("tray.quit"); got != "退出" {
 		t.Fatalf("zh-CN tray.quit = %q", got)
+	}
+	SetLang(ZhTW)
+	if got := T("tray.quit"); got != "結束" {
+		t.Fatalf("zh-TW tray.quit = %q", got)
 	}
 	SetLang(EnUS)
 	if got := T("tray.quit"); got != "Quit" {

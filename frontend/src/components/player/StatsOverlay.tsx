@@ -4,7 +4,7 @@ import { Glyph } from '../icons/Icon';
 import { fmtNetSpeed } from './Scrubber';
 import { setStatsOpen } from './popupLayer';
 import { displayFps, interpOf, interpolatedFps, sourceFps, type Stats } from './frameRates';
-import { useLocale, useT } from '../../i18n';
+import { isChinese, useLocale, useT } from '../../i18n';
 
 /**
  * Video statistics, like YouTube's "stats for nerds": a panel that stays on
@@ -156,7 +156,7 @@ export const StatsOverlay: React.FC<{ open: boolean; top: number; left: number; 
   const outPeak = num(vt['max-luma']);
   const hw = str(s['hwdec-current']);
   const pix = str(vp['hw-pixelformat'])
-    ? locale === 'zh-CN'
+    ? isChinese(locale)
       ? `${str(vp['pixelformat'])}（${str(vp['hw-pixelformat'])}）`
       : `${str(vp['pixelformat'])} (${str(vp['hw-pixelformat'])})`
     : str(vp['pixelformat']);
@@ -171,11 +171,11 @@ export const StatsOverlay: React.FC<{ open: boolean; top: number; left: number; 
     num(s['mpg-dovi-profile']) > 0
       ? 'Dolby Vision'
       : gamma === 'hlg'
-        ? locale === 'zh-CN'
+        ? isChinese(locale)
           ? 'HDR（HLG）'
           : 'HDR (HLG)'
         : gamma === 'pq'
-          ? locale === 'zh-CN'
+          ? isChinese(locale)
             ? 'HDR（PQ）'
             : 'HDR (PQ)'
           : gamma

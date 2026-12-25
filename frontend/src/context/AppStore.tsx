@@ -940,7 +940,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const offProg = onDesktopEvent<ExtensionProgress>('myplayergo:extension-progress', (p) => {
       setExtProgress((prev) => {
         const next = { ...prev };
-        if (p.phase === 'done' || p.phase === 'error') delete next[p.id];
+        if (p.phase === 'done' || p.phase === 'error' || p.phase === 'stopped') delete next[p.id];
         else next[p.id] = p;
         return next;
       });
@@ -968,7 +968,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setExtensions(list);
           showToast(t('toast.extInstalled', { name }));
         })
-        .catch((err) => showToast(errorMessage(err)))
+        .catch((err) => errorMessage(err) !== 'cancelled' && showToast(errorMessage(err)))
         .finally(() =>
           setExtProgress((prev) => {
             const next = { ...prev };

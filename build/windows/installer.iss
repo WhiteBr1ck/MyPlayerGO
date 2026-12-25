@@ -72,6 +72,7 @@ VersionInfoDescription=MyPlayerGO Setup
 
 [Languages]
 Name: "chinesesimplified"; MessagesFile: "compiler:Languages\ChineseSimplified.isl"
+Name: "chinesetraditional"; MessagesFile: "compiler:Languages\ChineseTraditional.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Messages]
@@ -79,6 +80,10 @@ chinesesimplified.WizardSelectTasks=安装选项
 chinesesimplified.SelectTasksDesc=选好后点击“安装”。
 chinesesimplified.InstallingLabel=请稍候。
 chinesesimplified.FinishedHeadingLabel=安装完成
+chinesetraditional.WizardSelectTasks=安裝選項
+chinesetraditional.SelectTasksDesc=選好後按「安裝」。
+chinesetraditional.InstallingLabel=請稍候。
+chinesetraditional.FinishedHeadingLabel=安裝完成
 english.WizardSelectTasks=Install options
 english.SelectTasksDesc=Choose your options, then click Install.
 english.InstallingLabel=Please wait.
@@ -94,6 +99,15 @@ chinesesimplified.DirChange=更改(&C)…
 chinesesimplified.DirBrowse=选择安装位置（会在其中建立 MyPlayerGO 文件夹）
 chinesesimplified.FinishedText=可以从开始菜单打开 MyPlayerGO。
 chinesesimplified.DeleteData=是否同时删除 MyPlayerGO 的用户数据？%n%n包括设置、播放记录、媒体服务器、刮削的资料和缓存。删除后无法恢复。
+chinesetraditional.AssocGroup=檔案關聯：
+chinesetraditional.AssocVideo=用 MyPlayerGO 開啟影片檔案
+chinesetraditional.AssocAudio=用 MyPlayerGO 開啟音訊檔案
+chinesetraditional.AdditionalIcons=捷徑：
+chinesetraditional.DirGroup=安裝位置：
+chinesetraditional.DirChange=變更(&C)…
+chinesetraditional.DirBrowse=選擇安裝位置（會在其中建立 MyPlayerGO 資料夾）
+chinesetraditional.FinishedText=可以從開始功能表開啟 MyPlayerGO。
+chinesetraditional.DeleteData=是否同時刪除 MyPlayerGO 的使用者資料？%n%n包括設定、播放記錄、媒體伺服器、抓取的影片資料和快取。刪除後無法復原。
 english.AssocGroup=File associations:
 english.AssocVideo=Open video files with MyPlayerGO
 english.AssocAudio=Open audio files with MyPlayerGO

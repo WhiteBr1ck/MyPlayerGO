@@ -3,6 +3,7 @@ package service
 import (
 	"errors"
 	"math"
+	"slices"
 	"sync"
 	"time"
 
@@ -46,6 +47,49 @@ func (a *AppAPI) MpvSetLeveling(mode string) error {
 	err := a.store.Update(func(st *store.State) { st.Settings.AudioLeveling = mode })
 	a.settingsChanged("")
 	a.mpv.ApplyLeveling()
+	return err
+}
+
+// AudioOutput is where the sound goes: Device is mpv's name for it ("" the
+// system's own), Name what people call it.
+type AudioOutput struct {
+	Device      string            `json:"device"`
+	Name        string            `json:"name"`
+	Passthrough bool              `json:"passthrough"`
+	Devices     []mpv.AudioDevice `json:"devices"`
+}
+
+// AudioOutputs is the choice and what there is to choose from.
+func (a *AppAPI) AudioOutputs() AudioOutput {
+	s := a.store.Snapshot().Settings
+	out := AudioOutput{Device: s.AudioDevice, Name: s.AudioDeviceName, Passthrough: s.AudioPassthrough, Devices: a.mpv.AudioOutputs()}
+	out.Devices = slices.DeleteFunc(slices.Clone(out.Devices), func(d mpv.AudioDevice) bool { return d.Name == "auto" })
+	return out
+}
+
+// SetAudioOutput keeps the choice and plays by it.
+func (a *AppAPI) SetAudioOutput(device string, passthrough bool) error {
+	if device == "auto" {
+		device = ""
+	}
+	name := ""
+	if device != "" {
+		if old := a.store.Snapshot().Settings; old.AudioDevice == device {
+			name = old.AudioDeviceName
+		}
+		for _, d := range a.mpv.AudioOutputs() {
+			if d.Name == device {
+				name = d.Description
+			}
+		}
+	}
+	err := a.store.Update(func(st *store.State) {
+		st.Settings.AudioDevice, st.Settings.AudioDeviceName, st.Settings.AudioPassthrough = device, name, passthrough
+	})
+	a.settingsChanged("")
+	if a.mpv.IsRunning() {
+		return a.mpv.UseAudioOutput(device, passthrough)
+	}
 	return err
 }
 
