@@ -87,6 +87,7 @@ struct ServerSeriesScreen: View {
             if let e = series.error { ErrorLine(e).padding(.horizontal, l.margin) }
             episodes(l)
             PeopleShelf(people: d.map { People.of($0, server: i.serverId) } ?? [], layout: l)
+            StillsShelf(of: d.map { .init($0) })
             if !series.similar.isEmpty { Shelf(L("detail.moreLike"), items: series.similar) { ServerCard(item: $0, space: "similar") } }
             if let d { ServerFacts(item: i, detail: d, layout: l) }
         }

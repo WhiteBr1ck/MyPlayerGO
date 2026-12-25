@@ -23,6 +23,7 @@ final class BrowserModel {
 
     private(set) var folders: [API.Entry] = []
     private(set) var files: [API.Entry] = []
+    private(set) var pictures: [API.Entry] = []
 
     /// Listings of this session: a folder opened again shows at once.
     private static var kept: [String: API.Listing] = [:]
@@ -75,6 +76,7 @@ final class BrowserModel {
         }
         folders = sorted(all.filter { $0.media == nil })
         files = sorted(all.filter { $0.media != nil })
+        pictures = sorted((state.value?.images ?? []).filter { $0.media != nil })
     }
 
     func shown(_ l: [API.Entry]) -> [API.Entry] {

@@ -72,6 +72,7 @@ struct FileFilmScreen: View {
                 Shelf(L("detail.episodes"), .thumb, items: work.files) { f in FileEpisodeCard(file: f).opacity(f.path == file.path ? 0.5 : 1) }
             }
             if let m { PeopleShelf(people: FilePeople.of(m), layout: l) }
+            StillsShelf(of: slot.isKnown ? .init(file: file, m) : nil)
             FactRows(rows: rows(file, m), layout: l)
             MediaInfoSection(file: file, details: FileDetails.shared.slot(for: file).details, layout: l, target: .file(file))
         }

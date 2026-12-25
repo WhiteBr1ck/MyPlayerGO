@@ -431,6 +431,17 @@ func (a *AppAPI) HostDiscFiles(serverID, path string) ([]vfs.HostDiscFile, error
 	return l, nil
 }
 
+// HostPicture is where the app reads a picture whole: of a share, beside a
+// film, or a still (an address of the gateway already).
+func (a *AppAPI) HostPicture(serverID, path string) (string, error) {
+	req, _ := a.localCopy(mpv.PlayRequest{Path: path, ServerID: serverID})
+	req, err := a.resolvePlayable(req)
+	if err != nil {
+		return "", err
+	}
+	return req.Path, nil
+}
+
 // HostWarm reads the start and the end (where many files have their index)
 // of what plays next into the cache, so that it starts at once.
 func (a *AppAPI) HostWarm(serverID, path string) error {

@@ -4139,6 +4139,10 @@ nonisolated extension Backend {
     /// suspended: connections from before are dead without saying so.
     func hostNetworkChanged() async throws { try await run("HostNetworkChanged", []) }
 
+    /// HostPicture is where the app reads a picture whole: of a share, beside a
+    /// film, or a still (an address of the gateway already).
+    @discardableResult func hostPicture(_ serverID: String, path: String) async throws -> String { try await call("HostPicture", [serverID, path]) }
+
     /// HostPlay is PlayMedia for the Swift player: discs and shares are read by
     /// the player through the backend itself, and the folder listing for
     /// subtitles doesn't hold up the start.

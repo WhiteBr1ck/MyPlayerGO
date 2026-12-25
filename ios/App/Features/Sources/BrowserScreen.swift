@@ -31,8 +31,9 @@ struct BrowserScreen: View {
     }
 
     @ViewBuilder private var content: some View {
-        let folders = browser.shown(browser.folders), files = browser.shown(browser.files)
-        if browser.state.value != nil, folders.isEmpty, files.isEmpty, browser.filter.isEmpty {
+        let folders = browser.shown(browser.folders), files = browser.shown(browser.files), images = browser.shown(browser.pictures)
+        let none = folders.isEmpty && files.isEmpty && images.isEmpty
+        if browser.state.value != nil, none, browser.filter.isEmpty {
             EmptyState(.folderOpen, L("sources.emptyFolder"))
         } else if browser.look == .poster {
             ScrollView {
@@ -43,25 +44,30 @@ struct BrowserScreen: View {
                     if !files.isEmpty {
                         PosterGrid(items: files) { f in if let m = f.media { FilmCard(item: m) { show(m) } menu: { fileMenu(m) } } }
                     }
+                    if !images.isEmpty { PictureGrid(all: images.compactMap(Picture.init), isTitled: !folders.isEmpty || !files.isEmpty) }
                 }
                 .padding(.vertical, Space.m)
             }
             .refreshable { await reload() }
-            .overlay { nothing(folders.isEmpty && files.isEmpty && !browser.filter.isEmpty) }
+            .overlay { nothing(none && !browser.filter.isEmpty) }
         } else {
-            let all = Dictionary((folders + files).map { ($0.id, $0) }) { a, _ in a }
-            KitList(sections: [.init(id: "folders", rows: folders.map(row)), .init(id: "files", rows: files.map(row))],
-                    open: { id in if let f = all[id] { if let m = f.media { show(m) } else { open(f) } } },
+            let all = Dictionary((folders + files + images).map { ($0.id, $0) }) { a, _ in a }
+            let pictures = images.compactMap(Picture.init)
+            KitList(sections: [.init(id: "folders", rows: folders.map(row)), .init(id: "files", rows: files.map(row)), .init(id: "pictures", rows: images.map(row))],
+                    open: { id in
+                        guard let f = all[id] else { return }
+                        if let p = Picture(f) { PictureViewer.open(pictures, at: p) } else if let m = f.media { show(m) } else { open(f) }
+                    },
                     refresh: reload, covered: PageSearch.height) { id in
                 guard let f = all[id] else { return nil }
                 // A tree of its own: it needs what the lines look up.
                 let line = Group {
-                    if let m = f.media { FileLine(entry: f, item: m).contextMenu { fileMenu(m) } } else { FolderLine(entry: f, place: browser.place).contextMenu { folderMenu(f) } }
+                    if let p = Picture(f) { PictureLine(entry: f, picture: p) } else if let m = f.media { FileLine(entry: f, item: m).contextMenu { fileMenu(m) } } else { FolderLine(entry: f, place: browser.place).contextMenu { folderMenu(f) } }
                 }
                 return AnyView(line.environment(model).environment(router).environment(session))
             }
             .ignoresSafeArea()
-            .overlay { nothing(folders.isEmpty && files.isEmpty && !browser.filter.isEmpty) }
+            .overlay { nothing(none && !browser.filter.isEmpty) }
         }
     }
 
@@ -231,12 +237,6 @@ private struct FileLine: View {
     @Environment(AppModel.self) private var model
     @Environment(PlayerSession.self) private var session
 
-    private var date: String {
-        guard entry.modTime > 0 else { return "" }
-        // Milliseconds; some servers' lists say seconds.
-        let d = Date(timeIntervalSince1970: Double(entry.modTime) / (entry.modTime > 100_000_000_000 ? 1000 : 1))
-        return d.formatted(.dateTime.year().month(.twoDigits).day(.twoDigits).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Language.shared.code.locale))
-    }
 
     var body: some View {
         let shown = MetaStore.shared.dressed(item)
@@ -259,7 +259,7 @@ private struct FileLine: View {
                     if progress > 0, progress < 0.97 { ProgressView(value: progress).tint(.ink2).frame(width: 60) }
                 }
                 .font(.footnote).foregroundStyle(.ink3)
-                if !date.isEmpty { Text(verbatim: date).font(.footnote).monospacedDigit().foregroundStyle(.ink3) }
+                if !entry.date.isEmpty { Text(verbatim: entry.date).font(.footnote).monospacedDigit().foregroundStyle(.ink3) }
                 if !features.isEmpty { HStack(spacing: 5) { ForEach(features.prefix(4)) { Badge($0, size: .small) } }.foregroundStyle(.ink2).padding(.top, 1) }
             }
             Spacer(minLength: 8)
@@ -273,6 +273,51 @@ private struct FileLine: View {
             try? await Task.sleep(for: .milliseconds(600))
             if !Task.isCancelled { await FileDetails.shared.load([item], beside: session) }
         }
+    }
+}
+
+private extension API.Entry {
+    var date: String {
+        guard modTime > 0 else { return "" }
+        // Milliseconds; some servers' lists say seconds.
+        let d = Date(timeIntervalSince1970: Double(modTime) / (modTime > 100_000_000_000 ? 1000 : 1))
+        return d.formatted(.dateTime.year().month(.twoDigits).day(.twoDigits).hour(.twoDigits(amPM: .omitted)).minute(.twoDigits).locale(Language.shared.code.locale))
+    }
+}
+
+private struct PictureLine: View {
+    let entry: API.Entry
+    let picture: Picture
+    var body: some View {
+        HStack(spacing: 14) {
+            RemoteImage(picture.thumb, icon: .image).frame(width: 42, height: 42).clipShape(.rect(cornerRadius: 6)).background { PictureSpot(id: picture.id) }
+            VStack(alignment: .leading, spacing: 4) {
+                Text(verbatim: entry.name).foregroundStyle(.ink1).lineLimit(2)
+                HStack(spacing: 10) {
+                    Text(Int64(entry.size), format: .byteCount(style: .file))
+                    if !entry.date.isEmpty { Text(verbatim: entry.date) }
+                }
+                .font(.footnote).monospacedDigit().foregroundStyle(.ink3)
+            }
+            Spacer(minLength: 8)
+        }
+        .contentShape(.rect)
+    }
+}
+
+/// The pictures of a folder, close together.
+private struct PictureGrid: View {
+    let all: [Picture]
+    let isTitled: Bool
+    @Environment(\.horizontalSizeClass) private var width
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if isTitled { SectionTitle(L("browser.picturesHeading")) }
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: width == .regular ? 140 : 104), spacing: 6)], spacing: 6) {
+                ForEach(all) { PictureTile(picture: $0, all: all) }
+            }
+        }
+        .padding(.horizontal, Space.margin(width))
     }
 }
 

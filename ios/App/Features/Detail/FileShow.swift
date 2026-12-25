@@ -106,6 +106,7 @@ struct FileShowScreen: View {
             if let e = show.error { ErrorLine(e).padding(.horizontal, l.margin) }
             episodes(seasons, next, l)
             if let m { PeopleShelf(people: FilePeople.of(m), layout: l) }
+            StillsShelf(of: all.first.flatMap { .init(file: $0, MetaStore.shared.slot(for: $0).meta, show: true) })
             FactRows(rows: rows(m), layout: l)
         }
         .task {

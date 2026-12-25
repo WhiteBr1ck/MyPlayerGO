@@ -163,6 +163,7 @@ struct ServerFilmScreen: View {
             }
             if let error = film.error { ErrorLine(error).padding(.horizontal, l.margin) }
             PeopleShelf(people: d.map { People.of($0, server: i.serverId) } ?? [], layout: l)
+            StillsShelf(of: d.map { .init($0) })
             if let c = film.collection { Shelf(c.name, items: film.collected.filter { $0.id != i.id }, more: { router.push(.item(c)) }) { ServerCard(item: $0, space: "collection") } }
             if !film.similar.isEmpty { Shelf(L("detail.moreLike"), items: film.similar) { ServerCard(item: $0, space: "similar") } }
             if let d { ServerFacts(item: i, detail: d, layout: l) }
