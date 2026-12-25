@@ -779,6 +779,7 @@ func reapRFSHandles() {
 			h.cur = nil
 			h.closed = true
 			h.mu.Unlock()
+			dropCachedFile(h.key)
 		}
 	}
 }

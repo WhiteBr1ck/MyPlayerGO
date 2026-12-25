@@ -1,6 +1,7 @@
 package vfs
 
 import (
+	"context"
 	"encoding/binary"
 	"io"
 )
@@ -30,13 +31,17 @@ type DoviTS struct {
 }
 
 func (d DoviTS) ReadAt(p []byte, off int64) (int, error) {
+	return d.ReadAtContext(context.Background(), p, off)
+}
+
+func (d DoviTS) ReadAtContext(ctx context.Context, p []byte, off int64) (int, error) {
 	if off >= d.Size {
 		return 0, io.EOF
 	}
 	start := max(0, (off/tsPacket-tsContext)*tsPacket)
 	end := min(d.Size, ((off+int64(len(p))+tsPacket-1)/tsPacket+tsContext)*tsPacket)
 	buf := make([]byte, end-start)
-	n, err := d.R.ReadAt(buf, start)
+	n, err := readAtCtx(ctx, d.R, buf, start)
 	if n < len(buf) && err != nil && err != io.EOF {
 		// Fall back to the plain bytes for what could be read.
 		if int64(n) <= off-start {

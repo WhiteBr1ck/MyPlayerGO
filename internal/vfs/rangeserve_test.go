@@ -2,6 +2,7 @@ package vfs
 
 import (
 	"bytes"
+	"context"
 	"fmt"
 	"io"
 	"math/rand"
@@ -9,6 +10,7 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 type countingReaderAt struct {
@@ -112,5 +114,79 @@ func TestBlockCacheEvictionConcurrent(t *testing.T) {
 		if err := <-errs; err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// gatedReaderAt lets reads through one by one; one whose request is gone
+// leaves.
+type gatedReaderAt struct {
+	countingReaderAt
+	turn chan struct{}
+	left atomic.Int64
+}
+
+func (g *gatedReaderAt) ReadAtContext(ctx context.Context, p []byte, off int64) (int, error) {
+	select {
+	case <-g.turn:
+	case <-ctx.Done():
+		g.left.Add(1)
+		return 0, ctx.Err()
+	}
+	return g.ReadAt(p, off)
+}
+
+// After a seek the old request's reads that still wait aren't made; a
+// request that wants one of the same blocks gets it all the same.
+func TestServeRangesGivesUp(t *testing.T) {
+	data := make([]byte, 20*chunkSize)
+	rand.New(rand.NewSource(4)).Read(data)
+	src := &gatedReaderAt{countingReaderAt: countingReaderAt{data: data}, turn: make(chan struct{})}
+	br := blockReader{file: "test\x00giveup", src: src, size: int64(len(data))}
+	defer dropCachedFile(br.file)
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		serveRanges(w, r, "x.mp4", br.size, br, 8)
+	}))
+	defer ts.Close()
+	ctx, seek := context.WithCancel(context.Background())
+	defer seek()
+	go func() { // the first two blocks arrive, the next ones wait
+		src.turn <- struct{}{}
+		src.turn <- struct{}{}
+	}()
+	req, _ := http.NewRequestWithContext(ctx, "GET", ts.URL, nil)
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer resp.Body.Close()
+	other := make(chan []byte, 1)
+	go func() {
+		b := make([]byte, 2*chunkSize)
+		n, _ := br.ReadAt(b, 2*chunkSize)
+		other <- b[:n]
+	}()
+	_, _ = io.CopyN(io.Discard, resp.Body, 2*chunkSize)
+	time.Sleep(100 * time.Millisecond)
+	seek()
+	for end := time.Now().Add(5 * time.Second); src.left.Load() == 0; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(end) {
+			t.Fatal("the old request's reads still wait")
+		}
+	}
+	go func() {
+		for {
+			src.turn <- struct{}{}
+		}
+	}()
+	select {
+	case b := <-other:
+		if !bytes.Equal(b, data[2*chunkSize:4*chunkSize]) {
+			t.Fatalf("wrong bytes (%d)", len(b))
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the other reader waits for good")
+	}
+	if n := src.reads.Load(); n > 4 {
+		t.Fatalf("%d reads for four blocks", n)
 	}
 }
