@@ -31,7 +31,7 @@ import { SkipButton } from './SkipButton';
 import { driveSkip, pillHitAt, pillPoke, pillSkip, usePill, usePillRect, useSkipInfo } from './skipState';
 import { t, useT } from '../../i18n';
 import { FLOAT_SEL, ISLAND_STRIDE, islandAlpha, islandPump, pushIsland, touchesFloat } from './islandBlur';
-import { useBlurOff } from '../../lib/blurPref';
+import { usePlayerGlass } from '../../lib/blurPref';
 
 export type ChromeSurface = 'window' | 'overlay' | 'sim' | 'unified';
 
@@ -492,14 +492,16 @@ export const PlayerChrome: React.FC<{
   const rootRef = useRef<HTMLDivElement | null>(null);
   const videoBoxRef = useRef<HTMLDivElement | null>(null);
   const blur = useRef({ level: 0, timer: 0, rects: [] as number[], title: [] as number[], floats: 0, key: '' });
-  const blurOff = useBlurOff();
+  const glass = usePlayerGlass(Boolean(ctl.prefs.glass) && !s.image);
   // On the Mac the page lies over the picture in one window, and a recent
   // system (glass=1, playerPage in Go) blurs what is under an element
   // (backdrop-filter) in step with its own animation. mpv's blur is redrawn
   // only with a new frame of the film: at 24 a second it trailed behind the
   // cards.
-  const nativeBlur = surface === 'unified' && SYSTEM_GLASS && ctl.kind === 'mpv';
-  const islandBlurOn = (surface === 'overlay' || surface === 'unified') && !nativeBlur && ctl.kind === 'mpv' && !transitioning;
+  const nativeBlur = glass && surface === 'unified' && SYSTEM_GLASS && ctl.kind === 'mpv';
+  const overPicture = (surface === 'overlay' || surface === 'unified') && ctl.kind === 'mpv';
+  const islandBlurOn = glass && overPicture && !nativeBlur && !transitioning;
+  const padsOnly = overPicture && (nativeBlur || !glass);
   useEffect(() => {
     if (!islandBlurOn) return;
     const b = blur.current;
@@ -510,7 +512,7 @@ export const PlayerChrome: React.FC<{
     const measure = () => {
       const root = rootRef.current;
       if (!root) return;
-      if (blurOff || (windowedUnified && s.audio)) {
+      if (windowedUnified && s.audio) {
         b.rects = [];
         b.title = [];
         return;
@@ -618,7 +620,7 @@ export const PlayerChrome: React.FC<{
       mo.disconnect();
       window.removeEventListener('resize', onWinResize);
     };
-  }, [islandBlurOn, overlayLayout, chromeShown, s.audio, s.chapters.length, ctl.netSpeedPinned, logoUrl, s.title, card, statsOn, cueOn, skipOn, blurOff]);
+  }, [islandBlurOn, overlayLayout, chromeShown, s.audio, s.chapters.length, ctl.netSpeedPinned, logoUrl, s.title, card, statsOn, cueOn, skipOn]);
   useEffect(() => {
     if (!islandBlurOn) return;
     const b = blur.current;
@@ -630,8 +632,8 @@ export const PlayerChrome: React.FC<{
   // mpv still has to know where the full-screen bars are: HDR 分析's panels
   // keep clear of them. Level 0: it blurs nothing.
   useEffect(() => {
-    if (!nativeBlur || transitioning) return;
-    if (!overlayLayout || s.audio) {
+    if (!padsOnly || transitioning) return;
+    if (!overlayLayout || s.audio || s.image) {
       void desktopBridge.mpvSetIslandBlur({ mode: 'off' }).catch(() => {});
       return;
     }
@@ -660,13 +662,13 @@ export const PlayerChrome: React.FC<{
       ro.disconnect();
       window.removeEventListener('resize', sendPads);
     };
-  }, [nativeBlur, transitioning, overlayLayout, s.audio, s.chapters.length, ctl.netSpeedPinned, logoUrl, s.title]);
+  }, [padsOnly, transitioning, overlayLayout, s.audio, s.image, s.chapters.length, ctl.netSpeedPinned, logoUrl, s.title]);
   useEffect(() => {
-    if (!nativeBlur) return;
+    if (!padsOnly) return;
     return () => {
       void desktopBridge.mpvSetIslandBlur({ mode: 'off' }).catch(() => {});
     };
-  }, [nativeBlur]);
+  }, [padsOnly]);
   /* ---------- Insets for the native picture (window) ---------- */
   const lastInsets = useRef('');
   const reportInsets = useCallback(() => {

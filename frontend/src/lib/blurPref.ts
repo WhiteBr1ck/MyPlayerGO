@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useState } from 'react';
 
 /** The app says the page is drawn without a graphics card (Linux), where
  * frosted panels would let what is behind them through unblurred. */
@@ -30,4 +30,19 @@ export function useBlurOff(): boolean {
     return () => mo.disconnect();
   }, []);
   return off;
+}
+
+/**
+ * 播放器毛玻璃: whether the picture is blurred under what floats over it.
+ * Off (as it comes), and always for pictures, the plates are only darker:
+ * nothing is measured, sent to mpv or drawn a second time. Each page of the
+ * player says so on its root, for the CSS.
+ */
+export function usePlayerGlass(want: boolean): boolean {
+  const blurOff = useBlurOff();
+  const on = want && !blurOff;
+  useLayoutEffect(() => {
+    document.documentElement.setAttribute('data-player-glass', on ? 'on' : 'off');
+  }, [on]);
+  return on;
 }

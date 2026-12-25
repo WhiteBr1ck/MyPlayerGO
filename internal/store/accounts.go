@@ -46,9 +46,9 @@ const (
 var settingScopes = map[string]Scope{
 	// Appearance and language: the person's.
 	"theme": ScopeAccount, "accent": ScopeAccount, "motion": ScopeAccount, "language": ScopeAccount,
-	"homeStyle": ScopeAccount, "hiddenTips": ScopeAccount, "windowFrameMode": ScopeAccount,
+	"homeStyle": ScopeAccount, "homeWrap": ScopeAccount, "hiddenTips": ScopeAccount, "windowFrameMode": ScopeAccount,
 	// How the window is drawn and what a slow GPU can afford: this PC's.
-	"windowMaterial": ScopeMachine, "blurOff": ScopeMachine,
+	"windowMaterial": ScopeMachine, "blurOff": ScopeMachine, "playerGlass": ScopeMachine, "hoverPreview": ScopeMachine,
 	// Playback preferences.
 	"audioLangs": ScopeAccount, "subLangs": ScopeAccount, "preferredAudioLang": ScopeAccount, "preferredSubLang": ScopeAccount,
 	"autoLoadExternalSub": ScopeAccount, "rememberProgress": ScopeAccount, "endAction": ScopeAccount, "autoNext": ScopeAccount, "musicEnd": ScopeAccount, "musicShuffle": ScopeAccount, "musicRepeat": ScopeAccount, "musicStyle": ScopeAccount, "lyricsOff": ScopeAccount, "lyricsOnlineOff": ScopeAccount, "pictureDisplayOff": ScopeAccount,

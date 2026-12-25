@@ -1,6 +1,7 @@
 import React, { useMemo } from 'react';
 import { useApp } from '../context/AppStore';
 import { t, useT } from '../i18n';
+import { HoverClip } from './HoverClip';
 import { PosterArt } from './PosterArt';
 import { Glyph, Icon } from './icons/Icon';
 import { formatDuration } from '../data/mockData';
@@ -188,6 +189,7 @@ export const PosterCard: React.FC<CardProps> = ({ item: rawItem, index = 0, onPl
         className="media-frame relative aspect-[2/3] w-full overflow-hidden"
       >
         <Art item={item} aspect="poster" />
+        <HoverClip item={rawItem} />
         <div className="media-scrim pointer-events-none absolute inset-0" />
         <div className="absolute top-2 left-2 flex gap-1">
           {chips.map((c) => (
@@ -245,6 +247,7 @@ export const WideCard: React.FC<CardProps & { remaining?: number }> = ({ item: r
     <div className="media-card anim-item group" style={{ '--i': index } as React.CSSProperties} onContextMenu={onContextMenu}>
       <div role="button" tabIndex={0} onClick={primary} onKeyDown={(e) => e.key === 'Enter' && primary()} className="media-frame relative aspect-video w-full overflow-hidden">
         <Art item={item} aspect="wide" bare />
+        <HoverClip item={rawItem} />
         <div className="media-scrim pointer-events-none absolute inset-0" />
         <div className="absolute top-2.5 left-2.5 flex">
           <DownloadMark k={item} />

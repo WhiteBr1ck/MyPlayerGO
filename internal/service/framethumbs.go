@@ -57,6 +57,7 @@ func (a *AppAPI) startFrameThumbs() {
 	a.frames = ft
 	a.gateway.HandleFunc("/thumb/frame", a.handleFrameThumb)
 	a.gateway.HandleFunc("/thumb/image", a.handleFrameThumb)
+	a.gateway.HandleFunc("/thumb/clip", a.handleHoverClip)
 	go ft.trim()
 }
 
@@ -66,7 +67,6 @@ func (a *AppAPI) CloseFrameThumbs() {
 		a.frames.cancel()
 	}
 	a.closePictures()
-	closeMedia()
 }
 
 // FrameThumbsEnabled says whether a file (by server and path) gets frame thumbnails.
@@ -242,7 +242,7 @@ func (ft *frameThumbs) trim() {
 		var files []f
 		var total int64
 		for _, e := range entries {
-			if !strings.HasSuffix(e.Name(), ".jpg") {
+			if !strings.HasSuffix(e.Name(), ".jpg") && !strings.HasSuffix(e.Name(), ".mp4") {
 				continue
 			}
 			if fi, err := e.Info(); err == nil {

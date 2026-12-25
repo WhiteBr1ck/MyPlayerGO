@@ -16,7 +16,7 @@ import { OnlineSubsButton, OnlineSubsLine, OnlineSubsSheet, useOnlineSubs } from
 import { canDownload, msKey, requestFromMS } from '../../lib/downloads';
 import { useContextMenu } from '../ui/ContextMenu';
 import { PosterArt } from '../PosterArt';
-import { SectionHead, Shelf } from '../Shelf';
+import { PosterFlow, SectionHead, Shelf } from '../Shelf';
 import { MSLibraryCard, MSPosterCard, MSThumbCard } from './MSCards';
 import { fmtClock, fmtRuntime, linkRoute, msArt, routeFor, useImmersive, useMSActions, useMSItem, useMSNav, useMSOverridesVersion, type MSRoute } from './msCore';
 import { useWindowFocused } from '../../lib/ticker';
@@ -141,19 +141,23 @@ const HeroMeta: React.FC<{ item: MSItem; dark?: boolean }> = ({ item, dark = tru
 
 /* ---------- Home rows ---------- */
 
-export const MSRow: React.FC<{ title: string; meta?: React.ReactNode; onMore?: () => void; kind: 'poster' | 'thumb' | 'library'; items: MSItem[]; showTime?: boolean; episodeTitles?: boolean; bleed?: number }> = ({ title, meta, onMore, kind, items, showTime, episodeTitles, bleed }) => {
+export const MSRow: React.FC<{ title: string; meta?: React.ReactNode; onMore?: () => void; kind: 'poster' | 'thumb' | 'library'; items: MSItem[]; showTime?: boolean; episodeTitles?: boolean; bleed?: number; wrap?: boolean }> = ({ title, meta, onMore, kind, items, showTime, episodeTitles, bleed, wrap }) => {
   if (items.length === 0) return null;
   const w = kind === 'poster' ? 150 : kind === 'library' ? 290 : 310;
   return (
     <section>
       <SectionHead title={title} meta={meta} onMore={onMore} />
-      <Shelf bleed={bleed}>
+      {wrap && kind === 'poster' ? (
+        <PosterFlow count={items.length} rows={3}>
+          {(i) => <MSPosterCard key={`${items[i].serverId}-${items[i].id}`} item={items[i]} index={i} />}
+        </PosterFlow>
+      ) : <Shelf bleed={bleed}>
         {items.map((it, i) => (
           <div key={`${it.serverId}-${it.id}`} className="shrink-0" style={{ width: w }}>
             {kind === 'poster' ? <MSPosterCard item={it} index={i} /> : kind === 'library' ? <MSLibraryCard item={it} index={i} /> : <MSThumbCard item={it} index={i} showTime={showTime} episodeTitle={episodeTitles} />}
           </div>
         ))}
-      </Shelf>
+      </Shelf>}
     </section>
   );
 };

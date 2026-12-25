@@ -8,7 +8,7 @@ import { MediaDetail } from '../components/MediaDetail';
 import { PosterArt } from '../components/PosterArt';
 import { Button, IconButton } from '../components/ui/Primitives';
 import { useContextMenu } from '../components/ui/ContextMenu';
-import { SectionHead, Shelf } from '../components/Shelf';
+import { PosterFlow, SectionHead, Shelf } from '../components/Shelf';
 import { AccountAvatar } from '../components/Avatar';
 import { ServerLogo } from '../components/ServerLogo';
 import { MSStack } from '../components/ms/msCore';
@@ -409,7 +409,8 @@ function useHomePage() {
 /** Poster rows of the user's own folders: 最近添加, 收藏, each library, 随便看看. A show is one poster. */
 const LibraryRows: React.FC<{ libraries: Library[]; library?: string; onOpen: (m: MediaItem) => void; onOpenShow: (s: OpenShow) => void; showRecent?: boolean }> = ({ libraries, library = '', onOpen, onOpenShow, showRecent = true }) => {
   const tr = useT();
-  const { setNav, favoriteIds, media } = useApp();
+  const { setNav, favoriteIds, media, settings } = useApp();
+  const wrap = Boolean(settings.homeWrap);
   const shown = library ? libraries.filter((l) => l.key === library) : libraries;
   const all = useMemo(() => shown.flatMap((l) => l.items), [shown]);
   const recent = useMemo(() => shelfUnits([...all].sort((a, b) => (b.modTime ?? 0) - (a.modTime ?? 0))).slice(0, 30), [all]);
@@ -417,24 +418,31 @@ const LibraryRows: React.FC<{ libraries: Library[]; library?: string; onOpen: (m
   const units = useMemo(() => shown.flatMap((l) => l.units), [shown]);
   const picks = useMemo(() => dailyPicks(units, 18), [units]);
   // key: a library's own key, not its name (two libraries may share one).
-  const row = (key: string, title: string, items: ShelfUnit[], meta?: React.ReactNode, onMore?: () => void) =>
+  const card = ({ item, show }: ShelfUnit, i: number) => (show ? <ShelfShowCard show={show} index={Math.min(i, 10)} onOpenShow={onOpenShow} /> : <PosterCard item={item} index={Math.min(i, 10)} onOpen={item.remoteId ? () => onOpen(item) : undefined} />);
+  const row = (key: string, title: string, items: ShelfUnit[], meta?: React.ReactNode, onMore?: () => void, lines = 2) =>
     items.length ? (
       <section key={key}>
         <SectionHead title={title} meta={meta} onMore={onMore} />
-        <Shelf>
-          {items.map(({ item, show }, i) => (
-            <div key={show ? show.key : item.id} className="w-[150px] shrink-0">
-              {show ? <ShelfShowCard show={show} index={Math.min(i, 10)} onOpenShow={onOpenShow} /> : <PosterCard item={item} index={Math.min(i, 10)} onOpen={item.remoteId ? () => onOpen(item) : undefined} />}
-            </div>
-          ))}
-        </Shelf>
+        {wrap ? (
+          <PosterFlow count={items.length} rows={lines}>
+            {(i) => <React.Fragment key={items[i].show ? items[i].show!.key : items[i].item.id}>{card(items[i], i)}</React.Fragment>}
+          </PosterFlow>
+        ) : (
+          <Shelf>
+            {items.map((u, i) => (
+              <div key={u.show ? u.show.key : u.item.id} className="w-[150px] shrink-0">
+                {card(u, i)}
+              </div>
+            ))}
+          </Shelf>
+        )}
       </section>
     ) : null;
   return (
     <>
       {showRecent && !library && libraries.length > 1 && row('recent', tr('home.recentlyAdded'), recent)}
       {!library && row('favorites', tr('nav.favorites'), favs, favs.length, () => setNav('favorites'))}
-      {shown.map((l) => row(`lib:${l.key}`, l.name, l.units.slice(0, 30), tr('home.itemCount', { count: l.units.length }), () => setNav(browseTarget(l))))}
+      {shown.map((l) => row(`lib:${l.key}`, l.name, wrap ? l.units : l.units.slice(0, 30), tr('home.itemCount', { count: l.units.length }), () => setNav(browseTarget(l)), library ? 8 : 4))}
       {!library && units.length > 12 && row('discover', tr('home.discover'), picks)}
     </>
   );
@@ -530,7 +538,7 @@ function interleave<T>(lists: T[][], max: number): T[] {
 
 const MediaHome: React.FC<{ onOpenAddServer: () => void }> = ({ onOpenAddServer }) => {
   const tr = useT();
-  const { setNav } = useApp();
+  const { setNav, settings } = useApp();
   const { homes, loading, servers } = useAllHomes();
   const libraries = useLibraries();
   const cont = useContinue(true);
@@ -595,18 +603,24 @@ const MediaHome: React.FC<{ onOpenAddServer: () => void }> = ({ onOpenAddServer 
         <ContinueRow rows={cont} extra={resume} />
         <MSRow title={tr('home.mediaCenter.nextUp')} kind="thumb" items={nextUp} showTime={false} />
         {homes.flatMap((h) =>
-          h.latest.map((sh) => <MSRow key={`${h.serverId}-${sh.view.id}`} title={tr('home.mediaCenter.recentlyAddedIn', { name: sh.view.name })} meta={multi ? h.serverName : undefined} kind="poster" items={sh.items} onMore={() => setNav(`browse:${h.serverId}:${encodeURIComponent('/' + sh.view.id)}` as MainNavId)} />),
+          h.latest.map((sh) => <MSRow key={`${h.serverId}-${sh.view.id}`} title={tr('home.mediaCenter.recentlyAddedIn', { name: sh.view.name })} meta={multi ? h.serverName : undefined} kind="poster" wrap={Boolean(settings.homeWrap)} items={sh.items} onMore={() => setNav(`browse:${h.serverId}:${encodeURIComponent('/' + sh.view.id)}` as MainNavId)} />),
         )}
         {favs.length > 0 && (
           <section>
             <SectionHead title={tr('nav.favorites')} meta={favs.length} />
-            <Shelf>
-              {favs.map((it, i) => (
-                <div key={`${it.serverId}-${it.id}`} className="w-[150px] shrink-0">
-                  <MSPosterCard item={it} index={i} />
-                </div>
-              ))}
-            </Shelf>
+            {settings.homeWrap ? (
+              <PosterFlow count={favs.length} rows={2}>
+                {(i) => <MSPosterCard key={`${favs[i].serverId}-${favs[i].id}`} item={favs[i]} index={i} />}
+              </PosterFlow>
+            ) : (
+              <Shelf>
+                {favs.map((it, i) => (
+                  <div key={`${it.serverId}-${it.id}`} className="w-[150px] shrink-0">
+                    <MSPosterCard item={it} index={i} />
+                  </div>
+                ))}
+              </Shelf>
+            )}
           </section>
         )}
         <LibraryRows libraries={libraries} onOpen={setDetail} onOpenShow={setShow} showRecent={false} />

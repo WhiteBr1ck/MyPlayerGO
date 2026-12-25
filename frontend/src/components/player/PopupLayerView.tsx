@@ -12,7 +12,7 @@ import { DanmakuLayer } from './DanmakuLayer';
 import { offsetRect, popupChannel, splashFormat, useStatsOpen, useViewport, type BusyState, type CardRequest, type Origin, type PopupMessage, type ScrubPreview } from './popupLayer';
 import type { PlayerController } from './usePlayer';
 import { FLOAT_SEL, ISLAND_STRIDE, islandAlpha, islandPump, pushIsland, touchesFloat } from './islandBlur';
-import { useBlurOff } from '../../lib/blurPref';
+import { usePlayerGlass } from '../../lib/blurPref';
 
 /** The time bubble that comes out of the scrubber at the pointer. */
 export const ScrubBubble: React.FC<{ preview: ScrubPreview | null; origin?: Origin }> = ({ preview, origin }) => {
@@ -175,7 +175,7 @@ export const PopupLayerView: React.FC<{ ctl: PlayerController }> = ({ ctl }) => 
   // this layer covers exactly the picture). A music file has no picture.
   const blurOn = useRef(false);
   const audio = Boolean(ctl.snap.audio);
-  const blurOff = useBlurOff();
+  const glass = usePlayerGlass(Boolean(ctl.prefs.glass) && !ctl.snap.image);
   useEffect(() => {
     if (!desktopBridge.isDesktop()) return;
     let lastKey = '';
@@ -185,7 +185,7 @@ export const PopupLayerView: React.FC<{ ctl: PlayerController }> = ({ ctl }) => 
       if (W < 2 || H < 2) return;
       if (final) lastKey = '';
       const rects: number[] = [];
-      if (!audio && !blurOff)
+      if (!audio && glass)
         document.querySelectorAll<HTMLElement>(FLOAT_SEL).forEach((el) => {
           ro.observe(el);
           pushIsland(rects, el, W, H, islandAlpha(el));
@@ -223,7 +223,7 @@ export const PopupLayerView: React.FC<{ ctl: PlayerController }> = ({ ctl }) => 
       mo.disconnect();
       window.removeEventListener('resize', onResize);
     };
-  }, [card, statsOn, cueOn, skipOn, audio, origin, blurOff]);
+  }, [card, statsOn, cueOn, skipOn, audio, origin, glass]);
   useEffect(
     () => () => {
       if (blurOn.current) void desktopBridge.mpvSetIslandBlur({ mode: 'hide' }).catch(() => {});

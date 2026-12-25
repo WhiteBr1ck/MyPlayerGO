@@ -14,8 +14,8 @@ import (
 // font folders, extensions; tickets and IPTV live in their own files) and
 // the settings in ResetKept.
 var resetScopes = map[string][]string{
-	"appearance": {"theme", "accent", "windowMaterial", "motion", "blurOff"},
-	"general":    {"language", "homeStyle", "closeToTray", "standaloneOnOpen", "windowFrameMode", "updateCheckOff", "updateCheckDays", "updateDownloadOff", "extAutoUpdateOff"},
+	"appearance": {"theme", "accent", "windowMaterial", "motion", "blurOff", "playerGlass"},
+	"general":    {"language", "homeStyle", "homeWrap", "hoverPreview", "closeToTray", "standaloneOnOpen", "windowFrameMode", "updateCheckOff", "updateCheckDays", "updateDownloadOff", "extAutoUpdateOff"},
 	"playback": {
 		"audioLangs", "subLangs", "autoLoadExternalSub", "preferredAudioLang", "preferredSubLang",
 		"seekForwardSec", "seekBackSec", "seekShortSec", "seekLongSec", "keyframeSeek",

@@ -56,6 +56,25 @@ const SECTIONS: { id: Section; labelKey: MessageKey; icon: IconName }[] = [
   { id: 'about', labelKey: 'settings.sections.about', icon: 'info' },
 ];
 
+/** 加入开始菜单, for a portable copy: an installed one is there already. */
+const StartMenuRow: React.FC = () => {
+  const tr = useT();
+  const { showToast } = useApp();
+  const [st, setSt] = useState<{ offer: boolean; on: boolean } | null>(null);
+  React.useEffect(() => {
+    if (desktopBridge.isDesktop()) void desktopBridge.startMenu().then(setSt).catch(() => {});
+  }, []);
+  if (!st?.offer) return null;
+  const set = (on: boolean) => {
+    setSt({ ...st, on });
+    void desktopBridge.setStartMenu(on).catch((e) => {
+      setSt({ ...st, on: !on });
+      showToast(errorMessage(e));
+    });
+  };
+  return <SettingRow icon="app-window" label={tr('settings.general.startMenuLabel')} description={tr('settings.general.startMenuDesc')} control={<Switch checked={st.on} onChange={set} ariaLabel={tr('settings.general.startMenuLabel')} />} />;
+};
+
 /** The languages a track can be preferred in ('orig': the film's own). */
 const LANGS: { id: string; labelKey: MessageKey }[] = [
   { id: 'orig', labelKey: 'media.langs.orig' },
@@ -1958,8 +1977,17 @@ export const SettingsView: React.FC = () => {
                 label={tr('settings.appearance.blurOffLabel')}
                 description={tr('settings.appearance.blurOffDesc')}
                 control={<Switch checked={Boolean(settings.blurOff)} onChange={(blurOff) => updateSettings({ blurOff })} ariaLabel={tr('settings.appearance.blurOffLabel')} />}
-                last
+                last={Boolean(settings.blurOff)}
               />
+              {!settings.blurOff && (
+                <SettingRow
+                  icon="play"
+                  label={tr('settings.appearance.playerGlassLabel')}
+                  description={tr('settings.appearance.playerGlassDesc')}
+                  control={<Switch checked={Boolean(settings.playerGlass)} onChange={(playerGlass) => updateSettings({ playerGlass })} ariaLabel={tr('settings.appearance.playerGlassLabel')} />}
+                  last
+                />
+              )}
             </SettingGroup>
           </>
         )}
@@ -1995,11 +2023,42 @@ export const SettingsView: React.FC = () => {
                 }
               />
               <SettingRow
+                icon="grid"
+                label={tr('settings.general.homeLayoutLabel')}
+                control={
+                  <Segmented<'row' | 'wrap'>
+                    value={settings.homeWrap ? 'wrap' : 'row'}
+                    onChange={(v) => updateSettings({ homeWrap: v === 'wrap' })}
+                    options={[
+                      { value: 'row', label: tr('settings.general.homeLayoutRow') },
+                      { value: 'wrap', label: tr('settings.general.homeLayoutWrap') },
+                    ]}
+                  />
+                }
+              />
+              <SettingRow
+                icon="film"
+                label={tr('settings.general.hoverLabel')}
+                description={tr('settings.general.hoverDesc')}
+                control={
+                  <Segmented<'' | 'local' | 'all'>
+                    value={settings.hoverPreview ?? ''}
+                    onChange={(hoverPreview) => updateSettings({ hoverPreview })}
+                    options={[
+                      { value: '', label: tr('common.off') },
+                      { value: 'local', label: tr('settings.playback.localOnly') },
+                      { value: 'all', label: tr('common.all') },
+                    ]}
+                  />
+                }
+              />
+              <SettingRow
                 icon="minimize"
                 label={tr(isMacOS() ? 'settings.general.closeToTrayLabelMac' : 'settings.general.closeToTrayLabel')}
                 description={tr(isMacOS() ? 'settings.general.closeToTrayDescMac' : 'settings.general.closeToTrayDesc')}
                 control={<Switch checked={settings.closeToTray} onChange={(closeToTray) => updateSettings({ closeToTray })} ariaLabel={tr(isMacOS() ? 'settings.general.closeToTrayLabelMac' : 'settings.general.closeToTrayLabel')} />}
               />
+              <StartMenuRow />
               {!notWindows() && (
                 <SettingRow icon="link" label={tr('settings.general.fileAssocLabel')} description={tr('settings.general.fileAssocDesc')} control={<Switch checked={settings.fileAssociation} onChange={(fileAssociation) => updateSettings({ fileAssociation })} ariaLabel={tr('settings.general.fileAssocLabel')} />} />
               )}

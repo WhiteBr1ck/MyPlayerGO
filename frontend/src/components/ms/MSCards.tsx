@@ -2,6 +2,7 @@ import React from 'react';
 import { Glyph, Icon } from '../icons/Icon';
 import { PosterArt } from '../PosterArt';
 import { PlayOrb } from '../MediaCard';
+import { HoverClip } from '../HoverClip';
 import { useContextMenu } from '../ui/ContextMenu';
 import { fmtClock, msArt, msSubtitle, msTitle, routeFor, useMSActions, useMSItem, useMSNav } from './msCore';
 import { t, useT } from '../../i18n';
@@ -63,6 +64,7 @@ export const MSPosterCard: React.FC<{ item: MSItem; index?: number; subtitle?: s
         ) : (
           <PosterArt media={msArt(item)} className="media-art" />
         )}
+        <HoverClip item={item.media} />
         <div className="media-scrim pointer-events-none absolute inset-0" />
         {item.media ? (
           <div className="dl-corners">
@@ -123,6 +125,7 @@ export const MSThumbCard: React.FC<{ item: MSItem; index?: number; showTime?: bo
         ) : (
           <PosterArt media={msArt(item)} aspect="wide" className="media-art" />
         )}
+        <HoverClip item={item.media} />
         <div className="ms-thumb-scrim pointer-events-none absolute inset-0" />
         {item.media ? (
           <div className="dl-corners">

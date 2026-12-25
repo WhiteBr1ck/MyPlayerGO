@@ -293,6 +293,9 @@ type SoftwareSettings struct {
 	// BlurOff turns every blur off (frosted panels become solid, the player
 	// no longer blurs the picture under its islands): for slower PCs.
 	BlurOff bool `json:"blurOff,omitempty"`
+	// PlayerGlass blurs the picture under the full-screen player's buttons
+	// and menus; off, they are only darkened, which costs nothing.
+	PlayerGlass bool `json:"playerGlass,omitempty"`
 	// ScrubPreview shows a frame over the progress bar: "auto" (local files
 	// only, no extra network traffic), "on" or "off".
 	ScrubPreview string `json:"scrubPreview"`
@@ -304,6 +307,12 @@ type SoftwareSettings struct {
 	// HomeStyle picks the home page: "welcome", "library" or "media"
 	// (media servers first).
 	HomeStyle string `json:"homeStyle"`
+	// HomeWrap lays the home's posters out downwards instead of in rows
+	// that scroll sideways.
+	HomeWrap bool `json:"homeWrap,omitempty"`
+	// HoverPreview plays a film's preview on its card under the pointer:
+	// "" never, "local" files of this PC, "all" those of the network too.
+	HoverPreview string `json:"hoverPreview,omitempty"`
 	// HiddenTips are dismissed hint banners.
 	HiddenTips []string `json:"hiddenTips"`
 	// AccountEnabled shows the account (avatar, name, sync); off by default.

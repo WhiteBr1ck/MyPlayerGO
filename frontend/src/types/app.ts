@@ -823,6 +823,12 @@ export interface SoftwareSettings {
   motion: 'full' | 'reduced';
   /** 关闭模糊: every blur off (solid panels), for slower PCs. */
   blurOff?: boolean;
+  /** The player blurs the picture under its buttons and menus. */
+  playerGlass?: boolean;
+  /** The home's posters go downwards instead of sideways. */
+  homeWrap?: boolean;
+  /** A film's preview on its card under the pointer. */
+  hoverPreview?: '' | 'local' | 'all';
   /** Frames over the progress bar: 'auto' = local files only. */
   scrubPreview: 'auto' | 'on' | 'off';
   /** Stills for files without artwork: 'auto' = files on this PC only. */

@@ -321,6 +321,8 @@ export interface PlayerPrefs {
   language?: 'zh-CN' | 'en-US';
   /** 关闭模糊: no blur anywhere (solid panels, no blur under the islands). */
   blurOff?: boolean;
+  /** The picture is blurred under the player's buttons and menus. */
+  glass?: boolean;
   /** 全屏时隐藏播放器界面 (the settings' fullscreenHideChrome). */
   hideChrome?: FullscreenHide;
   /** The app's theme resolved to light or dark (the music screen follows it). */
@@ -612,6 +614,8 @@ export const desktopBridge = {
   /** Lays out the picture shown: zoom in powers of two over its first size, the pan in parts of its size, quarter turns. */
   playerImageView: (v: { zoom: number; panX: number; panY: number; rotate: number }) => rpc<void>('PlayerImageView', v),
   playerDisplay: () => rpc<ScreenLight | null>('PlayerDisplay'),
+  startMenu: () => rpc<{ offer: boolean; on: boolean }>('StartMenu'),
+  setStartMenu: (on: boolean) => rpc<void>('SetStartMenu', on),
   playerLyrics: () => rpc<SongLyrics>('PlayerLyrics'),
   playerSetMusicStyle: (style: '' | 'cover') => rpc<void>('PlayerSetMusicStyle', style),
   playerSetLyrics: (on: boolean) => rpc<void>('PlayerSetLyrics', on),

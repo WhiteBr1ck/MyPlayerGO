@@ -8,7 +8,11 @@ func WindowDisplay(uintptr) *Display { return nil }
 // OnNetwork is Windows-only: elsewhere a mounted share looks like a folder.
 func OnNetwork(string) bool { return false }
 
-// NameMediaControls and ForgetMediaControls are Windows-only.
-func NameMediaControls(name, icon string) {}
+// NameMediaControls is Windows-only.
+func NameMediaControls() {}
 
-func ForgetMediaControls() {}
+// StartEntry is Windows-only.
+func StartEntry(exe string) bool { return false }
+
+// SetStartEntry is Windows-only.
+func SetStartEntry(exe string, on bool) error { return errUnsupported }

@@ -113,8 +113,9 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 Source: "{#PackageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [Icons]
-Name: "{group}\MyPlayerGO"; Filename: "{app}\MyPlayerGO.exe"; WorkingDir: "{app}"
-Name: "{autodesktop}\MyPlayerGO"; Filename: "{app}\MyPlayerGO.exe"; WorkingDir: "{app}"; Tasks: desktopicon
+; The ID names the app in the system's media controls (internal/winx/appid_windows.go).
+Name: "{group}\MyPlayerGO"; Filename: "{app}\MyPlayerGO.exe"; WorkingDir: "{app}"; AppUserModelID: "WhiteBr1ck.MyPlayerGO"
+Name: "{autodesktop}\MyPlayerGO"; Filename: "{app}\MyPlayerGO.exe"; WorkingDir: "{app}"; AppUserModelID: "WhiteBr1ck.MyPlayerGO"; Tasks: desktopicon
 
 [Run]
 ; Associations go through the app's own code (internal/winx/assoc_windows.go):

@@ -1815,6 +1815,32 @@ h1 .copy-name-btn { width: 32px; height: 32px; }
 [data-blur="off"] .hero-libs { background: rgba(12, 13, 16, 0.84); }
 [data-blur="off"] .btn-round.detail-glass { background: rgba(28, 29, 33, 0.86); }
 
+/* ---------- The player without glass (播放器毛玻璃 off, and pictures) ---------- */
+/* The plates are darker instead, enough for white signs over a white
+   picture; cards with small print more so. The title gets a soft shade. */
+[data-player-glass="off"] { --island-glass-bg: rgba(14, 15, 18, 0.72); }
+[data-player-glass="off"] .player-card,
+[data-player-glass="off"] .player-card::after,
+[data-player-glass="off"] .stats-overlay { background: rgba(19, 20, 24, 0.9); }
+[data-player-glass="off"] .player-root .pod.glass { -webkit-backdrop-filter: none; backdrop-filter: none; }
+[data-player-glass="off"] :is(.chrome-hidden-top, .chrome-hidden-bottom) { filter: none; }
+[data-player-glass="off"] .fs-title { position: relative; isolation: isolate; }
+[data-player-glass="off"] .fs-title::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -44px -90px -44px -60px;
+  background: radial-gradient(closest-side, rgba(0, 0, 0, 0.5), rgba(0, 0, 0, 0.3) 55%, transparent);
+  pointer-events: none;
+}
+.player-root:has(.tt-stage) .fs-title::before { display: none; }
+
+/* A film's preview on its card. */
+.hover-clip { position: absolute; inset: 0; overflow: hidden; opacity: 0; transition: opacity 420ms var(--ease-out); pointer-events: none; }
+.hover-clip[data-on] { opacity: 1; }
+.hover-clip video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity 380ms linear; }
+.hover-clip video[data-on] { opacity: 1; }
+
 /* ---------- Sync folder picker (存到哪里) ---------- */
 /* Servers: cards that lift under the pointer, like 添加服务器's kinds. */
 .pick-card {

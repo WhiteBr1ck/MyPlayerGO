@@ -91,3 +91,55 @@ export const Shelf: React.FC<{ children: React.ReactNode; gap?: number; bleed?: 
     </div>
   );
 };
+
+/** Posters laid out downwards: as many a line as fit, a few lines at first,
+ * then more at a time. rows: the lines shown at first. */
+export const PosterFlow: React.FC<{ count: number; rows?: number; min?: number; children: (i: number) => React.ReactNode }> = ({ count, rows = 3, min = 150, children }) => {
+  const t = useT();
+  const ref = useRef<HTMLDivElement | null>(null);
+  const [cols, setCols] = useState(0);
+  const [lines, setLines] = useState(rows);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const measure = () => {
+      if (el.clientWidth) setCols(Math.max(1, Math.floor((el.clientWidth + 16) / (min + 16))));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [min]);
+  const shown = Math.min(count, cols * lines);
+  const left = count - shown;
+  return (
+    <div>
+      <div ref={ref} className="card-grid grid gap-x-4 gap-y-6" style={{ gridTemplateColumns: `repeat(${cols || 'auto-fill'}, minmax(${cols ? 0 : `${min}px`}, 1fr))` }}>
+        {Array.from({ length: cols ? shown : 0 }, (_, i) => children(i))}
+      </div>
+      {cols > 0 && (left > 0 || lines > rows) && (
+        <div className="mt-5 flex justify-center gap-2">
+          {left > 0 && (
+            <button type="button" className="btn" data-size="sm" onClick={() => setLines((n) => n + 8)}>
+              {t('home.showMore', { count: left })}
+              <Glyph name="chevron-down" size={12} />
+            </button>
+          )}
+          {lines > rows && (
+            <button
+              type="button"
+              className="btn"
+              data-size="sm"
+              onClick={() => {
+                setLines(rows);
+                ref.current?.closest('section')?.scrollIntoView({ block: 'nearest' });
+              }}
+            >
+              {t('home.showLess')}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+};

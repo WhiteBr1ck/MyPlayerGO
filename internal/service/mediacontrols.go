@@ -6,6 +6,7 @@ import (
 	"io"
 	"math"
 	"net/http"
+	"os"
 	"runtime"
 	"strings"
 	"sync"
@@ -53,7 +54,7 @@ func (a *AppAPI) mediaObserve(s mpv.LiveSnapshot) {
 	}
 	if !m.wired {
 		m.wired = true
-		mygo.RunOnMain(a.nameMedia)
+		mygo.RunOnMain(winx.NameMediaControls)
 		mygo.NowPlaying.OnCommand(a.mediaCommand)
 	}
 	thumbs.mu.Lock()
@@ -209,15 +210,6 @@ func (a *AppAPI) mediaArt(path string) {
 	media.mu.Unlock()
 }
 
-// closeMedia takes the app's name for them out of the registry again.
-func closeMedia() {
-	media.mu.Lock()
-	defer media.mu.Unlock()
-	if media.wired {
-		winx.ForgetMediaControls()
-	}
-}
-
 // PlayerDisplay is the screen the player is on, for the pictures' readout.
 func (a *AppAPI) PlayerDisplay() *winx.Display {
 	for _, w := range a.playerWindows() {
@@ -226,4 +218,27 @@ func (a *AppAPI) PlayerDisplay() *winx.Display {
 		}
 	}
 	return nil
+}
+
+// StartMenuEntry says whether this copy is one the Start menu doesn't know
+// by itself (portable, Windows), and whether it was added.
+type StartMenuEntry struct {
+	Offer bool `json:"offer"`
+	On    bool `json:"on"`
+}
+
+func (a *AppAPI) StartMenu() StartMenuEntry {
+	exe, err := os.Executable()
+	if runtime.GOOS != "windows" || err != nil || appLayout.Installed {
+		return StartMenuEntry{}
+	}
+	return StartMenuEntry{Offer: true, On: winx.StartEntry(exe)}
+}
+
+func (a *AppAPI) SetStartMenu(on bool) error {
+	exe, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	return winx.SetStartEntry(exe, on)
 }
