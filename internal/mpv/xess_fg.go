@@ -130,6 +130,18 @@ type xessOff struct {
 	film string
 }
 
+// xessMore is what a film of so many pixels takes beyond the one XeSS is at
+// already (0: none).
+func xessMore(was, pixels float64) uint64 {
+	switch {
+	case was <= 0:
+		return xessMemory(pixels)
+	case pixels > was:
+		return xessMemory(pixels) - xessMemory(was)
+	}
+	return 0
+}
+
 // xessMemory is what XeSS takes for a film of so many pixels, in bytes: the
 // filter's frames, the worker and the card's share (1.9 GB more at 1080p and
 // 3 GB at 4K were measured), with something left over. Without it graphics
@@ -154,18 +166,26 @@ func (c *Controller) watchXess(r *enhRun, cc *cmdConn, mode string, pixels, fps 
 	if why := r.off.why(load); why != "" {
 		return "", why
 	}
+	was := r.xessPixels
 	if !isXess(r.interp) {
+		was = 0
+	}
+	if was != pixels {
+		// Just chosen, or the next film has another size.
 		c.mu.Lock()
 		film := c.snap.Path
 		c.mu.Unlock()
 		if r.off.film == film && film != "" {
 			return "", "memory"
 		}
-		if free, ok := winx.FreeMemory(); ok && free < xessMemory(pixels) {
+		if free, ok := winx.FreeMemory(); ok && free < xessMore(was, pixels) {
 			r.off.film = film
 			c.Notify(i18n.T("mpv.interp.xessMemory"))
 			return "", "memory"
 		}
+		r.xessPixels = pixels
+	}
+	if !isXess(r.interp) {
 		return mode, ""
 	}
 	raw, err := cc.call(time.Second, "get_property", "frame-drop-count")

@@ -13,7 +13,8 @@ cbuffer C : register(b0) {
   uint W, H, cW, cH;
   uint yStride, uvStride, subW, subH;
   uint bytes, yBytes, uvBytes, div;
-  uint lw, lh, coarsest, spare;
+  uint lw, lh, coarsest;
+  float room;
   float yOff, yInv, cOff, cInv;
   float mRV, mGU, mGV, mBU;
   float kr, kg, kb, uDen;
@@ -35,18 +36,29 @@ uint fetch(uint base, uint stride, uint x, uint y) {
 
 /* ---------- Colour ---------- */
 
-[numthreads(8, 8, 1)] void ToRgb(uint2 p : SV_DispatchThreadID) {
-  if (p.x >= W || p.y >= H) return;
+// The pictures XeSS gets keep room below black and above white: films go
+// there (an overexposed wall at 253, with white at 235), and cut off in the
+// made frames only, it flickers.
+float3 pack(float3 c) { return saturate((c + room) / (1 + 2 * room)); }
+float3 unpack(float3 c) { return c * (1 + 2 * room) - room; }
+
+// A pixel of the frame in yuv, nothing cut off.
+float3 frameAt(uint2 p) {
   uint2 c = min(uint2(p.x >> subW, p.y >> subH), uint2(cW, cH) - 1);
   float y = (fetch(0, yStride, p.x, p.y) - yOff) * yInv;
   float u = (fetch(yBytes, uvStride, c.x, c.y) - cOff) * cInv;
   float v = (fetch(yBytes + uvBytes, uvStride, c.x, c.y) - cOff) * cInv;
-  outTex[p] = float4(saturate(float3(y + mRV * v, y + mGU * u + mGV * v, y + mBU * u)), 1);
+  return float3(y + mRV * v, y + mGU * u + mGV * v, y + mBU * u);
+}
+
+[numthreads(8, 8, 1)] void ToRgb(uint2 p : SV_DispatchThreadID) {
+  if (p.x >= W || p.y >= H) return;
+  outTex[p] = float4(pack(frameAt(p)), 1);
 }
 
 uint code(float v) { return (uint)round(clamp(v, 0, maxVal)); }
 
-float3 rgbAt(uint x, uint y) { return texA.Load(int3(min(x, W - 1), min(y, H - 1), 0)).rgb; }
+float3 rgbAt(uint x, uint y) { return unpack(texA.Load(int3(min(x, W - 1), min(y, H - 1), 0)).rgb); }
 
 // One word of the luma plane: four samples or two.
 [numthreads(8, 8, 1)] void ToY(uint2 p : SV_DispatchThreadID) {
@@ -83,6 +95,7 @@ float3 around(Texture2D<float4> t, float2 c, out float spread) {
   float lo = 1, hi = 0;
   for (int i = 0; i < 9; i++) {
     float3 s = t.SampleLevel(smp, (c + 2 * int2(i % 3 - 1, i / 3 - 1)) / float2(W, H), 0).rgb;
+    s = unpack(s);
     float y = dot(s, float3(kr, kg, kb));
     lo = min(lo, y);
     hi = max(hi, y);
@@ -97,17 +110,21 @@ float3 around(Texture2D<float4> t, float2 c, out float spread) {
 // (texA) and the earlier frame (texB), looked up along the vectors, agree and
 // there is little to see, it gets that frame's grain in place of its own.
 // Edges, and what moved too wildly to be found again, stay as XeSS made them.
+// The few colours too strong even for the room get back what was cut off.
 [numthreads(8, 8, 1)] void Grain(uint2 p : SV_DispatchThreadID) {
   if (p.x >= W || p.y >= H) return;
-  float3 made = texA.Load(int3(p, 0)).rgb;
+  float3 made = unpack(texA.Load(int3(p, 0)).rgb);
   float2 v = texF.SampleLevel(smp, (p + 0.5) / float2(W, H), 0).xy * float2(W, H) / float2(lw, lh);
   // Whole pixels: anything between them would smooth the grain again.
   int2 q = int2(p) + int2(round(v * 0.5));
-  if (any(q < 0) || any(q >= int2(W, H))) { outTex[p] = float4(made, 1); return; }
+  if (any(q < 0) || any(q >= int2(W, H))) { outTex[p] = texA.Load(int3(p, 0)); return; }
   float sm, sf;
   float3 m = around(texA, p, sm), f = around(texB, q, sf), d = abs(m - f);
   float w = (1 - smoothstep(0.010, 0.028, max(d.r, max(d.g, d.b)))) * (1 - smoothstep(0.045, 0.110, max(sm, sf)));
-  outTex[p] = float4(saturate(made + w * ((texB.Load(int3(q, 0)).rgb - f) - (made - m))), 1);
+  float3 film = frameAt(q), kept = clamp(film, -room, 1 + room);
+  made += w * ((kept - f) - (made - m));
+  made += (film - kept) * smoothstep(0.03, 0.005, abs(made - kept));
+  outTex[p] = float4((made + room) / (1 + 2 * room), 1);
 }
 
 /* ---------- Luma pyramid ---------- */
@@ -117,7 +134,7 @@ float3 around(Texture2D<float4> t, float2 c, out float spread) {
   float s = 0;
   for (uint y = 0; y < div; y++)
     for (uint x = 0; x < div; x++) s += fetch(0, yStride, min(p.x * div + x, W - 1), min(p.y * div + y, H - 1));
-  outTex[p] = saturate((s / (div * div) - yOff) * yInv);
+  outTex[p] = (s / (div * div) - yOff) * yInv;
 }
 
 [numthreads(8, 8, 1)] void Halve(uint2 p : SV_DispatchThreadID) {

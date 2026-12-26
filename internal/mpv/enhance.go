@@ -462,10 +462,8 @@ func motionEvery(mode string) int {
 
 func isMotion(mode string) bool { return strings.HasPrefix(mode, "motion") }
 
-// inStep says a mode follows the display. XeSS does too: timed by the audio,
-// its 47.95 frames a second are just below what many displays with a variable
-// refresh rate go down to, and an OLED can show a changing rate as flicker on
-// plain colours. (Not seen measured; it also drops no frames this way.)
+// inStep says a mode follows the display. XeSS does too: no frames are dropped
+// that way, and a display with a variable refresh rate keeps a steady one.
 func inStep(mode string) bool { return isMotion(mode) || isXess(mode) }
 
 // interpChanges says whether mpv has to be told: off always goes through,
@@ -583,10 +581,12 @@ type enhRun struct {
 	interpBad string
 	// late watches XeSS in place, off is why it isn't although chosen;
 	// attempt counts the choices.
-	late     lateWatch
-	off      xessOff
-	attempt  int
-	watching bool
+	// xessPixels is the size it was found to have the memory for.
+	late       lateWatch
+	xessPixels float64
+	off        xessOff
+	attempt    int
+	watching   bool
 }
 
 var enhRuns sync.Map // *Controller → *enhRun

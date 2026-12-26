@@ -118,7 +118,8 @@ struct Constants {
   uint32_t W, H, cW, cH;
   uint32_t yStride, uvStride, subW, subH;
   uint32_t bytes, yBytes, uvBytes, div;
-  uint32_t lw, lh, coarsest, spare;
+  uint32_t lw, lh, coarsest;
+  float room;
   float yOff, yInv, cOff, cInv;
   float mRV, mGU, mGV, mBU;
   float kr, kg, kb, uDen;
@@ -529,7 +530,7 @@ class Worker {
 
  public:
   Worker(uint8_t* b, const vfg::Format& f)
-      : base(b), format(f), layout(f), rgbFormat(f.bits > 8 ? DXGI_FORMAT_R10G10B10A2_UNORM : DXGI_FORMAT_R8G8B8A8_UNORM) {}
+      : base(b), format(f), layout(f), rgbFormat(DXGI_FORMAT_R10G10B10A2_UNORM) {}
 
   void init(const std::wstring& dir, LUID card) {
     in.load(dir);
@@ -558,6 +559,8 @@ class Worker {
     k.bytes = format.bytes;
     k.yBytes = uint32_t(layout.yBytes);
     k.uvBytes = uint32_t(layout.uvBytes);
+    // More of it costs XeSS some of its precision.
+    k.room = 0.1f;
     k.div = 1;
     while (k.W / k.div > 960) k.div *= 2;
 
@@ -565,7 +568,7 @@ class Worker {
     need(up->Map(0, nullptr, reinterpret_cast<void**>(&upMem)), "map");
     for (auto& y : yuv) y = buffer(layout.frameBytes, D3D12_HEAP_TYPE_DEFAULT);
     for (auto& x : rgb) x.make(k.W, k.H, rgbFormat);
-    grainy.make(k.W, k.H, format.bits > 8 ? DXGI_FORMAT_R16G16B16A16_UNORM : DXGI_FORMAT_R10G10B10A2_UNORM);
+    grainy.make(k.W, k.H, DXGI_FORMAT_R16G16B16A16_FLOAT);
     UINT w = k.W / k.div, h = k.H / k.div;
     for (int n = 0; n < 6 && (n == 0 || std::min(w, h) >= 16); n++, w /= 2, h /= 2) {
       for (auto& l : luma) l.emplace_back().make(w, h, DXGI_FORMAT_R16_FLOAT);
@@ -614,7 +617,7 @@ class Worker {
       after->move(picture, D3D12_RESOURCE_STATE_PRESENT, kRead);
       after->move(made, D3D12_RESOURCE_STATE_COMMON, kWrite);
       after->use(grainy, kWrite);
-      after->go(cs.Grain, at_(flow[0]), k.W, k.H, nullptr, picture, rgb[at ^ 1].r, flow[0].r, grainy.r, nullptr);
+      after->go(cs.Grain, at_(flow[0]), k.W, k.H, yuv[at ^ 1], picture, rgb[at ^ 1].r, flow[0].r, grainy.r, nullptr);
       after->use(grainy, kRead);
       after->go(cs.ToY, k, k.yStride / 4, k.H, nullptr, grainy.r, nullptr, nullptr, nullptr, made);
       after->go(cs.ToUv, k, k.uvStride / 4, k.cH, nullptr, grainy.r, nullptr, nullptr, nullptr, made);

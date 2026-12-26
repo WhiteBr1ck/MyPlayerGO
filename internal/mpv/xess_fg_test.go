@@ -105,6 +105,17 @@ func TestXessMode(t *testing.T) {
 	}
 }
 
+// A larger film after a small one needs what it takes more.
+func TestXessMore(t *testing.T) {
+	const hd, uhd = 1920 * 1080, 3840 * 2160
+	if xessMore(0, uhd) != xessMemory(uhd) || xessMore(uhd, hd) != 0 || xessMore(hd, hd) != 0 {
+		t.Error("from nothing, or not larger")
+	}
+	if m := xessMore(hd, uhd); m < 2e9 || m > 3e9 {
+		t.Error(m)
+	}
+}
+
 // Either extension's VapourSynth serves both scripts.
 func TestVsscriptPath(t *testing.T) {
 	if runtime.GOOS != "windows" {

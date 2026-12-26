@@ -197,8 +197,8 @@
       "id": "ext-xess-interp",
       "version": "1.0",
       "category": "quality",
-      "size": 22814081,
-      "sha256": "76c679685c26fefd5121e4519674836bada9b442e6ec54ec6af6289500099b07",
+      "size": 22814379,
+      "sha256": "ad05aa1e6140fb4a5734c40c9088f33f7790f35d10fac93d1f740bddfc1388dc",
       "url": "xess-interp-1.0.zip",
       "minApp": "0.2.2"
     }
