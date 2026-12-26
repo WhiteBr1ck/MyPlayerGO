@@ -910,6 +910,7 @@ export interface SoftwareSettings {
   preferredAudioLang: string;
   preferredSubLang: string;
   autoLoadExternalSub: boolean;
+  subChoiceOff?: boolean;
   hwdecMode: 'd3d11va' | 'auto-copy' | 'd3d11va-copy' | 'videotoolbox' | 'auto' | 'software';
   rememberProgress: boolean;
   fallbackFont: string;

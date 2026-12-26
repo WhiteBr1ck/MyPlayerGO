@@ -987,10 +987,23 @@ func (a *AppAPI) MpvSetVolume(vol float64, muted bool) error {
 	a.rememberVolume(vol)
 	return a.mpv.SetVolume(vol, muted)
 }
-func (a *AppAPI) MpvSetSpeed(speed float64) error       { return a.mpv.SetSpeed(speed) }
-func (a *AppAPI) MpvFrameStep(back bool) error          { return a.mpv.FrameStep(back) }
-func (a *AppAPI) MpvSetTrack(kind string, id int) error { return a.mpv.SetTrack(kind, id) }
-func (a *AppAPI) MpvAddSubtitle(path string) error      { return a.mpv.AddSubtitle(path) }
+func (a *AppAPI) MpvSetSpeed(speed float64) error { return a.mpv.SetSpeed(speed) }
+func (a *AppAPI) MpvFrameStep(back bool) error    { return a.mpv.FrameStep(back) }
+
+// MpvSetTrack is the player's: a subtitle picked there is remembered
+// (subchoice.go).
+func (a *AppAPI) MpvSetTrack(kind string, id int) error {
+	if kind == "sub" {
+		a.subChoiceKeep(id)
+	}
+	return a.mpv.SetTrack(kind, id)
+}
+
+func (a *AppAPI) MpvAddSubtitle(path string) error {
+	subChoiceTouched()
+	return a.mpv.AddSubtitle(path)
+}
+
 func (a *AppAPI) MpvApplySubtitleStyle(s store.SubtitleStyleSettings) error {
 	return a.mpv.ApplySubtitleStyle(s)
 }

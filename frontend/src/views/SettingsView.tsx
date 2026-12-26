@@ -2413,7 +2413,8 @@ export const SettingsView: React.FC = () => {
                 label={tr('settings.playback.prefSubLabel')}
                 control={<LangOrder label={tr('settings.playback.prefSubLabel')} value={settings.subLangs} onChange={(subLangs) => updateSettings({ subLangs })} />}
               />
-              <SettingRow icon="folder-open" label={tr('settings.playback.autoExternalSubLabel')} last control={<Switch checked={settings.autoLoadExternalSub} onChange={(autoLoadExternalSub) => updateSettings({ autoLoadExternalSub })} ariaLabel={tr('settings.playback.autoExternalSubAria')} />} />
+              <SettingRow icon="folder-open" label={tr('settings.playback.autoExternalSubLabel')} control={<Switch checked={settings.autoLoadExternalSub} onChange={(autoLoadExternalSub) => updateSettings({ autoLoadExternalSub })} ariaLabel={tr('settings.playback.autoExternalSubAria')} />} />
+              <SettingRow icon="history" label={tr('settings.playback.subChoiceLabel')} description={tr('settings.playback.subChoiceHint')} last control={<Switch checked={!settings.subChoiceOff} onChange={(on) => updateSettings({ subChoiceOff: !on })} ariaLabel={tr('settings.playback.subChoiceLabel')} />} />
             </SettingGroup>
             <OnlineSubKeys />
             <SettingGroup title={tr('settings.fonts.groupFolders')} action={<Badge tone="accent">{tr('settings.fonts.activeFamilies', { count: availableFontFamilies.size })}</Badge>}>

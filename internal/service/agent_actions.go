@@ -741,7 +741,7 @@ func agentTrackAction(s *agentServer, p map[string]any) (any, error) {
 			return nil, bad("no " + want + " track with that id (see status.tracks)")
 		}
 	}
-	return s.withPlayer(func() error { return s.a.mpv.SetTrack(kind, id) })
+	return s.withPlayer(func() error { return s.a.MpvSetTrack(kind, id) })
 }
 
 func agentFullscreenAction(s *agentServer, p map[string]any) (any, error) {
@@ -1101,6 +1101,7 @@ var agentSettings = []agentSetting{
 	{Key: "audioLangs", Type: "strings", Re: reLang},
 	{Key: "subLangs", Type: "strings", Re: reLang},
 	{Key: "autoLoadExternalSub", Type: "bool"},
+	{Key: "subChoiceOff", Type: "bool"},
 	{Key: "seekForwardSec", Type: "int", Min: -1, Max: 60},
 	{Key: "seekBackSec", Type: "int", Min: -1, Max: 60},
 	{Key: "skipAutoIntro", Type: "bool"},

@@ -286,14 +286,16 @@ type SoftwareSettings struct {
 	PreferredAudioLang  string `json:"preferredAudioLang"`
 	PreferredSubLang    string `json:"preferredSubLang"`
 	AutoLoadExternalSub bool   `json:"autoLoadExternalSub"`
-	HwdecMode           string `json:"hwdecMode"`
-	RememberProgress    bool   `json:"rememberProgress"`
-	FallbackFont        string `json:"fallbackFont"`
-	CacheSizeMb         int    `json:"cacheSizeMb"`
-	PrefetchThreads     int    `json:"prefetchThreads"`
-	ScraperSource       string `json:"scraperSource"`
-	WriteNfo            bool   `json:"writeNfo"`
-	JavaHomePath        string `json:"javaHomePath"`
+	// SubChoiceOff: a subtitle picked in the player isn't remembered.
+	SubChoiceOff     bool   `json:"subChoiceOff,omitempty"`
+	HwdecMode        string `json:"hwdecMode"`
+	RememberProgress bool   `json:"rememberProgress"`
+	FallbackFont     string `json:"fallbackFont"`
+	CacheSizeMb      int    `json:"cacheSizeMb"`
+	PrefetchThreads  int    `json:"prefetchThreads"`
+	ScraperSource    string `json:"scraperSource"`
+	WriteNfo         bool   `json:"writeNfo"`
+	JavaHomePath     string `json:"javaHomePath"`
 	// Accent is the accent colour: "graphite" (the default neutral ink),
 	// a preset name, or a #rrggbb colour.
 	Accent string `json:"accent"`

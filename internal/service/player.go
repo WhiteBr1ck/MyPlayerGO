@@ -308,7 +308,7 @@ func (a *AppAPI) ensurePlayerWindow(title string) (*mygo.Window, *winx.VideoHost
 		p := e.Paths[0]
 		switch strings.ToLower(filepath.Ext(p)) {
 		case ".ass", ".ssa", ".srt", ".vtt", ".sup", ".sub", ".idx":
-			go func() { _ = a.mpv.AddSubtitle(p) }()
+			go func() { _ = a.MpvAddSubtitle(p) }()
 		default:
 			go OpenFile(a, p, false, false)
 		}
@@ -808,7 +808,8 @@ func (a *AppAPI) onMpvState(s mpv.LiveSnapshot, fast bool) {
 	a.emitMpvState(s, fast && !changed)
 	a.thumbFromState(s)
 	a.ticketObserve(s)
-	a.skipObserve(s) // 跳过片头/片尾 (skip.go)
+	a.subChoiceObserve(s) // 记住字幕选择 (subchoice.go)
+	a.skipObserve(s)      // 跳过片头/片尾 (skip.go)
 	a.downloadsObserve(s)
 	a.subTransObserve(s)
 	a.speechObserve(s)
@@ -1015,6 +1016,7 @@ func (a *AppAPI) playMedia(ctx context.Context, req mpv.PlayRequest, list []Play
 	if !turning {
 		host.Hide()
 	}
+	a.subChoiceStart(req)
 	snap, err := a.mpv.Launch(req, host.HWND())
 	if err == nil && isAudioSnapshot(snap) {
 		// Read the tags and cover while mpv opens the file.

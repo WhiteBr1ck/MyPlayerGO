@@ -2001,6 +2001,8 @@ export const zhTW = {
       addLang: '新增語言',
       autoExternalSubLabel: '自動載入同資料夾的外掛字幕',
       autoExternalSubAria: '自動載入外掛字幕',
+      subChoiceLabel: '記住字幕選擇',
+      subChoiceHint: '同一部劇或影片下次播放時沿用，包括關閉',
       groupSeek: '快轉與倒轉',
       seekForwardLabel: '快轉',
       seekForwardDesc: '按鈕、→ 鍵和 L 鍵；Shift 加方向鍵跳三倍',

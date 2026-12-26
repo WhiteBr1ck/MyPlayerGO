@@ -122,6 +122,7 @@ func (a *AppAPI) SubSyncStart(extend bool) error {
 	state := SubSyncState{Phase: "running"}
 	a.subSync.job, a.subSync.state = job, state
 	a.subSync.Unlock()
+	subChoiceTouched() // the synced one is shown in its place
 	a.emitSubSync(state)
 	go a.runSubSync(ctx, job, req, audio, snap.Duration, extend)
 	return nil
@@ -356,6 +357,7 @@ func (a *AppAPI) SubSyncRestore() error {
 	if job == nil || job.output == "" || a.mpv.Snapshot().Path != job.path {
 		return nil
 	}
+	subChoiceTouched()
 	if err := a.mpv.SetTrack("sub", job.subID); err != nil {
 		return err
 	}

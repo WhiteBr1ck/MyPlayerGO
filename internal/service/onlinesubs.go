@@ -361,6 +361,7 @@ func (a *AppAPI) fetchOnlineSub(id string) (subfind.Result, []byte, error) {
 
 // keepOnlineSub makes b the film's subtitle in the app's own folder.
 func (a *AppAPI) keepOnlineSub(f OnlineSubFilm, r subfind.Result, b []byte, temp bool) error {
+	a.subChoiceForget(f)
 	onlineSubs.Lock()
 	defer onlineSubs.Unlock()
 	k := f.key()
@@ -417,6 +418,7 @@ func (a *AppAPI) OnlineSubSave(f OnlineSubFilm, id string) (OnlineSubSaved, erro
 		if l, lerr := dir.List(); lerr == nil {
 			name := besideName(l, video, r)
 			if dir.WriteNew(name, b) == nil {
+				a.subChoiceForget(f)
 				_ = a.OnlineSubForget(f) // the one kept for once
 				return OnlineSubSaved{Place: "beside", Name: name}, nil
 			}
@@ -497,6 +499,7 @@ func (a *AppAPI) OnlineSubApply(id string, save bool) (OnlineSubSaved, error) {
 	if err != nil {
 		return OnlineSubSaved{}, err
 	}
+	subChoiceTouched()
 	a.mpv.RemoveSubtitlesIn(a.onlineSubDir())
 	if err := a.keepOnlineSub(f, r, b, true); err != nil {
 		return OnlineSubSaved{}, err

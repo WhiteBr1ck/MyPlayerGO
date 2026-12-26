@@ -2000,6 +2000,8 @@ export const enUS = {
       addLang: 'Add Language',
       autoExternalSubLabel: 'Auto-Load External Subtitles in Folder',
       autoExternalSubAria: 'Auto-load external subtitles',
+      subChoiceLabel: 'Remember Subtitle Choice',
+      subChoiceHint: 'Used again for the same show or film, including off',
       groupSeek: 'Seeking',
       seekForwardLabel: 'Seek Forward',
       seekForwardDesc: 'Button, → and L keys; hold Shift with arrows for 3× jump',

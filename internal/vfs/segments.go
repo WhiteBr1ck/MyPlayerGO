@@ -94,6 +94,26 @@ type mbSkipItem struct {
 	} `json:"Chapters"`
 }
 
+// MediaServerSeries is the show an item is an episode of, "" for anything
+// else.
+func MediaServerSeries(srv store.MountServer, itemID string) (string, error) {
+	if srv.Protocol == "Plex" {
+		m, err := plexMeta(srv, itemID, "")
+		if err != nil || plexType(m.Type) != "Episode" {
+			return "", err
+		}
+		return string(m.GrandparentRatingKey), nil
+	}
+	var it mbSkipItem
+	err := mbCall(srv, func(s mbSession) error {
+		return mbGetJSON(srv, s, fmt.Sprintf("%s/Users/%s/Items/%s", mbBase(srv), s.userID, url.PathEscape(itemID)), &it)
+	})
+	if err != nil || it.Type != "Episode" {
+		return "", err
+	}
+	return it.SeriesID, nil
+}
+
 // MediaServerEpisodeSkip reads the item's kind, series and season, chapters
 // and whatever intro / credits marks the server has.
 func MediaServerEpisodeSkip(srv store.MountServer, itemID string) (ServerEpisode, error) {

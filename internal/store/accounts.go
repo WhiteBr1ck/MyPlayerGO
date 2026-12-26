@@ -53,7 +53,7 @@ var settingScopes = map[string]Scope{
 	"themePack": ScopeMachine, "themeAccentOff": ScopeMachine,
 	// Playback preferences.
 	"audioLangs": ScopeAccount, "subLangs": ScopeAccount, "preferredAudioLang": ScopeAccount, "preferredSubLang": ScopeAccount,
-	"autoLoadExternalSub": ScopeAccount, "rememberProgress": ScopeAccount, "endAction": ScopeAccount, "autoNext": ScopeAccount, "musicEnd": ScopeAccount, "musicShuffle": ScopeAccount, "musicRepeat": ScopeAccount, "musicStyle": ScopeAccount, "lyricsOff": ScopeAccount, "lyricsOnlineOff": ScopeAccount, "pictureDisplayOff": ScopeAccount,
+	"autoLoadExternalSub": ScopeAccount, "subChoiceOff": ScopeAccount, "rememberProgress": ScopeAccount, "endAction": ScopeAccount, "autoNext": ScopeAccount, "musicEnd": ScopeAccount, "musicShuffle": ScopeAccount, "musicRepeat": ScopeAccount, "musicStyle": ScopeAccount, "lyricsOff": ScopeAccount, "lyricsOnlineOff": ScopeAccount, "pictureDisplayOff": ScopeAccount,
 	"seekForwardSec": ScopeAccount, "seekBackSec": ScopeAccount, "seekShortSec": ScopeAccount, "seekLongSec": ScopeAccount, "keyframeSeek": ScopeAccount,
 	"skipAutoIntro": ScopeAccount, "skipAutoOutro": ScopeAccount, "skipNext": ScopeAccount,
 	"scrubPreview": ScopeAccount, "frameThumbs": ScopeAccount, "showNetSpeed": ScopeAccount, "hideHdrSplash": ScopeAccount, "ticketPromptOff": ScopeAccount,

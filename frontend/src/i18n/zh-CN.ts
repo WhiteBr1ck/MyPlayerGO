@@ -1999,6 +1999,8 @@ export const zhCN = {
       addLang: '添加语言',
       autoExternalSubLabel: '自动载入同目录外挂字幕',
       autoExternalSubAria: '自动载入外挂字幕',
+      subChoiceLabel: '记住字幕选择',
+      subChoiceHint: '同一部剧或影片下次播放时沿用，包括关闭',
       groupSeek: '快进快退',
       seekForwardLabel: '快进',
       seekForwardDesc: '按钮、→ 键和 L 键；Shift 加方向键跳三倍',
