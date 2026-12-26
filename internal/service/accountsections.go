@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,6 +42,7 @@ type syncSectionDef struct {
 // sections name them.
 var syncSections = []syncSectionDef{
 	{name: "servers", collect: collectServers, apply: applyServers},
+	{name: "lines", collect: collectLines, apply: applyLines},
 	{name: loginsSection, collect: collectLogins, apply: applyLogins},
 	{name: "shortcuts", collect: collectShortcuts, apply: applyShortcuts},
 	{name: "history", collect: collectHistory, vanishOK: historyVanishOK, apply: applyHistory},
@@ -197,8 +199,8 @@ type syncServerRec struct {
 	ReqRate     float64 `json:"reqRate,omitempty"`
 	ReqParallel int     `json:"reqParallel,omitempty"`
 	Rescan      string  `json:"rescan,omitempty"`
-	// Lines are the addresses of a server with several, Host… being the first.
-	Lines []store.ServerLine `json:"lines,omitempty"`
+	// A server with several addresses is here at its first one; all of them
+	// are in a section of their own (collectLines).
 }
 
 func collectServers(c *syncCtx) (map[string]localItem, bool) {
@@ -216,7 +218,7 @@ func collectServers(c *syncCtx) (map[string]localItem, bool) {
 			Name: s.Name, Remark: s.Remark, Protocol: s.Protocol, Scheme: s.Scheme, Host: s.Host, Port: s.Port, Path: s.Path,
 			SkipTLSVerify: s.SkipTLSVerify, UserAgent: s.UserAgent, Pinned: s.Pinned, LibraryPaths: s.LibraryPaths,
 			UID: s.UID, GID: s.GID, MountPort: s.MountPort,
-			ReqRate: s.ReqRate, ReqParallel: s.ReqParallel, Rescan: s.Rescan, Lines: s.Lines,
+			ReqRate: s.ReqRate, ReqParallel: s.ReqParallel, Rescan: s.Rescan,
 		})}
 	}
 	return out, true
@@ -256,7 +258,10 @@ func applyServers(c *syncCtx, ch syncChanges) map[string]bool {
 				s.UserAgent = r.UserAgent
 				s.ReqRate, s.ReqParallel, s.Rescan = r.ReqRate, r.ReqParallel, r.Rescan
 				s.Address = ""
-				if s.Lines = r.Lines; len(s.Lines) > 1 { // the line in use stays, if it is still there
+				if len(s.Lines) > 1 { // the record is about the first line; the one in use stays
+					s.Lines = slices.Clone(s.Lines)
+					l := &s.Lines[0]
+					l.Scheme, l.Host, l.Port, l.Path = r.Scheme, r.Host, r.Port, r.Path
 					s = vfs.KeepLine(s, out[j])
 				}
 				out[j] = vfs.NormalizeServer(s)
@@ -268,7 +273,7 @@ func applyServers(c *syncCtx, ch syncChanges) map[string]bool {
 					ID: newLocalID("srv-", i), Name: r.Name, Remark: r.Remark, Protocol: r.Protocol, Scheme: r.Scheme, Host: r.Host, Port: r.Port, Path: r.Path,
 					SkipTLSVerify: r.SkipTLSVerify, UserAgent: r.UserAgent, Pinned: r.Pinned, LibraryPaths: r.LibraryPaths,
 					UID: r.UID, GID: r.GID, MountPort: r.MountPort,
-					ReqRate: r.ReqRate, ReqParallel: r.ReqParallel, Rescan: r.Rescan, Lines: r.Lines,
+					ReqRate: r.ReqRate, ReqParallel: r.ReqParallel, Rescan: r.Rescan,
 					NeedsLogin: true, Status: "error",
 				})
 				s.LastError = needsLoginText(s)
@@ -279,6 +284,66 @@ func applyServers(c *syncCtx, ch syncChanges) map[string]bool {
 	})
 	c.refresh()
 	return nil
+}
+
+// syncLinesRec holds the addresses of a server with several. They are not in
+// syncServerRec: v0.2.1 and older don't know them and write a server's record
+// again without, which would remove them on every device.
+type syncLinesRec struct {
+	Lines []store.ServerLine `json:"lines"`
+}
+
+func collectLines(c *syncCtx) (map[string]localItem, bool) {
+	out, seen := map[string]localItem{}, map[string]bool{}
+	for _, s := range c.st.Servers {
+		id := serverIdentity(s)
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		if len(s.Lines) > 1 {
+			out[id] = localItem{V: mustJSON(syncLinesRec{Lines: s.Lines})}
+		}
+	}
+	return out, true
+}
+
+func applyLines(c *syncCtx, ch syncChanges) map[string]bool {
+	want := map[string][]store.ServerLine{}
+	for _, k := range ch.Del {
+		want[k] = nil
+	}
+	failed := map[string]bool{}
+	for k, raw := range ch.Set {
+		var r syncLinesRec
+		if json.Unmarshal(raw, &r) != nil {
+			continue
+		}
+		want[k], failed[k] = r.Lines, true // until its server is found
+	}
+	_ = c.a.store.Update(func(st *store.State) {
+		out := slices.Clone(st.Servers)
+		for i, old := range out {
+			k := serverIdentity(old)
+			lines, ok := want[k]
+			if !ok {
+				continue
+			}
+			delete(want, k)
+			delete(failed, k)
+			s := vfs.FirstLine(old)
+			s.Lines = lines
+			if len(lines) > 1 { // the line in use stays, if it is still there
+				s = vfs.KeepLine(s, old)
+			}
+			if s = vfs.NormalizeServer(s); serverIdentity(s) == k {
+				out[i] = s
+			}
+		}
+		st.Servers = out
+	})
+	c.refresh()
+	return failed
 }
 
 /* ---------- Play history ---------- */

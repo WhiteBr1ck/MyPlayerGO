@@ -887,7 +887,7 @@ func SubSyncExtension() ExtensionItem {
 
 // NvidiaInterpExtension is NVIDIA AI 插帧's entry.
 func NvidiaInterpExtension() ExtensionItem {
-	return ExtensionItem{ID: "ext-nvidia-interp", Name: "NVIDIA AI 插帧", Category: "quality", Version: "1.0", Author: "MyPlayerGO / VapourSynth", Enabled: true, Tag: "RTX 40 / 50", Kind: "download"}
+	return ExtensionItem{ID: "ext-nvidia-interp", Name: "NVIDIA AI 插帧", Category: "quality", Version: "1.1", Author: "MyPlayerGO / VapourSynth", Enabled: true, Tag: "RTX 40 / 50", Kind: "download"}
 }
 
 // CloudDrivesExtension is 网盘's entry.

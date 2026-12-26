@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"sort"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -373,6 +374,12 @@ func (a *AppAPI) syncAccountLocked(s *accountSync, prof store.LocalProfile) (res
 			}
 		}
 		merged[def.name] = m
+	}
+	// Sections of a newer version stay as they are.
+	for name, r := range remote.Sections {
+		if !slices.ContainsFunc(syncSections, func(d syncSectionDef) bool { return d.name == name }) {
+			merged[name] = r
+		}
 	}
 	if plan.header == nil {
 		delete(merged, loginsSection)

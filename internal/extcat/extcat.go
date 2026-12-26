@@ -78,7 +78,7 @@ var Packages = []Package{
 	{ID: "ext-subtitle-translate", Dir: "subtitle-translate", Version: "1.0", Category: CatInteract},
 	{ID: "ext-speech-subtitles", Dir: "speech-subtitles", Version: "1.0", Category: CatInteract, PlatformSpecific: true},
 	{ID: "ext-subtitle-sync", Dir: "subtitle-sync", Version: "1.0", Category: CatInteract, PlatformSpecific: true},
-	{ID: "ext-nvidia-interp", Dir: "nvidia-interp", Version: "1.0", Category: CatQuality, PlatformSpecific: true},
+	{ID: "ext-nvidia-interp", Dir: "nvidia-interp", Version: "1.1", Category: CatQuality, PlatformSpecific: true},
 	{ID: "ext-xess-interp", Dir: "xess-interp", Version: "1.0", Category: CatQuality, PlatformSpecific: true},
 	{ID: "ext-cloud-drives", Dir: "cloud-drives", Version: "1.0", Category: CatInteract, PlatformSpecific: true},
 }
