@@ -162,7 +162,22 @@ struct VfxApi {
 };
 
 using vfg::ColorParams;
-using vfg::makeColorParams;
+
+// The conversion's numbers for pictures that keep room below black and above
+// white: films go there (an overexposed wall at 253, with white at 235), and
+// cut off in the made frames only, it flickers. A tenth holds every luma value
+// there is. Films of 8 bits get more, for their strongest colours; the
+// pictures have 10 and are still finer than the film.
+ColorParams colorParams(uint32_t bits, uint32_t matrix, bool fullRange) {
+  ColorParams p = vfg::makeColorParams(bits, matrix, fullRange);
+  const float room = bits > 8 ? 0.1f : 0.2f, whole = 1 + 2 * room;
+  p.yOff -= room * p.yGain;
+  p.yGain *= whole;
+  p.cGain *= whole;
+  p.yInv /= whole;
+  p.cInv /= whole;
+  return p;
+}
 
 // The class's own constructor and destructor call into NVIDIA's library,
 // which isn't linked: plain memory for NvCVImage_Init to fill.
@@ -183,7 +198,6 @@ struct Worker {
   uint8_t* base;
   const vfg::Format format;
   const vfg::Layout layout;
-  uint32_t ten;      // RGB10A2 instead of RGBA8
   uint32_t rgbPitch;
   CUdeviceptr yuv = 0;
   CUdeviceptr rgb[2]{}; // the pair; rgb[first] is the earlier frame
@@ -192,7 +206,7 @@ struct Worker {
   Image image[2], imageOut;
 
   Worker(uint8_t* b, const vfg::Format& f)
-      : base(b), format(f), layout(f), ten(f.bits > 8),
+      : base(b), format(f), layout(f),
         rgbPitch(static_cast<uint32_t>(vfg::alignUp(uint64_t(f.width) * 4, 256))) {}
 
   bool nv(NvCV_Status s, const char* what, std::string& err) {
@@ -261,7 +275,7 @@ struct Worker {
 
   bool wrap(Image& im, CUdeviceptr p, std::string& err) {
     return nv(vfx.ImageInit(im.get(), format.width, format.height, static_cast<int>(rgbPitch), reinterpret_cast<void*>(p),
-                            ten ? kNvcvRgb10A2 : NVCV_RGBA, ten ? kNvcvP32 : NVCV_U8, NVCV_CHUNKY, NVCV_CUDA),
+                            kNvcvRgb10A2, kNvcvP32, NVCV_CHUNKY, NVCV_CUDA),
               "NvCVImage_Init", err);
   }
 
@@ -276,7 +290,7 @@ struct Worker {
   }
 
   bool make(uint32_t what, uint32_t multi, uint32_t index, uint32_t matrix, bool fullRange, std::string& err) {
-    const ColorParams cp = makeColorParams(format.bits, matrix, fullRange);
+    const ColorParams cp = colorParams(format.bits, matrix, fullRange);
     if (what == vfg::kBoth && !upload(layout.frameA, rgb[first], cp, err)) return false;
     if (what == vfg::kNext) {
       first ^= 1;
@@ -299,7 +313,7 @@ struct Worker {
     uint64_t dstPtr = dstRgb;
     uint32_t W = format.width, H = format.height, cW = W >> format.subW, cH = H >> format.subH;
     uint32_t ySt = static_cast<uint32_t>(layout.yStride), uvSt = static_cast<uint32_t>(layout.uvStride);
-    uint32_t sW = format.subW, sH = format.subH, b = format.bytes, i10 = ten, pitch = rgbPitch;
+    uint32_t sW = format.subW, sH = format.subH, b = format.bytes, i10 = 1, pitch = rgbPitch;
     float yOff = cp.yOff, yInv = cp.yInv, cOff = cp.cOff, cInv = cp.cInv;
     float mRV = cp.mRV, mGU = cp.mGU, mGV = cp.mGV, mBU = cp.mBU;
     void* params[] = {
@@ -323,7 +337,7 @@ struct Worker {
     uint64_t vPtr = uPtr + layout.uvBytes;
     uint32_t W = format.width, H = format.height, cW = W >> format.subW, cH = H >> format.subH;
     uint32_t pitch = rgbPitch, ySt = static_cast<uint32_t>(layout.yStride), uvSt = static_cast<uint32_t>(layout.uvStride);
-    uint32_t sW = format.subW, sH = format.subH, b = format.bytes, i10 = ten;
+    uint32_t sW = format.subW, sH = format.subH, b = format.bytes, i10 = 1;
     float maxVal = cp.maxVal, yOff = cp.yOff, yGain = cp.yGain, cOff = cp.cOff, cGain = cp.cGain;
     float kr = cp.kr, kg = cp.kg, kb = cp.kb, uDen = cp.uDenInv, vDen = cp.vDenInv;
 

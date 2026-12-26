@@ -102,11 +102,11 @@
     },
     {
       "id": "ext-nvidia-interp",
-      "version": "1.0",
+      "version": "1.1",
       "category": "quality",
-      "size": 8211852,
-      "sha256": "8514bf8d8ca32c105c8ca81330b6018c53cf1e420543e49245f13be9ef12d9ca",
-      "url": "nvidia-interp-1.0.zip",
+      "size": 8213119,
+      "sha256": "9cdd71d36865e7e1b5d307f59a62d26b39164127692c2a34b5cfa9506d347941",
+      "url": "nvidia-interp-1.1.zip",
       "minApp": "0.0.23"
     },
     {
