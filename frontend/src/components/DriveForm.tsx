@@ -1,12 +1,12 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useApp } from '../context/AppStore';
 import { isChinese, useT } from '../i18n';
-import { desktopBridge, errorMessage } from '../lib/bridge';
+import { desktopBridge, errorMessage, onDesktopEvent } from '../lib/bridge';
 import { driveMeta, fieldLabel, isSecretField } from '../lib/drives';
 import { Button, PasswordField, Switch, TextField } from './ui/Primitives';
 import { Select } from './ui/Select';
 import { Glyph } from './icons/Icon';
-import type { DriveField, DriveFormInfo, MountServer } from '../types/app';
+import type { DriveField, DriveFormInfo, DriveSignInState, MountServer } from '../types/app';
 
 /**
  * Signing in to a drive by filling in what OpenList's driver asks for. The
@@ -22,6 +22,22 @@ export const DriveForm: React.FC<{ kind: string; serverId?: string; onDone: (ser
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [round, setRound] = useState(0);
+  /** The drive wants the sign-in confirmed, in a window of its own (service/drivereview.go). */
+  const [review, setReview] = useState(false);
+  const reviewing = useRef(false);
+
+  useEffect(() => {
+    if (!isDesktop) return;
+    const off = onDesktopEvent<DriveSignInState>('myplayergo:drive-signin', (s) => {
+      if (s.kind !== kind || s.id) return;
+      reviewing.current = s.phase === 'page';
+      setReview(reviewing.current);
+    });
+    return () => {
+      off();
+      if (reviewing.current) void desktopBridge.driveReviewCancel().catch(() => {});
+    };
+  }, [isDesktop, kind]);
 
   useEffect(() => {
     let live = true;
@@ -48,6 +64,7 @@ export const DriveForm: React.FC<{ kind: string; serverId?: string; onDone: (ser
     } catch (e) {
       setError(errorMessage(e));
       setBusy(false);
+      setReview(false);
     }
   };
 
@@ -125,7 +142,7 @@ export const DriveForm: React.FC<{ kind: string; serverId?: string; onDone: (ser
       )}
       <div className="flex min-h-[36px] items-center justify-between gap-3">
         <span className="t-xs min-w-0 flex-1" style={{ color: error ? 'var(--err)' : 'var(--ink-3)' }}>
-          {error || t('drives.scanHint')}
+          {error || t(review ? 'drives.onReview' : 'drives.scanHint')}
         </span>
         <Button type="submit" variant="primary" loading={busy} disabled={missing}>
           {t('drives.signIn')}

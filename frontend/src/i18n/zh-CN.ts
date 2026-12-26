@@ -764,6 +764,7 @@ export const zhCN = {
     pageTitle: '在{name}的网页上登录并授权',
     openPage: '打开登录网页',
     onPage: '请在打开的窗口里登录并授权',
+    onReview: '请在打开的窗口里完成验证',
     showPage: '显示窗口',
     otherWays: '其他登录方式',
     failed: '没能登录',

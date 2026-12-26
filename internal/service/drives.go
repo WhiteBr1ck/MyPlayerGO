@@ -504,9 +504,14 @@ func (a *AppAPI) DriveSignInForm(kind, serverID, name string, values map[string]
 			add[f.Name] = x
 		}
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
-	defer cancel()
-	if err := drives.Default.Load().SignIn(ctx, host, driver, merged(add, base)); err != nil {
+	err = signInReviewed(add, func(add map[string]any) error {
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		defer cancel()
+		return drives.Default.Load().SignIn(ctx, host, driver, merged(add, base))
+	}, func(r driveReview) (map[string]string, error) {
+		return a.showReview(context.Background(), kind, r)
+	})
+	if err = reviewError(err); err != nil {
 		if errors.Is(err, drives.ErrSignIn) {
 			return store.MountServer{}, &vfs.UserError{Message: i18n.T("drive.err.refused")}
 		}

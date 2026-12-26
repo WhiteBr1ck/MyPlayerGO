@@ -765,6 +765,7 @@ export const enUS = {
     pageTitle: 'Sign in and authorize on {name}\'s page',
     openPage: 'Open the Page',
     onPage: 'Sign in and authorize in the window that opened',
+    onReview: 'Finish the verification in the window that opened',
     showPage: 'Show the Window',
     otherWays: 'Other Ways to Sign In',
     failed: 'Couldn\'t sign in',

@@ -766,6 +766,7 @@ export const zhTW = {
     pageTitle: '在{name}的網頁上登入並授權',
     openPage: '開啟登入網頁',
     onPage: '請在開啟的視窗裡登入並授權',
+    onReview: '請在開啟的視窗中完成驗證',
     showPage: '顯示視窗',
     otherWays: '其他登入方式',
     failed: '無法登入',

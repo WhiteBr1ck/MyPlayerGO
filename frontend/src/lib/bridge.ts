@@ -455,6 +455,7 @@ export const desktopBridge = {
   driveForms: () => rpc<DriveFormInfo[]>('DriveForms'),
   driveFormOf: (kind: string) => rpc<DriveFormInfo>('DriveFormOf', kind),
   driveSignInForm: (kind: string, serverId: string, name: string, values: Record<string, string>) => rpc<MountServer>('DriveSignInForm', kind, serverId, name, values),
+  driveReviewCancel: () => rpc<void>('DriveReviewCancel'),
   driveSignInCancel: (id: number) => rpc<void>('DriveSignInCancel', id),
   /** Shows the drive's own page, for its other ways to sign in. */
   driveSignInPage: (id: number) => rpc<void>('DriveSignInPage', id),
