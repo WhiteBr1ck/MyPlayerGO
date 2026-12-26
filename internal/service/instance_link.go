@@ -40,6 +40,7 @@ import (
 //	POST /instance/library   bring the library window forward
 //	POST /instance/bye       the player closed
 //	POST /instance/settings  settings the player changed (changed fields only)
+//	POST /instance/song      a song given a heart, or not any more
 //	POST /instance/plugin-shaders plugins' shaders switched (or refused by mpv)
 //	POST /instance/ticket-save, ticket-delete   a 观影票根 made (answers the pass)
 //	POST /instance/ticket-open    show a pass in the library window (查看)
@@ -115,6 +116,7 @@ type instanceHub struct {
 	// The main process does what an extra player can't (it never writes):
 	// the origin is the player's id.
 	onSettings      func(origin string, p settingsPatch) error
+	onSong          func(c songChange) error
 	onTicketSave    func(origin string, t Ticket, poster string) (Ticket, error)
 	onTicketDelete  func(origin, id string) error
 	onTicketOpen    func(id string) error
@@ -170,6 +172,7 @@ func (a *AppAPI) instanceHub() *instanceHub {
 		h.onBroadcast = func() { broadcastHistory(a, a.store.Snapshot().History) }
 		h.onLibrary = a.ShowMainWindow
 		h.onSettings = a.applySettingsPatch
+		h.onSong = a.changeSong
 		h.onPluginShaders = a.switchPluginShaders
 		h.onTicketSave = a.ticketSaveMain
 		h.onTicketDelete = a.ticketDeleteMain
@@ -258,6 +261,21 @@ func (h *instanceHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		h.touch(m.ID)
 		if err := h.onSettings(m.ID, m.Patch); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	case "/instance/song":
+		var m struct {
+			ID     string     `json:"id"`
+			Change songChange `json:"change"`
+		}
+		if r.Method != http.MethodPost || !decodeBody(w, r, &m) || m.ID == "" || m.Change.Song.Path == "" || h.onSong == nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		h.touch(m.ID)
+		if err := h.onSong(m.Change); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}

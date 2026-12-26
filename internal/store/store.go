@@ -209,6 +209,19 @@ type LocalProfile struct {
 	LoginRemote bool `json:"loginRemote,omitempty"`
 }
 
+// FavoriteSong is a song with a heart (service/songs.go).
+type FavoriteSong struct {
+	Path        string  `json:"path"`
+	ServerID    string  `json:"serverId"`
+	MediaID     string  `json:"mediaId,omitempty"`
+	RemoteID    string  `json:"remoteId,omitempty"`
+	Title       string  `json:"title"`
+	Artist      string  `json:"artist,omitempty"`
+	Album       string  `json:"album,omitempty"`
+	DurationSec float64 `json:"durationSec,omitempty"`
+	AddedAt     int64   `json:"addedAt"`
+}
+
 type HistoryEntry struct {
 	MediaID     string  `json:"mediaId"`
 	Title       string  `json:"title"`
@@ -603,6 +616,7 @@ type State struct {
 	Profiles             []LocalProfile         `json:"profiles"`
 	ActiveProfileID      string                 `json:"activeProfileId"`
 	FavoriteIDs          []string               `json:"favoriteIds"`
+	Songs                []FavoriteSong         `json:"songs,omitempty"`
 	History              []HistoryEntry         `json:"history"`
 	Settings             SoftwareSettings       `json:"settings"`
 	DefaultSubtitleStyle SubtitleStyleSettings  `json:"defaultSubtitleStyle"`

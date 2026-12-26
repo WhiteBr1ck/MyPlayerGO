@@ -22,6 +22,7 @@ import { pluginShaders, usePlugins } from '../../lib/plugins';
 import { extList, extState, HDR_ID, useExtensions } from './playerExt';
 import { MusicStage } from './MusicStage';
 import { lyricsMissing } from './lyrics';
+import { SongHeart } from './SongHeart';
 import { usePictureView } from './pictureView';
 import { useScreenLight } from './screenLight';
 import { usePlaylist } from '../../lib/playlist';
@@ -1513,6 +1514,7 @@ export const PlayerChrome: React.FC<{
                 onClick={() => ctl.setMusicStyle(ctl.prefs.musicStyle === 'cover' ? '' : 'cover')}
               />
             )}
+            {s.audio && <SongHeart path={s.path} />}
             {s.audio && (
               <IconButton
                 icon="lyrics"

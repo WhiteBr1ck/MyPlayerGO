@@ -2,6 +2,7 @@ import type { PlaylistItem, PlaylistState } from './playlist';
 import type { DanmakuComment, DanmakuState, DanmakuStyle } from '../components/player/danmaku';
 import { t } from '../i18n';
 import type {
+  FavoriteSong,
   AnalysisMode,
   AnalysisOverlays,
   BDJStatus,
@@ -174,6 +175,7 @@ export interface BackendStatePayload {
   profiles: LocalProfile[];
   activeProfileId: string;
   favoriteIds: string[];
+  songs?: FavoriteSong[];
   history: HistoryEntry[];
   settings: SoftwareSettings;
   defaultSubtitleStyle: SubtitleStyleSettings;
@@ -580,6 +582,10 @@ export const desktopBridge = {
   /** Plays a file of the list the page shows, which becomes the playlist. */
   playMediaFrom: (req: PlayMediaRequest, list: PlaylistItem[]) => rpc<MpvLiveSnapshot>('PlayMediaFrom', req, list),
   /** Whether the file played has a previous / next one in its folder (the taskbar thumbnail's buttons). */
+  songSet: (s: FavoriteSong, on: boolean) => rpc<void>('SongSet', s, on),
+  /** The song playing: whether it has a heart, and giving it one. */
+  playerSong: () => rpc<boolean>('PlayerSong'),
+  playerSongSet: (on: boolean) => rpc<void>('PlayerSongSet', on),
   playlistGet: () => rpc<PlaylistState>('PlaylistGet'),
   playlistPlay: (index: number, next: boolean) => rpc<void>('PlaylistPlay', index, next),
   playlistStep: (dir: number) => rpc<boolean>('PlaylistStep', dir),

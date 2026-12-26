@@ -45,6 +45,7 @@ var syncSections = []syncSectionDef{
 	{name: "shortcuts", collect: collectShortcuts, apply: applyShortcuts},
 	{name: "history", collect: collectHistory, vanishOK: historyVanishOK, apply: applyHistory},
 	{name: "favorites", collect: collectFavorites, apply: applyFavorites},
+	{name: "songs", collect: collectSongs, apply: applySongs},
 	{name: "watched", collect: collectWatched, apply: applyWatched},
 	{name: "pins", collect: collectPins, apply: applyPins},
 	{name: "settings", collect: collectSettings, apply: applySettings},

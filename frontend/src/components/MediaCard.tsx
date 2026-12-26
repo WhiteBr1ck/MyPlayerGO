@@ -178,8 +178,8 @@ function useCardMenu(item: MediaItem, extra?: MenuEntry[]) {
 export const PosterCard: React.FC<CardProps> = ({ item: rawItem, index = 0, onPlay, onOpen: openGiven, subtitle, menuExtra }) => {
   const t = useT();
   const [item, onOpen] = useCardItem(rawItem, openGiven);
-  const { playItem, favoriteIds, toggleFavorite } = useApp();
-  const fav = favoriteIds.has(item.id);
+  const { playItem, isFavorite, toggleFavoriteOf } = useApp();
+  const fav = isFavorite(item);
   const watched = useWatchedMarks().isWatched(rawItem);
   const chips = useChips(item);
   const play = onPlay ?? (() => playItem(item));
@@ -211,7 +211,7 @@ export const PosterCard: React.FC<CardProps> = ({ item: rawItem, index = 0, onPl
           data-kubai-trigger
           onClick={(e) => {
             e.stopPropagation();
-            toggleFavorite(item.id);
+            toggleFavoriteOf(item);
           }}
           className={`fav-btn absolute top-2 ${watched ? 'right-[38px]' : 'right-2'} flex h-8 w-8 items-center justify-center rounded-full ${fav ? 'is-on' : ''}`}
         >

@@ -1,0 +1,19 @@
+/* 收藏的音乐 and the heart of the song playing. */
+.song-heart .btn-round { transition: color var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out); }
+.song-heart[data-on] .btn-round { color: #ff4d6d; }
+.song-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 52px;
+  padding: 6px 12px 6px 6px;
+  border-radius: 12px;
+  cursor: default;
+  transition: background-color var(--dur-2) var(--ease-out);
+}
+.song-row:hover, .song-row:focus-visible { background: var(--row-hover); outline: none; }
+.song-no { position: relative; width: 34px; flex: none; text-align: center; font-size: 12px; color: var(--ink-3); }
+.song-no > * { transition: opacity var(--dur-2) var(--ease-out); }
+.song-no > :last-child { position: absolute; inset: 0; margin: auto; opacity: 0; color: var(--ink-1); }
+.song-row:is(:hover, :focus-visible) .song-no > :first-child { opacity: 0; }
+.song-row:is(:hover, :focus-visible) .song-no > :last-child { opacity: 1; }

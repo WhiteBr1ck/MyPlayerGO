@@ -90,6 +90,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
     setActiveProfileId,
     setAccountSheet,
     favoriteIds,
+    songs,
     history,
     pins,
     sidebarOrder,
@@ -279,7 +280,7 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
   const trailing: Partial<Record<SidebarEntry, React.ReactNode>> = {
     servers: count(servers.length),
     history: count(history.length),
-    favorites: count(favoriteIds.size),
+    favorites: count(favoriteIds.size + songs.length),
     downloads: <DownloadsNavMark />,
   };
 

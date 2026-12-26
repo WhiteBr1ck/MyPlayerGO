@@ -534,6 +534,10 @@ export const zhTW = {
   },
 
   favorites: {
+    films: '影片',
+    music: '音樂',
+    songs: '{count} 首',
+    playAll: '播放全部',
     emptyTitle: '還沒有收藏',
     emptyDesc: '在海報上點一下愛心，影片就會出現在這裡。',
     count: '{count} 部影片',

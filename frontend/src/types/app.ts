@@ -161,6 +161,19 @@ export interface WatchedItem {
   remote?: boolean;
 }
 
+/** A song with a heart (收藏的音乐). */
+export interface FavoriteSong {
+  path: string;
+  serverId: string;
+  mediaId?: string;
+  remoteId?: string;
+  title: string;
+  artist?: string;
+  album?: string;
+  durationSec?: number;
+  addedAt: number;
+}
+
 export interface HistoryEntry {
   mediaId: string;
   title: string;

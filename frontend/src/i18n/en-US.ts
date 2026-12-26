@@ -533,6 +533,10 @@ export const enUS = {
   },
 
   favorites: {
+    films: 'Films',
+    music: 'Music',
+    songs: '{count} songs',
+    playAll: 'Play All',
     emptyTitle: 'No favorites yet',
     emptyDesc: 'Click the heart on any poster to save it here.',
     count: '{count, plural, one {# title} other {# titles}}',

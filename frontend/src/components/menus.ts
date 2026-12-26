@@ -36,7 +36,7 @@ export interface FolderTarget {
 export function useItemMenus() {
   const t = useT();
   const app = useApp();
-  const { playItem, toggleFavorite, favoriteIds, openMediaInfo, openSpeedTest, showToast, togglePin, isPinned, toggleHomeFolder, isHomeFolder, servers } = app;
+  const { playItem, openMediaInfo, openSpeedTest, showToast, togglePin, isPinned, toggleHomeFolder, isHomeFolder, servers } = app;
   const downloads = useDownloadActions();
   playerRunning(); // starts watching, so that the first menu knows
   const { isWatched, setWatched } = useWatchedMarks();
@@ -91,7 +91,7 @@ export function useItemMenus() {
    */
   const media = (item: MediaItem, extra: MenuEntry[] = [], opts: { play?: (o?: MediaPlayOpts) => void; favorite?: boolean } = {}): MenuEntry[] => {
     const local = isLocalPath(item.path, item.serverId);
-    const fav = favoriteIds.has(item.id);
+    const fav = app.isFavorite(item);
     const remote = !local && item.serverId !== 'local';
     const isDisc = item.hasBlurayMenu || item.container === 'BDMV' || item.container === 'ISO';
     const watched = isWatched(item);
@@ -107,7 +107,7 @@ export function useItemMenus() {
         : []),
       ...(playerRunning() ? [{ label: t('menus.playNext'), icon: 'playlist' as const, onSelect: () => void desktopBridge.playlistAddNext([toPlaylistItem(item)]).then(() => showToast(t('menus.addedNext'))).catch((e) => showToast(errorMessage(e))) }] : []),
       { type: 'sep' },
-      ...(opts.favorite === false ? [] : [{ label: fav ? t('detail.unfavorite') : t('detail.favorite'), icon: 'heart' as const, onSelect: () => toggleFavorite(item.id) }]),
+      ...(opts.favorite === false ? [] : [{ label: fav ? t('detail.unfavorite') : t('detail.favorite'), icon: 'heart' as const, onSelect: () => app.toggleFavoriteOf(item) }]),
       ...(markable(item) ? [{ label: watched ? t('ms.markUnplayed') : t('ms.markPlayed'), icon: watched ? ('eye-off' as const) : ('circle-check' as const), onSelect: () => setWatched([item], !watched) }] : []),
       { label: t('detail.mediaInfo'), icon: 'info', kbd: 'I', onSelect: () => openMediaInfo({ title: item.title, serverId: item.serverId, path: playablePath(item), display: item.path }) },
       ...(remote ? [{ label: t('servers.speedTest'), icon: 'gauge' as const, onSelect: () => openSpeedTest({ label: item.title, serverId: item.serverId, path: playablePath(item), isFile: true }) }] : []),

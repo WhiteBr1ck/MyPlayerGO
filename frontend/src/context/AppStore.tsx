@@ -21,10 +21,11 @@ import { accentInUse, LOOK_VARS, lookVars, themeInUse } from '../lib/pluginLook'
 import { loadPlugins, usePlugins } from '../lib/plugins';
 import { applyBlurOff } from '../lib/blurPref';
 import { driveKind } from '../lib/drives';
-import { listFor } from '../lib/queue';
+import { listFor, mediaClass } from '../lib/queue';
 import { metaOf } from '../lib/meta';
 import { mockListDirectory, mockTestServer, displayAddress, playablePath } from '../lib/servers';
 import type {
+  FavoriteSong,
   AnalysisMode,
   DirListing,
   EnhanceFeatureKey,
@@ -116,6 +117,14 @@ interface AppContextValue {
 
   favoriteIds: Set<string>;
   toggleFavorite: (mediaId: string) => void;
+  /** 收藏的音乐, the newest first. */
+  songs: FavoriteSong[];
+  setSong: (song: FavoriteSong, on: boolean) => void;
+  /** Plays the favourite songs from this one on. */
+  playSongs: (from: number) => void;
+  /** A heart for whatever an item is: a song has a list of its own. */
+  isFavorite: (item: MediaItem) => boolean;
+  toggleFavoriteOf: (item: MediaItem) => void;
 
   history: HistoryEntry[];
   removeHistory: (mediaId: string) => void;
@@ -312,6 +321,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [infoTarget, setInfoTarget] = useState<InfoTarget | null>(null);
   const [speedTarget, setSpeedTarget] = useState<SpeedTarget | null>(null);
   const [favoriteIdList, setFavoriteIdList] = useState<string[]>(() => (isDesktop || freshPreview ? [] : INITIAL_FAVORITE_IDS));
+  const [songs, setSongs] = useState<FavoriteSong[]>([]);
   const [watchedIds, setWatchedIds] = useState<Set<string>>(() => new Set());
   const [history, setHistory] = useState<HistoryEntry[]>(() => (isDesktop || freshPreview ? [] : INITIAL_HISTORY));
   const [fontFolders, setFontFolders] = useState<FontFolder[]>(() => (isDesktop ? [] : INITIAL_FONT_FOLDERS));
@@ -367,6 +377,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setActiveProfileId(st.activeProfileId || st.profiles[0].id);
       }
       setFavoriteIdList(st.favoriteIds || []);
+      setSongs(st.songs || []);
       setHistory(st.history || []);
       setWatchedIds(new Set(st.watched || []));
       if (st.settings) {
@@ -436,6 +447,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     const offHist = onDesktopEvent<HistoryEntry[]>('myplayergo:history-updated', (list) => {
       if (Array.isArray(list)) setHistory(list);
     });
+    const offSongs = onDesktopEvent<FavoriteSong[]>('myplayergo:songs', (list) => {
+      if (Array.isArray(list)) setSongs(list);
+    });
     const offWatched = onDesktopEvent<string[]>('myplayergo:watched-updated', (list) => {
       if (Array.isArray(list)) setWatchedIds((prev) => (prev.size === list.length && list.every((id) => prev.has(id)) ? prev : new Set(list)));
     });
@@ -477,6 +491,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
           setPins(st.pins || []);
           setSidebarOrder(st.sidebarOrder || []);
           setFavoriteIdList(st.favoriteIds || []);
+          setSongs(st.songs || []);
           setHistory(st.history || []);
           setWatchedIds(new Set(st.watched || []));
         })
@@ -486,6 +501,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       cancelled = true;
       offDrop();
       offHist();
+      offSongs();
       offWatched();
       offStatus();
       offSettings();
@@ -834,6 +850,29 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     setFavoriteIdList(next);
     if (isDesktop) void desktopBridge.saveFavorites(next).catch(() => {});
     showToast(exists ? t('toast.unfavorited') : t('toast.favorited'));
+  };
+
+  const setSong = (song: FavoriteSong, on: boolean) => {
+    const rest = songs.filter((s) => s.path !== song.path || s.serverId !== song.serverId);
+    setSongs(on ? [song, ...rest] : rest);
+    if (isDesktop) void desktopBridge.songSet(song, on).catch((e) => showToast(errorMessage(e)));
+    showToast(on ? t('toast.favorited') : t('toast.unfavorited'));
+  };
+  const barePath = (item: MediaItem) => playablePath(item).replace(/([?&])(api_key|ApiKey|X-Plex-Token)=[^&]*&?/g, '$1').replace(/[?&]$/, '');
+  const songOf = (item: MediaItem) => songs.find((s) => (item.remoteId ? s.remoteId === item.remoteId && s.serverId === item.serverId : s.serverId === item.serverId && s.path === barePath(item)));
+  const isFavorite = (item: MediaItem) => (mediaClass(item) === 'audio' ? Boolean(songOf(item)) : favoriteIds.has(item.id));
+  const toggleFavoriteOf = (item: MediaItem) => {
+    if (mediaClass(item) !== 'audio') return toggleFavorite(item.id);
+    const had = songOf(item);
+    setSong(had ?? { path: barePath(item), serverId: item.serverId, mediaId: item.id, remoteId: item.remoteId, title: item.title, durationSec: item.durationSec, addedAt: Date.now() }, !had);
+  };
+  const playSongs = (from: number) => {
+    const s = songs[from];
+    if (!s || !isDesktop) return;
+    const list = songs.map((x) => ({ title: x.title, sub: x.artist, durationSec: x.durationSec, path: x.path, serverId: x.serverId, mediaId: x.mediaId ?? '', remoteId: x.remoteId, playTitle: x.title }));
+    void desktopBridge
+      .playMediaFrom({ path: s.path, title: s.title, serverId: s.serverId, mediaId: s.mediaId ?? '', startSec: 0, hasBlurayMenu: false, standalone: false, reportItemId: s.remoteId, newWindow: Boolean(settings.multiInstance) }, list)
+      .catch((e) => showToast(errorMessage(e)));
   };
 
   const recordHistory = (entry: HistoryEntry) => {
@@ -1199,6 +1238,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setPins(st.pins || []);
         setSidebarOrder(st.sidebarOrder || []);
         setFavoriteIdList(st.favoriteIds || []);
+        setSongs(st.songs || []);
         setHistory(st.history || []);
         setWatchedIds(new Set(st.watched || []));
         const p = st.profiles.find((x) => x.id === st.activeProfileId);
@@ -1553,6 +1593,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     removeShortcut,
     favoriteIds,
     toggleFavorite,
+    songs,
+    setSong,
+    playSongs,
+    isFavorite,
+    toggleFavoriteOf,
     history,
     watchedIds,
     markWatched,

@@ -33,6 +33,7 @@ type BackendStatePayload struct {
 	Profiles             []store.LocalProfile         `json:"profiles"`
 	ActiveProfileID      string                       `json:"activeProfileId"`
 	FavoriteIDs          []string                     `json:"favoriteIds"`
+	Songs                []store.FavoriteSong         `json:"songs"`
 	History              []store.HistoryEntry         `json:"history"`
 	Settings             store.SoftwareSettings       `json:"settings"`
 	DefaultSubtitleStyle store.SubtitleStyleSettings  `json:"defaultSubtitleStyle"`
@@ -160,6 +161,7 @@ func (a *AppAPI) GetState() BackendStatePayload {
 		Profiles:             st.Profiles,
 		ActiveProfileID:      st.ActiveProfileID,
 		FavoriteIDs:          st.FavoriteIDs,
+		Songs:                a.Songs(),
 		History:              visibleHistory(st.History, st),
 		Settings:             st.Settings,
 		DefaultSubtitleStyle: st.DefaultSubtitleStyle,
