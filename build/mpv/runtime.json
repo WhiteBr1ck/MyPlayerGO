@@ -2,5 +2,11 @@
   "version": "0.42.0-297-gfe599d89b",
   "url": "https://github.com/WhiteBr1ck/MyPlayerGO/releases/download/mpv-runtime/mpv-0.42.0-297-gfe599d89b-x86_64.zip",
   "sha256": "bb6b69d36e5bf1c73b03fe343616110d6457600fdd2c639d1005f2fc385bfb56",
-  "exeSha256": "e00b1115277dfff9308c475573074df7b86b7bdf412c594193653ee6dfc5e3d6"
+  "exeSha256": "e00b1115277dfff9308c475573074df7b86b7bdf412c594193653ee6dfc5e3d6",
+  "vulkan": {
+    "version": "1.4.370.0",
+    "url": "https://sdk.lunarg.com/sdk/download/1.4.370.0/windows/VulkanRT-X64-1.4.370.0-Components.zip",
+    "sha256": "c6da9e9a9cd77302e93fa4d1c5e1bbe7587abad80108d5dbebebe0d9ee9dd82f",
+    "dllSha256": "9498883131ff5cf0519700bdcda52713c917b2355cc277af8fade5fd2fe45969"
+  }
 }

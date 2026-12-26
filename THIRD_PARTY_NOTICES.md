@@ -4,7 +4,8 @@ MyPlayerGO is licensed under the GNU General Public License, version 3 or (at yo
 These run as separate programs that MyPlayerGO starts. They are shipped unmodified in `runtime\`.
 | Component | Version | License | Source |
 |---|---|---|---|
-| mpv (with FFmpeg, libplacebo, libass, libbluray and the other libraries of the mpv-winbuild-cmake build) | 0.42.0-229-gd32c910be, FFmpeg N-129288-gc81e35cf2 | GPL-3.0-or-later as built (mpv GPL-2.0-or-later, built with its GPL features; FFmpeg configured with `--enable-gpl --enable-version3`) | https://github.com/mpv-player/mpv, https://ffmpeg.org, build recipe https://github.com/shinchiro/mpv-winbuild-cmake |
+| mpv (with FFmpeg, libplacebo, libass, libbluray and the other libraries of the mpv-winbuild-cmake build) | 0.42.0-297-gfe599d89b, FFmpeg N-130332-g6dcf0b21b | GPL-3.0-or-later as built (mpv GPL-2.0-or-later, built with its GPL features; FFmpeg configured with `--enable-gpl --enable-version3`) | https://github.com/mpv-player/mpv, https://ffmpeg.org, build recipe https://github.com/shinchiro/mpv-winbuild-cmake |
+| Vulkan loader (`runtime\mpv\vulkan\vulkan-1.dll`, LunarG's Vulkan Runtime) | 1.4.370.0 | Apache-2.0 and MIT (`runtime\mpv\vulkan\LICENSE.txt`) | https://github.com/KhronosGroup/Vulkan-Loader, https://vulkan.lunarg.com |
 | MediaInfo CLI (MediaInfoLib) | 26.10 | BSD-2-Clause (`runtime\mediainfo\LICENSE`) | https://mediaarea.net/en/MediaInfo |
 | libcurl (`LIBCURL.DLL`, shipped with MediaInfo) | as shipped with MediaInfo 26.10 | curl license (below) | https://curl.se |
 | libbluray BD-J (`libbluray-j2se-1.5.1.jar`, `libbluray-awt-j2se-1.5.1.jar`) | 1.5.1 | LGPL-2.1-or-later | https://code.videolan.org/videolan/libbluray |

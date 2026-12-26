@@ -78,6 +78,8 @@ var zhTW = map[string]string{
 	"mpv.err.probeNotFound":   "找不到 mpv 播放核心",
 	"mpv.err.connect":         "無法連線到 mpv: %v",
 	"mpv.err.connectEvents":   "無法連線到 mpv 事件通道: %v",
+	"mpv.err.startMissing":    "播放核心缺少系統元件，請更新顯示卡驅動程式後再試",
+	"mpv.err.start":           "播放核心無法啟動（錯誤 0x%08X）",
 	"mpv.err.replaced":        "mpv 已被取代",
 	"mpv.err.openFailed":      "無法開啟這個媒體",
 	"mpv.err.unrecognized":    "無法辨識或讀取這個檔案",

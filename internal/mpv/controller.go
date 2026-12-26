@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"os"
@@ -478,6 +479,7 @@ func NewController(portableRoot string, st *store.Manager, fi *fonts.Indexer) *C
 	}
 	c.libmpvPath = locateLibmpv(portableRoot)
 	c.mpvExe = c.locateMpv()
+	lendVulkan(c.mpvExe)
 	if c.libmpvPath != "" {
 		c.mpvVersion = probeLibmpvVersion(c.libmpvPath)
 	}
@@ -1005,6 +1007,12 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 	if err := c.connect(pipe, cmd, proc); err != nil {
 		if proc != nil {
 			c.Stop()
+		} else if errors.Is(err, errNoStart) {
+			c.Stop()
+			c.mu.Lock()
+			c.snap.Running = false
+			c.mu.Unlock()
+			c.Fail(req, err.Error())
 		}
 		return c.Snapshot(), err
 	}
@@ -1038,8 +1046,43 @@ func (c *Controller) loadInitial(target string, fileOpts []string) error {
 	return err
 }
 
+// errNoStart: mpv ended before it could be reached.
+var errNoStart = errors.New("mpv ended")
+
+type startError struct{ code uint32 }
+
+func (e startError) Error() string {
+	if e.code == 0xC0000135 { // a library is missing
+		return i18n.T("mpv.err.startMissing")
+	}
+	return i18n.T("mpv.err.start", e.code)
+}
+
+func (startError) Is(target error) bool { return target == errNoStart }
+
+// dialStarted is dialIPC to an mpv just started, given up once that ended.
+func dialStarted(pipe string, timeout time.Duration, cmd *exec.Cmd) (io.ReadWriteCloser, error) {
+	for end := time.Now().Add(timeout); ; {
+		f, err := dialIPC(pipe, 200*time.Millisecond)
+		if err == nil {
+			return f, nil
+		}
+		if cmd != nil && cmd.Process != nil {
+			if code, ended := exitCode(cmd.Process); ended {
+				return nil, startError{code}
+			}
+		}
+		if time.Now().After(end) {
+			return nil, err
+		}
+	}
+}
+
 func (c *Controller) connect(pipe string, launched *exec.Cmd, launchedProc mpvProc) error {
-	cf, err := dialIPC(pipe, 6*time.Second)
+	cf, err := dialStarted(pipe, 6*time.Second, launched)
+	if errors.Is(err, errNoStart) {
+		return err
+	}
 	if err != nil {
 		return fmt.Errorf("%s", i18n.T("mpv.err.connect", err))
 	}

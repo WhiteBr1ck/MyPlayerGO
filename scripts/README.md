@@ -111,6 +111,7 @@ gh release create "v$v" --repo WhiteBr1ck/MyPlayerGO --target main --title "v$v"
 安装包里的 mpv 是自己编译的（mpv-winbuild-cmake 加上 `build\mpv` 里的补丁，蓝光菜单在所有网络共享上都能用靠它，见 `build\mpv\README.md`）。平时发版不重新编译 mpv，只在改了补丁、或要跟进上游 mpv / FFmpeg 时才编。
 
 - 当前用的版本记在 `build\mpv\runtime.json`（下载地址、压缩包和 mpv.exe 的 SHA-256），文件放在固定的预发布 Release `mpv-runtime` 里（标成 pre-release，自动更新不会把它当成新版本）。
+- mpv.exe 启动就需要 `vulkan-1.dll`，它只随显卡驱动安装。`build-installer.ps1` 按 `runtime.json` 的 `vulkan` 下载 LunarG 签名的文件，放进 `runtime\mpv\vulkan`；程序把这个文件夹加在 PATH 最后，系统里有的优先。
 - `build-installer.ps1` 会检查 mpv.exe 里有补丁标记（没有就停止）；本机的 mpv.exe 和 `runtime.json` 记的不一样时给出警告。
 
 换一个新编的 mpv：

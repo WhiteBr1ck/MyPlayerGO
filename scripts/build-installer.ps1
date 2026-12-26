@@ -105,6 +105,23 @@ Write-Host '[4/6] Runtime'
 New-Item -ItemType Directory -Force -Path "$Stage\runtime\mpv\mpv" | Out-Null
 Copy-Item "$MpvSource\mpv.exe", "$MpvSource\mpv.com" "$Stage\runtime\mpv"
 if (Test-Path "$MpvSource\mpv\fonts.conf") { Copy-Item "$MpvSource\mpv\fonts.conf" "$Stage\runtime\mpv\mpv" }
+# mpv.exe doesn't start without a Vulkan loader, and only graphics drivers
+# bring one: LunarG's, for the PCs without (internal/mpv lendVulkan).
+$VkDir = Join-Path $Root "dist\mpv-runtime\vulkan-$($Pin.vulkan.version)"
+$VkDll = Join-Path $VkDir 'vulkan-1.dll'
+if (-not (Test-Path -LiteralPath $VkDll)) {
+    New-Item -ItemType Directory -Force -Path $VkDir | Out-Null
+    $Zip = "$VkDir.zip"
+    Invoke-WebRequest -Uri $Pin.vulkan.url -OutFile $Zip -UseBasicParsing
+    if ((Get-FileHash $Zip -Algorithm SHA256).Hash.ToLower() -ne $Pin.vulkan.sha256) { Remove-Item $Zip; throw 'Vulkan loader: SHA-256 mismatch' }
+    Expand-Archive -Path $Zip -DestinationPath "$VkDir\all" -Force
+    Copy-Item (Get-Item "$VkDir\all\*\VulkanRT-License.txt") "$VkDir\LICENSE.txt"
+    Copy-Item (Get-Item "$VkDir\all\*\x64\vulkan-1.dll") $VkDll
+    Remove-Item -Recurse "$VkDir\all", $Zip
+}
+if ((Get-FileHash $VkDll -Algorithm SHA256).Hash.ToLower() -ne $Pin.vulkan.dllSha256) { throw "Vulkan loader: not the pinned $VkDll" }
+New-Item -ItemType Directory -Force -Path "$Stage\runtime\mpv\vulkan" | Out-Null
+Copy-Item $VkDll, "$VkDir\LICENSE.txt" "$Stage\runtime\mpv\vulkan"
 # MediaInfo CLI (BSD-2-Clause), from the repository's runtime\mediainfo.
 $Mi = if (Test-Path "$Root\runtime\mediainfo\MediaInfo.exe") { "$Root\runtime\mediainfo" } else { "$RuntimeSource\mediainfo" }
 if (Test-Path "$Mi\MediaInfo.exe") {

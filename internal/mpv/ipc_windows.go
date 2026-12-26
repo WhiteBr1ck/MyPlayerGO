@@ -9,7 +9,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"time"
+
+	"golang.org/x/sys/windows"
 )
 
 func ipcAddress(kind string, id int64) (string, func()) {
@@ -31,6 +34,35 @@ func dialIPC(path string, timeout time.Duration) (io.ReadWriteCloser, error) {
 		}
 		time.Sleep(40 * time.Millisecond)
 	}
+}
+
+// lendVulkan lets mpv find the Vulkan loader that comes with it. mpv.exe asks
+// for one just to start, though we draw with Direct3D, and it is there only
+// where a graphics driver put it. At the end of PATH, so that Windows' own,
+// which knows newer drivers, goes first.
+func lendVulkan(mpvExe string) {
+	dir := filepath.Join(filepath.Dir(mpvExe), "vulkan")
+	if _, err := os.Stat(filepath.Join(dir, "vulkan-1.dll")); err != nil {
+		return
+	}
+	cur := strings.TrimSuffix(os.Getenv("PATH"), ";")
+	if !strings.HasSuffix(strings.ToLower(cur), strings.ToLower(";"+dir)) {
+		_ = os.Setenv("PATH", cur+";"+dir)
+	}
+}
+
+// exitCode is what a process ended with, and whether it has.
+func exitCode(p *os.Process) (uint32, bool) {
+	h, err := windows.OpenProcess(windows.PROCESS_QUERY_LIMITED_INFORMATION|windows.SYNCHRONIZE, false, uint32(p.Pid))
+	if err != nil {
+		return 0, false
+	}
+	defer windows.CloseHandle(h)
+	if s, err := windows.WaitForSingleObject(h, 0); err != nil || s != windows.WAIT_OBJECT_0 {
+		return 0, false
+	}
+	var code uint32
+	return code, windows.GetExitCodeProcess(h, &code) == nil
 }
 
 func locateMpv(portableRoot string) string {
