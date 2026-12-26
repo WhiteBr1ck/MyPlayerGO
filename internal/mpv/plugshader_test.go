@@ -153,6 +153,11 @@ func TestPluginShadersIPC(t *testing.T) {
 			failed <- s.ID
 		}
 	}
+	defer func() {
+		c.mu.Lock()
+		c.plug.forget()
+		c.mu.Unlock()
+	}()
 	own := []string{sp.ToneAdjust, sp.IslandBlur}
 	c.shaderList = strings.Join(own, "|")
 	wait := func(what string, want ...string) {

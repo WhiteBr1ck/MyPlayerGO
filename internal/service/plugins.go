@@ -336,6 +336,7 @@ func (a *AppAPI) startPlugins(main bool) {
 	defer a.plugins.work.Unlock()
 	if main {
 		plugin.Recover(a.store.DataDir)
+		go mpv.DropShaderCopies()
 	}
 	a.mpv.OnShadersFailed = a.pluginShadersFailed
 	a.readPlugins()

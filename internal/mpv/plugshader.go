@@ -176,7 +176,7 @@ func (p *plugShaders) give(file string, raw []byte) string {
 // can't be written).
 func (p *plugShaders) copy(file string, raw []byte) string {
 	if p.dir == "" {
-		dir, err := os.MkdirTemp("", "myplayergo-shaders-")
+		dir, err := os.MkdirTemp("", copiesPrefix)
 		if err != nil {
 			return file
 		}
@@ -188,6 +188,19 @@ func (p *plugShaders) copy(file string, raw []byte) string {
 		return file
 	}
 	return at
+}
+
+const copiesPrefix = "myplayergo-shaders-"
+
+// DropShaderCopies removes what a player that was killed left behind (a day
+// old at least: another one may be playing).
+func DropShaderCopies() {
+	dirs, _ := filepath.Glob(filepath.Join(os.TempDir(), copiesPrefix+"*"))
+	for _, d := range dirs {
+		if fi, err := os.Stat(d); err == nil && time.Since(fi.ModTime()) > 24*time.Hour {
+			_ = os.RemoveAll(d)
+		}
+	}
 }
 
 /* ---------- Broken ones ---------- */
