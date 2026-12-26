@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useApp } from '../context/AppStore';
 import { t as tr, useT } from '../i18n';
 import { Sheet } from './ui/Overlay';
-import { Badge, Button, PasswordField, Segmented, Switch, TextField } from './ui/Primitives';
+import { Badge, Button, IconButton, PasswordField, Segmented, Switch, TextField } from './ui/Primitives';
 import { Glyph, Icon } from './icons/Icon';
 import { ServerLogo, ServerLogoTile } from './ServerLogo';
 import { PlexSignIn } from './PlexSignIn';
@@ -16,11 +16,12 @@ import {
   displayAddress,
   emptyServer,
   parseAddress,
+  parseLine,
   protocolMeta,
   serverType,
   type ServerProtocol,
 } from '../lib/servers';
-import type { HttpScheme, MountServer, ServerTestResult } from '../types/app';
+import type { HttpScheme, MountServer, ServerLine, ServerTestResult } from '../types/app';
 
 interface ServerEditorProps {
   open: boolean;
@@ -124,17 +125,21 @@ export const ServerEditor: React.FC<ServerEditorProps> = ({ open, server, onClos
   const [quickPaste, setQuickPaste] = useState('');
   const [touched, setTouched] = useState(false);
   const hostRef = useRef<HTMLInputElement | null>(null);
+  /** The other addresses of a Jellyfin or Emby server; the form's own fields are the first. */
+  const [lines, setLines] = useState<{ name: string; addr: string }[]>([]);
 
   useEffect(() => {
     if (!open) return;
     if (server) {
-      setDraft({ ...emptyServer(server.protocol as ServerProtocol), ...server });
+      setDraft({ ...emptyServer(server.protocol as ServerProtocol), ...server, ...(server.lines?.length ? { scheme: 'http', port: undefined, path: '', ...server.lines[0], name: server.name } : {}) });
+      setLines((server.lines ?? []).slice(1).map((l) => ({ name: l.name ?? '', addr: displayAddress({ protocol: server.protocol, ...l }) })));
       const drive = driveKind(server);
       if (drive) setSigning(drive);
       setSignName('');
       setStep(drive && server.needsLogin ? 'drive' : 'form');
     } else {
       setDraft(emptyServer());
+      setLines([]);
       setStep('type');
     }
     setResult(null);
@@ -208,15 +213,34 @@ export const ServerEditor: React.FC<ServerEditorProps> = ({ open, server, onClos
     if (r.ok && r.hostKey && draft.protocol === 'SFTP' && !draft.hostKey) setDraft((d) => ({ ...d, hostKey: r.hostKey }));
   };
 
+  const hasLines = draft.protocol === 'Jellyfin' || draft.protocol === 'Emby';
+  const withLines = (d: MountServer): MountServer | null => {
+    if (!hasLines) return { ...d, lines: undefined };
+    const more: ServerLine[] = [];
+    for (const l of lines) {
+      if (!l.addr.trim()) continue;
+      const a = parseLine(d.protocol, l.addr);
+      if (!a) return null;
+      more.push({ ...a, name: l.name.trim() || undefined });
+    }
+    if (!more.length) return { ...d, lines: undefined };
+    const first: ServerLine = { name: server?.lines?.[0]?.name, scheme: d.scheme as HttpScheme, host: d.host.trim(), port: d.port, path: d.path };
+    // The line in use stays in use; Go takes the first when it is gone.
+    const used = server?.lines?.length ? { scheme: server.scheme, host: server.host, port: server.port, path: server.path } : {};
+    return { ...d, ...used, lines: [first, ...more] };
+  };
+
   const save = async (andOpen: boolean) => {
     setTouched(true);
     if (!draft.host.trim()) {
       hostRef.current?.focus();
       return;
     }
+    const full = withLines(draft);
+    if (!full) return;
     setSaving(true);
     try {
-      const saved = await saveServer({ ...draft, name: draft.name.trim() || (drive ? meta.label : draft.host.trim()) });
+      const saved = await saveServer({ ...full, name: draft.name.trim() || (drive ? meta.label : draft.host.trim()) });
       showToast(editing ? t('servers.editor.savedToast', { name: saved.name }) : t('servers.editor.addedToast', { name: saved.name }));
       onClose();
       if (onSaved) onSaved(saved);
@@ -475,6 +499,26 @@ export const ServerEditor: React.FC<ServerEditorProps> = ({ open, server, onClos
               </div>
             </div>
             <Switch size="sm" checked={Boolean(draft.skipTlsVerify)} onChange={(skipTlsVerify) => patch({ skipTlsVerify })} ariaLabel={t('servers.editor.skipTls')} />
+          </div>
+        )}
+        {hasLines && (
+          <div className="space-y-2">
+            {lines.map((l, i) => {
+              const bad = touched && l.addr.trim() !== '' && !parseLine(draft.protocol, l.addr);
+              const set = (p: Partial<{ name: string; addr: string }>) => setLines((all) => all.map((x, k) => (k === i ? { ...x, ...p } : x)));
+              return (
+                <div key={i} className="anim-item grid grid-cols-[128px_1fr_32px] items-end gap-2.5">
+                  <TextField label={i === 0 ? t('servers.lines.name') : undefined} aria-label={t('servers.lines.name')} value={l.name} placeholder={t('servers.lines.nth', { n: i + 2 })} onChange={(e) => set({ name: e.target.value })} />
+                  <TextField label={i === 0 ? t('servers.lines.address') : undefined} aria-label={t('servers.lines.address')} mono value={l.addr} invalid={bad} placeholder="https://emby.example.com" onChange={(e) => set({ addr: e.target.value })} />
+                  <span className="flex h-9 items-center">
+                    <IconButton icon="trash" size="sm" label={t('common.remove')} onClick={() => setLines((all) => all.filter((_, k) => k !== i))} />
+                  </span>
+                </div>
+              );
+            })}
+            <Button size="sm" variant="ghost" glyph="plus" onClick={() => setLines((all) => [...all, { name: '', addr: '' }])}>
+              {t('servers.lines.add')}
+            </Button>
           </div>
         )}
         {meta.usesHttp && (

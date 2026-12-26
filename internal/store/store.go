@@ -28,9 +28,12 @@ type MountServer struct {
 	Path string `json:"path,omitempty"`
 	// Address is the endpoint in one line, kept for display and for state
 	// files of earlier versions (migrated into the fields above on load).
-	Address  string `json:"address"`
-	Username string `json:"username,omitempty"`
-	Password string `json:"password,omitempty"`
+	Address string `json:"address"`
+	// Lines are all the addresses of a Jellyfin or Emby server that has
+	// several (vfs/lines.go); the fields above are the one in use.
+	Lines    []ServerLine `json:"lines,omitempty"`
+	Username string       `json:"username,omitempty"`
+	Password string       `json:"password,omitempty"`
 	// PrivateKey (SFTP) is a pasted private key or the path of a key file,
 	// KeyPassphrase its passphrase. Secrets, handled as Password is.
 	PrivateKey    string `json:"privateKey,omitempty"`
@@ -67,6 +70,15 @@ type MountServer struct {
 	// NeedsLogin: the server came from the account's sync, which never
 	// carries credentials; the user still has to enter them on this PC.
 	NeedsLogin bool `json:"needsLogin,omitempty"`
+}
+
+// ServerLine is one address of a server.
+type ServerLine struct {
+	Name   string `json:"name,omitempty"`
+	Scheme string `json:"scheme,omitempty"`
+	Host   string `json:"host"`
+	Port   int    `json:"port,omitempty"`
+	Path   string `json:"path,omitempty"`
 }
 
 type FolderShortcut struct {

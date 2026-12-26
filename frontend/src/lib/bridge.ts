@@ -404,6 +404,9 @@ export const desktopBridge = {
   // Servers
   saveServers: (servers: MountServer[]) => rpc<void>('SaveServers', servers),
   upsertServer: (server: MountServer) => rpc<MountServer>('UpsertServer', server),
+  /** 线路: another address of a server with several, and how each answers (ms 0: it doesn't). */
+  serverUseLine: (id: string, i: number) => rpc<MountServer>('ServerUseLine', id, i),
+  serverPingLines: (id: string) => rpc<{ ms: number; other?: boolean }[]>('ServerPingLines', id),
   deleteServer: (id: string) => rpc<void>('DeleteServer', id),
   testServer: (server: MountServer) => rpc<ServerTestResult>('TestServer', server),
   parseServerAddress: (protocol: string, address: string) =>

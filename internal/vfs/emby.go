@@ -69,13 +69,13 @@ type MediaServerInfo struct {
 	ID          string `json:"Id"`
 }
 
-func mbPublicInfo(srv store.MountServer) (MediaServerInfo, error) {
+func mbPublicInfoWith(hc *http.Client, srv store.MountServer) (MediaServerInfo, error) {
 	var info MediaServerInfo
 	req, err := http.NewRequest("GET", mbBase(srv)+"/System/Info/Public", nil)
 	if err != nil {
 		return info, userErr(i18n.T("vfs.err.badAddress"), err)
 	}
-	resp, err := clientFor(srv).Do(req)
+	resp, err := hc.Do(req)
 	if err != nil {
 		return info, Humanize(err, EndpointOf(srv).Port)
 	}

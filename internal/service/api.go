@@ -338,6 +338,31 @@ func (a *AppAPI) UpsertServer(srv store.MountServer) (store.MountServer, error) 
 	return srv, err
 }
 
+// ServerUseLine changes to line i of a server with several addresses.
+func (a *AppAPI) ServerUseLine(id string, i int) (store.MountServer, error) {
+	srv, ok := a.serverByID(id)
+	if !ok || i < 0 || i >= len(srv.Lines) {
+		return srv, errors.New(i18n.T("svc.err.serverNotFound"))
+	}
+	next := vfs.NormalizeServer(vfs.OnLine(srv, srv.Lines[i]))
+	next.Status, next.LastError = "idle", ""
+	vfs.CarrySession(srv, next)
+	err := a.store.Update(func(st *store.State) {
+		for j := range st.Servers {
+			if st.Servers[j].ID == id {
+				st.Servers[j] = next
+			}
+		}
+	})
+	return next, err
+}
+
+// ServerPingLines says how the lines of a server answer.
+func (a *AppAPI) ServerPingLines(id string) []vfs.LineState {
+	srv, _ := a.serverByID(id)
+	return vfs.PingLines(srv)
+}
+
 // rememberHostKey saves an SFTP server's host key the first time the app
 // connects to it (trust on first use).
 func (a *AppAPI) rememberHostKey(id, fingerprint string) {

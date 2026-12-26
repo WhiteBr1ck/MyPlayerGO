@@ -178,6 +178,14 @@ export interface HistoryEntry {
 
 export type HttpScheme = 'http' | 'https';
 
+export interface ServerLine {
+  name?: string;
+  scheme?: HttpScheme;
+  host: string;
+  port?: number;
+  path?: string;
+}
+
 export interface MountServer {
   id: string;
   name: string;
@@ -191,6 +199,8 @@ export interface MountServer {
   port?: number;
   /** SMB: share[/folder]; WebDAV: /dav/path; Jellyfin/Emby: base path; NFS: export; SFTP/FTP: folder. */
   path?: string;
+  /** Jellyfin / Emby: every address of a server with several, the first its own; the fields above are the one in use. */
+  lines?: ServerLine[];
   /** Display form of the endpoint, derived from the fields above. */
   address: string;
   username?: string;

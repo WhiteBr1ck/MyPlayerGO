@@ -102,7 +102,7 @@ func serverIdentity(s store.MountServer) string {
 	if s.Protocol == "" || s.Protocol == "本地" {
 		return ""
 	}
-	e := vfs.EndpointOf(s)
+	e := vfs.EndpointOf(vfs.FirstLine(s)) // the line in use is this PC's own choice
 	host := strings.ToLower(strings.Trim(strings.TrimSpace(e.Host), "[]"))
 	if host == "" {
 		return ""
@@ -196,6 +196,8 @@ type syncServerRec struct {
 	ReqRate     float64 `json:"reqRate,omitempty"`
 	ReqParallel int     `json:"reqParallel,omitempty"`
 	Rescan      string  `json:"rescan,omitempty"`
+	// Lines are the addresses of a server with several, Host… being the first.
+	Lines []store.ServerLine `json:"lines,omitempty"`
 }
 
 func collectServers(c *syncCtx) (map[string]localItem, bool) {
@@ -208,11 +210,12 @@ func collectServers(c *syncCtx) (map[string]localItem, bool) {
 		if _, dup := out[id]; dup {
 			continue
 		}
+		s = vfs.FirstLine(s)
 		out[id] = localItem{V: mustJSON(syncServerRec{
 			Name: s.Name, Remark: s.Remark, Protocol: s.Protocol, Scheme: s.Scheme, Host: s.Host, Port: s.Port, Path: s.Path,
 			SkipTLSVerify: s.SkipTLSVerify, UserAgent: s.UserAgent, Pinned: s.Pinned, LibraryPaths: s.LibraryPaths,
 			UID: s.UID, GID: s.GID, MountPort: s.MountPort,
-			ReqRate: s.ReqRate, ReqParallel: s.ReqParallel, Rescan: s.Rescan,
+			ReqRate: s.ReqRate, ReqParallel: s.ReqParallel, Rescan: s.Rescan, Lines: s.Lines,
 		})}
 	}
 	return out, true
@@ -252,6 +255,9 @@ func applyServers(c *syncCtx, ch syncChanges) map[string]bool {
 				s.UserAgent = r.UserAgent
 				s.ReqRate, s.ReqParallel, s.Rescan = r.ReqRate, r.ReqParallel, r.Rescan
 				s.Address = ""
+				if s.Lines = r.Lines; len(s.Lines) > 1 { // the line in use stays, if it is still there
+					s = vfs.KeepLine(s, out[j])
+				}
 				out[j] = vfs.NormalizeServer(s)
 				found = true
 				break
@@ -261,7 +267,7 @@ func applyServers(c *syncCtx, ch syncChanges) map[string]bool {
 					ID: newLocalID("srv-", i), Name: r.Name, Remark: r.Remark, Protocol: r.Protocol, Scheme: r.Scheme, Host: r.Host, Port: r.Port, Path: r.Path,
 					SkipTLSVerify: r.SkipTLSVerify, UserAgent: r.UserAgent, Pinned: r.Pinned, LibraryPaths: r.LibraryPaths,
 					UID: r.UID, GID: r.GID, MountPort: r.MountPort,
-					ReqRate: r.ReqRate, ReqParallel: r.ReqParallel, Rescan: r.Rescan,
+					ReqRate: r.ReqRate, ReqParallel: r.ReqParallel, Rescan: r.Rescan, Lines: r.Lines,
 					NeedsLogin: true, Status: "error",
 				})
 				s.LastError = needsLoginText(s)

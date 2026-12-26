@@ -79,6 +79,8 @@ interface AppContextValue {
 
   servers: MountServer[];
   saveServer: (server: MountServer) => Promise<MountServer>;
+  /** Another address of a server with several (线路). */
+  switchServerLine: (id: string, i: number) => Promise<void>;
   /** Removes a server; the one the account syncs through asks first (force: asked already). */
   deleteServer: (id: string, force?: boolean) => void;
   /** The sync server waiting for 移除 to be confirmed. */
@@ -617,6 +619,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       return next;
     });
     return saved;
+  };
+
+  const switchServerLine = async (id: string, i: number) => {
+    const saved = await desktopBridge.serverUseLine(id, i);
+    setServers((prev) => prev.map((s) => (s.id === id ? saved : s)));
+    void refreshServer(id, true);
   };
 
   const [syncServerDelete, setSyncServerDelete] = useState<MountServer | null>(null);
@@ -1519,6 +1527,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     scanning,
     servers,
     saveServer,
+    switchServerLine,
     deleteServer,
     syncServerDelete,
     setSyncServerDelete,

@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { useApp } from '../context/AppStore';
 import { useMSHomes } from '../lib/msHome';
 import { useChanged } from '../lib/pages';
+import { Icon } from '../components/icons/Icon';
 import { ServerLogo } from '../components/ServerLogo';
 import { Button, EmptyState, IconButton } from '../components/ui/Primitives';
 import { GlidePill, useGlideActive, useGlideHover } from '../components/ui/Glide';
@@ -10,6 +11,9 @@ import { MSStack, useMSNav } from '../components/ms/msCore';
 import { MSFavoritesPage, MSHero, MSHomeRows, MSSearchPage, libraryTypes, renderMSRoute } from '../components/ms/MSPages';
 import { MSLibraryCard } from '../components/ms/MSCards';
 import { useT, type MessageKey } from '../i18n';
+import { useContextMenu, type MenuEntry } from '../components/ui/ContextMenu';
+import { desktopBridge, errorMessage } from '../lib/bridge';
+import { displayAddress, lineInUse } from '../lib/servers';
 import type { MountServer, MSHome } from '../types/app';
 
 type Tab = 'home' | 'libraries' | 'favorites' | 'search';
@@ -60,6 +64,49 @@ const Tabs: React.FC<{ tab: Tab; onTab: (t: Tab) => void }> = ({ tab, onTab }) =
         </button>
       ))}
     </div>
+  );
+};
+
+/** 线路: which address of the server is used, with how fast each answers. */
+const LineSwitch: React.FC<{ server: MountServer; onChanged: () => void }> = ({ server, onChanged }) => {
+  const tr = useT();
+  const menu = useContextMenu();
+  const { switchServerLine, showToast } = useApp();
+  const [busy, setBusy] = useState(false);
+  const lines = server.lines ?? [];
+  const at = lineInUse(server);
+  const name = (i: number) => lines[i]?.name || (i === 0 ? tr('servers.lines.main') : tr('servers.lines.nth', { n: i + 1 }));
+  const open = async (el: HTMLElement) => {
+    setBusy(true);
+    const states = await desktopBridge.serverPingLines(server.id).catch(() => []);
+    setBusy(false);
+    const items: MenuEntry[] = lines.map((l, i) => {
+      const s = states[i];
+      const how = !s ? '' : s.other ? tr('servers.lines.other') : s.ms ? `${s.ms} ms` : tr('servers.lines.down');
+      return {
+        label: `${name(i)}\u2002${displayAddress({ protocol: server.protocol, ...l })}`,
+        kbd: how,
+        checked: i === at,
+        disabled: Boolean(s?.other),
+        onSelect: () => {
+          if (i === at) return;
+          switchServerLine(server.id, i)
+            .then(() => {
+              showToast(tr('servers.lines.switched', { name: name(i) }));
+              onChanged();
+            })
+            .catch((e) => showToast(errorMessage(e)));
+        },
+      };
+    });
+    menu.openAt(el, items, 'end');
+  };
+  if (lines.length < 2) return null;
+  return (
+    <button type="button" className="btn" data-size="sm" disabled={busy} data-tip={tr('servers.lines.switch')} data-tip-side="bottom" onClick={(e) => void open(e.currentTarget)}>
+      {busy ? <span className="spinner" style={{ width: 12, height: 12 }} /> : <Icon name="network" size={14} still />}
+      <span className="max-w-[110px] truncate">{name(at)}</span>
+    </button>
   );
 };
 
@@ -196,6 +243,7 @@ export const MediaServerView: React.FC<{ server: MountServer; onEditServer: (s: 
         </div>
         <Tabs tab={tab} onTab={onTab} />
         <div className="flex flex-1 items-center justify-end gap-2">
+          <LineSwitch server={server} onChanged={reload} />
           <IconButton icon="rotate-cw" label={tr('common.refresh')} tipSide="bottom" size="sm" onClick={reload} />
           <IconButton icon="pencil" label={tr('browser.editConnection')} tipSide="bottom" size="sm" onClick={() => onEditServer(server)} />
           {home && (

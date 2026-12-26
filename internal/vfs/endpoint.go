@@ -264,6 +264,7 @@ func NormalizeServer(s store.MountServer) store.MountServer {
 		s.Scheme = ""
 	}
 	migrateServer(&s)
+	s = tidyLines(s)
 	if s.Name == "" {
 		s.Name = s.Host
 	}

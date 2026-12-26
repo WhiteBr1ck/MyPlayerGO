@@ -404,6 +404,17 @@ export const zhTW = {
       folderLabel: '資料夾',
       ftpUserHint: '留空則匿名登入',
     },
+    lines: {
+      name: '線路名稱',
+      address: '位址',
+      nth: '線路 {n}',
+      main: '主線路',
+      add: '新增線路',
+      switch: '切換線路',
+      switched: '已切換到{name}',
+      other: '不是同一台伺服器',
+      down: '無法連線',
+    },
     editor: {
       parsedPort: '連接埠 {port}',
       parsedPath: '路徑 {path}',

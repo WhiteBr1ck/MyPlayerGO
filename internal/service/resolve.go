@@ -29,6 +29,9 @@ func (a *AppAPI) resolvePlayable(req mpv.PlayRequest) (mpv.PlayRequest, error) {
 			req.Path = addr
 		}
 	}
+	if srv, ok := a.serverByID(req.ServerID); ok && len(srv.Lines) > 1 {
+		req.Path, req.DisplayPath = vfs.ToLine(srv, req.Path), vfs.ToLine(srv, req.DisplayPath)
+	}
 	if discReq, handled, err := a.resolveDiscPlayable(req); handled || err != nil {
 		return discReq, err
 	}

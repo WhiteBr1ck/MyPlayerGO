@@ -861,6 +861,15 @@ func (a *AppAPI) saveProgress(broadcast bool) {
 	a.recordHistory(req, s.TimePos, s.Duration, broadcast)
 }
 
+// onFirstLine is an address of a server with several as the history has it:
+// at the first of them, whichever was in use.
+func (a *AppAPI) onFirstLine(serverID, p string) string {
+	if srv, ok := a.serverByID(serverID); ok && len(srv.Lines) > 1 {
+		return vfs.ToLine(vfs.FirstLine(srv), p)
+	}
+	return p
+}
+
 func (a *AppAPI) recordHistory(req mpv.PlayRequest, pos, dur float64, broadcast bool) {
 	snap := a.mpv.Snapshot()
 	if req.BlurayMenu && snap.DiscMenuActive {
@@ -880,6 +889,7 @@ func (a *AppAPI) recordHistory(req mpv.PlayRequest, pos, dur float64, broadcast 
 	if req.Path == "" {
 		return
 	}
+	req.Path = a.onFirstLine(req.ServerID, req.Path)
 	// A disc's menu playing a short title (its intros, trailers, the menu's
 	// background loop) says nothing of how far the film got: the disc is
 	// listed, without a position, unless it already is.

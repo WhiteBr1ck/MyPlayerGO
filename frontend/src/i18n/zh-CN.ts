@@ -402,6 +402,17 @@ export const zhCN = {
       folderLabel: '文件夹',
       ftpUserHint: '留空为匿名登录',
     },
+    lines: {
+      name: '线路名称',
+      address: '地址',
+      nth: '线路 {n}',
+      main: '主线路',
+      add: '添加线路',
+      switch: '切换线路',
+      switched: '已切换到{name}',
+      other: '不是同一台服务器',
+      down: '连不上',
+    },
     editor: {
       parsedPort: '端口 {port}',
       parsedPath: '路径 {path}',

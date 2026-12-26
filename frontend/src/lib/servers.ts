@@ -1,7 +1,7 @@
 import { getLocale, t } from '../i18n';
 import type { IconName } from '../components/icons/Icon';
 import { driveKind, driveMeta } from './drives';
-import type { DirEntry, DirListing, HttpScheme, MediaItem, MountServer, ProtocolType, ServerTestResult } from '../types/app';
+import type { DirEntry, DirListing, HttpScheme, MediaItem, MountServer, ProtocolType, ServerLine, ServerTestResult } from '../types/app';
 
 export type ServerProtocol = Exclude<ProtocolType, '本地'>;
 
@@ -245,6 +245,22 @@ export function parseAddress(
   } catch {
     return null;
   }
+}
+
+/** An address typed for a line; null when it is none. A web address without a port means the scheme's own. */
+export function parseLine(protocol: ProtocolType, raw: string): Omit<ServerLine, 'name'> | null {
+  const v = raw.trim();
+  if (!v || /\s/.test(v)) return null;
+  const a = parseAddress(protocol, /[/:]/.test(v) ? v : `http://${v}/`);
+  if (!a?.host) return null;
+  const scheme: HttpScheme = a.scheme === 'https' ? 'https' : 'http';
+  return { scheme, host: a.host, port: a.port ?? (/^https?:\/\//i.test(v) ? (scheme === 'https' ? 443 : 80) : undefined), path: a.path ?? '' };
+}
+
+/** The place of the line in use. */
+export function lineInUse(s: MountServer): number {
+  const at = displayAddress(s).toLowerCase();
+  return Math.max(0, (s.lines ?? []).findIndex((l) => displayAddress({ protocol: s.protocol, ...l }).toLowerCase() === at));
 }
 
 export function emptyServer(protocol: ServerProtocol = 'SMB'): MountServer {

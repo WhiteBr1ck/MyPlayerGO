@@ -403,6 +403,17 @@ export const enUS = {
       folderLabel: 'Folder',
       ftpUserHint: 'Leave empty to sign in anonymously',
     },
+    lines: {
+      name: 'Name',
+      address: 'Address',
+      nth: 'Address {n}',
+      main: 'Main address',
+      add: 'Add Address',
+      switch: 'Switch address',
+      switched: 'Now using {name}',
+      other: 'Another server',
+      down: 'No answer',
+    },
     editor: {
       parsedPort: 'port {port}',
       parsedPath: 'path {path}',
