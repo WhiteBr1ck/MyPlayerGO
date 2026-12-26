@@ -1,6 +1,7 @@
 package service
 
 import (
+	"runtime"
 	"testing"
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
@@ -21,6 +22,18 @@ func TestSetSong(t *testing.T) {
 	l = setSong(l, songChange{store.FavoriteSong{Path: "smb://nas/m/B.flac", ServerID: "s"}, false}) // another file there
 	if len(l) != 2 || l[1].Title != "b" {
 		t.Fatalf("%+v", l)
+	}
+}
+
+// Files that differ only in case are two on Linux and one on a Mac.
+func TestSameSongCase(t *testing.T) {
+	a, b := store.FavoriteSong{Path: "/m/a.flac", ServerID: "local"}, store.FavoriteSong{Path: "/m/A.flac", ServerID: "local"}
+	if sameSong(a, b) != (runtime.GOOS == "darwin") {
+		t.Error("wrong for", runtime.GOOS)
+	}
+	a.Path, b.Path = `\\nas\m\a.flac`, `\\NAS\m\a.flac`
+	if !sameSong(a, b) {
+		t.Error("a Windows share is one whatever its case")
 	}
 }
 

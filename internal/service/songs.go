@@ -2,6 +2,7 @@ package service
 
 import (
 	"encoding/json"
+	"runtime"
 	"slices"
 	"strings"
 	"time"
@@ -33,10 +34,16 @@ func sameSong(a, b store.FavoriteSong) bool {
 	if a.ServerID != b.ServerID {
 		return false
 	}
-	if onThisPC(a.Path) && onThisPC(b.Path) {
-		return strings.EqualFold(a.Path, b.Path)
+	return a.Path == b.Path || anyCase(a.Path) && anyCase(b.Path) && strings.EqualFold(a.Path, b.Path)
+}
+
+// anyCase says upper and lower case are the same in p: on Windows, whose
+// paths may come from another PC, and on this Mac. Not on Linux or servers.
+func anyCase(p string) bool {
+	if strings.Contains(p, "://") {
+		return false
 	}
-	return a.Path == b.Path
+	return strings.HasPrefix(p, `\\`) || len(p) > 2 && p[1] == ':' || runtime.GOOS == "darwin" && strings.HasPrefix(p, "/")
 }
 
 // setSong gives or takes a heart; the newest comes first.
