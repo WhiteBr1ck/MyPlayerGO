@@ -13,6 +13,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"runtime"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -900,13 +901,16 @@ func (c *Controller) applyTone() {
 
 // syncShaders sets the shader list: the A/B split (not with an analysis
 // view), the tone lift, HDR 分析 while any of its parts is on (and its
-// extension is installed and fits this build), and the
+// extension is installed and fits this build), the plugins' and the
 // island blur. The tone lift and the island blur never leave it. The list
 // is sent only when it changes: each change rebuilds mpv's pipeline (and
 // restarts its HDR peak detection), so switching HDR 分析's parts, which
 // are params of one shader, costs none.
 func (c *Controller) syncShaders() {
 	c.syncAnalysisParams()
+	anime4k := c.EnhanceShaders() // (takes a lock syncEnhance holds)
+	c.shMu.Lock()
+	defer c.shMu.Unlock()
 	c.mu.Lock()
 	mode := c.analysisMode
 	analysis := mode != "off" && mode != "" || c.analysisOv.any()
@@ -931,11 +935,16 @@ func (c *Controller) syncShaders() {
 	if sp.IslandBlur != "" {
 		list = append(list, sp.IslandBlur)
 	}
-	// 画质增强's Anime4K chain goes first (it works on the source picture).
-	list = append(c.EnhanceShaders(), list...)
+	// 画质增强's Anime4K chain goes first (it works on the source picture),
+	// then the plugins'.
+	plugins := c.pluginShaderPaths()
+	list = slices.Concat(anime4k, plugins, list)
 	key := strings.Join(list, "|")
 	if key == prev {
 		return
+	}
+	if len(plugins) > 0 {
+		c.hearShaders()
 	}
 	if c.send("set_property", "glsl-shaders", list) == nil {
 		c.mu.Lock()

@@ -11,10 +11,10 @@ import (
 //
 // What is never reset, in any scope: the user's data and secrets (servers
 // and their passwords, history, favourites, pins, shortcuts, profiles,
-// font folders, extensions; tickets and IPTV live in their own files) and
+// font folders, extensions, plugins; tickets and IPTV live in their own files) and
 // the settings in ResetKept.
 var resetScopes = map[string][]string{
-	"appearance": {"theme", "accent", "windowMaterial", "motion", "blurOff", "playerGlass"},
+	"appearance": {"theme", "accent", "themePack", "themeAccentOff", "windowMaterial", "motion", "blurOff", "playerGlass"},
 	"general":    {"language", "homeStyle", "homeWrap", "sidebarMain", "sidebarHide", "welcomeRecentOff", "hoverPreview", "closeToTray", "standaloneOnOpen", "windowFrameMode", "updateCheckOff", "updateCheckDays", "updateDownloadOff", "extAutoUpdateOff"},
 	"playback": {
 		"audioLangs", "subLangs", "autoLoadExternalSub", "preferredAudioLang", "preferredSubLang",

@@ -153,8 +153,10 @@ type LiveSnapshot struct {
 	DiscFromMenu bool `json:"discFromMenu,omitempty"`
 	// DiscNotice says why a disc asked to open in its menu plays directly
 	// (the 蓝光菜单 extension is missing or off); the player shows it once.
-	DiscNotice   string `json:"discNotice,omitempty"`
-	AnalysisMode string `json:"analysisMode"`
+	DiscNotice string `json:"discNotice,omitempty"`
+	// Notice is a line to show once.
+	Notice       *PlayerNotice `json:"notice,omitempty"`
+	AnalysisMode string        `json:"analysisMode"`
 	// AnalysisOverlays are HDR 分析's measuring overlays.
 	AnalysisOverlays AnalysisOverlays `json:"analysisOverlays"`
 	SplitCompare     bool             `json:"splitCompare"`
@@ -339,6 +341,9 @@ type Controller struct {
 	// params last sent (each sent again only when it changes).
 	shaderList   string
 	haSent       string
+	shMu         sync.Mutex  // one change of the list at a time
+	plug         plugShaders // the plugins' (plugshader.go)
+	pipe         string      // mpv's IPC address
 	splitCompare bool
 	passthrough  bool
 	wantDevice   string // the output chosen, see audioout.go
@@ -430,6 +435,9 @@ type Controller struct {
 	// OnDiscFeature runs when a disc's menu starts its feature: the caller
 	// reopens the disc in direct playback of that playlist at pos.
 	OnDiscFeature func(playlist string, pos float64, audioPID int)
+	// OnShaderFailed runs when a plugin's shader doesn't work: it is out of
+	// the list already.
+	OnShaderFailed func(s PluginShader)
 }
 
 // loopValue is mpv's loop-file for an end-of-file action.
@@ -534,6 +542,7 @@ func (c *Controller) Stop() {
 	c.ipcCleanup = nil
 	c.discStreams = nil
 	c.discLangApplied = false
+	c.plug.forget()
 	// A handover the menu armed must not open the disc again once closed.
 	c.resetDiscMenu()
 	c.mu.Unlock()
@@ -754,8 +763,11 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 	// loading a shader rebuilds mpv's pipeline (and restarts its HDR peak
 	// measurement), which showed as the picture settling again after
 	// going full screen.
+	// (The plugins' shaders come right after, once mpv's log is read.)
+	var ownShaders []string
 	for _, p := range []string{c.shaderPaths.ToneAdjust, c.shaderPaths.IslandBlur} {
 		if p != "" {
+			ownShaders = append(ownShaders, p)
 			args = append(args, "--glsl-shaders-append="+p)
 		}
 	}
@@ -915,7 +927,8 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 	c.currentReq = req
 	c.analysisMode = "off"
 	c.analysisOv = AnalysisOverlays{}
-	c.shaderList = ""
+	c.shaderList = strings.Join(ownShaders, "|")
+	c.pipe = pipe
 	c.haSent = ""
 	c.splitCompare = st.DefaultHdrMap.SplitCompare
 	c.passthrough, c.wantDevice = st.Settings.AudioPassthrough, st.Settings.AudioDevice
@@ -983,6 +996,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 		}
 		return c.Snapshot(), err
 	}
+	c.syncPluginShaders()
 	if proc != nil {
 		if err := c.loadInitial(target, fileOpts); err != nil {
 			c.Stop()
@@ -1076,6 +1090,7 @@ func (c *Controller) watchExit(launched *exec.Cmd, launchedProc mpvProc) {
 	c.cmdc, c.evc = nil, nil
 	cleanup := c.ipcCleanup
 	c.ipcCleanup = nil
+	c.plug.forget()
 	c.snap.Running = false
 	c.dirty = true
 	c.resetDiscMenu()
@@ -1166,6 +1181,7 @@ func (c *Controller) loadInto(req PlayRequest) error {
 	if oldCh != "" && oldCh != req.ChaptersFile {
 		_ = os.Remove(oldCh)
 	}
+	c.syncPluginShaders() // a picture goes without, the film after it with them
 	if target != "bd://" && !req.Live {
 		opts = append(opts, headerOpts(req)...)
 		opts = append(opts, subFileOpts(req.SubFiles)...)
@@ -1546,6 +1562,7 @@ func (c *Controller) onProperty(name string, raw json.RawMessage) {
 			}
 			s.Tracks = out
 			c.setHdrFormat(s)
+			go c.syncPluginShaders()
 			if len(c.discStreams) > 0 && !c.discLangApplied && len(out) > 0 {
 				c.discLangApplied = true
 				go c.selectPreferredDiscTracks(append([]TrackInfo(nil), out...))
@@ -1620,6 +1637,7 @@ func (c *Controller) onProperty(name string, raw json.RawMessage) {
 			s.SrcPeak = srcPeakOf(vp.MaxCll, vp.MaxLuma, vp.SigPeak, s.Transfer)
 			go c.applyTone()
 			go c.syncAnalysisParams()
+			go c.syncPluginShaders()
 			c.setHdrFormat(s)
 		}
 	case "hwdec-current":

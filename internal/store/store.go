@@ -2,6 +2,7 @@ package store
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -296,6 +297,11 @@ type SoftwareSettings struct {
 	// Accent is the accent colour: "graphite" (the default neutral ink),
 	// a preset name, or a #rrggbb colour.
 	Accent string `json:"accent"`
+	// ThemePack is the plugin's theme in use, "author.name/theme" ("" for
+	// the app's own colours, which also stand in while the plugin is off or
+	// gone). ThemeAccentOff: the user picked an accent over the theme's.
+	ThemePack      string `json:"themePack,omitempty"`
+	ThemeAccentOff bool   `json:"themeAccentOff,omitempty"`
 	// WindowMaterial is "solid" (drawn by the app, the same on every PC) or
 	// "system" (Windows' translucent material, which follows its settings).
 	WindowMaterial string `json:"windowMaterial"`
@@ -601,6 +607,34 @@ type State struct {
 	MSFavorites []string `json:"msFavorites,omitempty"`
 	// Watched are the media IDs of the files watched (watched.go).
 	Watched []string `json:"watched"`
+	// Plugins are the third-party plugins' switches, by plugin id. What is
+	// installed is what is on the disk (package plugin); one without an
+	// entry is on, with its shaders off. Never changed in place: a snapshot
+	// shares the map (SetPlugin).
+	Plugins map[string]PluginState `json:"plugins,omitempty"`
+}
+
+// PluginState is one plugin's switches.
+type PluginState struct {
+	Off bool `json:"off,omitempty"`
+	// Shaders are the ones switched on (by their ids), Failed those mpv
+	// refused: they stay off until the user switches them on again.
+	Shaders []string `json:"shaders,omitempty"`
+	Failed  []string `json:"failed,omitempty"`
+}
+
+// SetPlugin replaces a plugin's switches (nil forgets them).
+func (s *State) SetPlugin(id string, p *PluginState) {
+	next := maps.Clone(s.Plugins)
+	if next == nil {
+		next = map[string]PluginState{}
+	}
+	if p == nil {
+		delete(next, id)
+	} else {
+		next[id] = *p
+	}
+	s.Plugins = next
 }
 
 // SidebarPin is a folder of a server (or local shortcut) in the sidebar.

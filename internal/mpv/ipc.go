@@ -38,6 +38,8 @@ type ipcLine struct {
 	Reason    string          `json:"reason"`
 	FileError string          `json:"file_error"`
 	Args      []string        `json:"args"`
+	Prefix    string          `json:"prefix"` // log-message
+	Text      string          `json:"text"`
 }
 
 var errNotConnected = errors.New("mpv IPC not connected")
