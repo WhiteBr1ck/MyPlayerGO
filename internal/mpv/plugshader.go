@@ -25,7 +25,7 @@ import (
  * leaves that hook out and plays on. The log is read over a connection of
  * its own, opened with the first plugin shader. When it reports a shader,
  * each plugin shader is tried by itself (findBroken), and the ones that fail
- * are taken out and reported (OnShaderFailed). So nothing is blamed for an
+ * are taken out and reported (OnShadersFailed). So nothing is blamed for an
  * error it didn't make, Anime4K's or our own shaders' included.
  *
  * Two things mpv remembers for as long as it runs make that less simple:
@@ -318,10 +318,8 @@ func (c *Controller) findBroken(cc *cmdConn, tried []PluginShader, failed chan s
 		c.mu.Unlock()
 		return
 	}
-	for _, s := range broken {
-		if c.OnShaderFailed != nil {
-			c.OnShaderFailed(s)
-		}
+	if c.OnShadersFailed != nil {
+		c.OnShadersFailed(broken)
 	}
 }
 
@@ -358,7 +356,11 @@ type PlayerNotice struct {
 // Notify shows a line in the player.
 func (c *Controller) Notify(text string) {
 	c.mu.Lock()
-	c.snap.Notice = &PlayerNotice{Seq: time.Now().UnixMilli(), Text: text}
+	seq := time.Now().UnixMilli()
+	if n := c.snap.Notice; n != nil {
+		seq = max(seq, n.Seq+1)
+	}
+	c.snap.Notice = &PlayerNotice{Seq: seq, Text: text}
 	c.dirty = true
 	c.mu.Unlock()
 }

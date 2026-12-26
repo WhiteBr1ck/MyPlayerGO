@@ -259,6 +259,9 @@ var enUS = map[string]string{
 	"ext.err.fileUnknown":         "Not a known extension archive, or another version",
 	"ext.err.fileOtherSystem":     "This archive is for another system",
 
+	"plugin.shaderFailed":    "Shader failed and was switched off: %s",
+	"plugin.shaderOf":        "%s (%s)",
+	"plugin.listSep":         ", ",
 	"plugin.err.jsonOther":   "plugin.json isn't valid: %v",
 	"plugin.err.json":        "plugin.json, line %d: %v",
 	"plugin.err.type":        "plugin.json: %s has the wrong type",

@@ -40,11 +40,13 @@ import (
 //	POST /instance/library   bring the library window forward
 //	POST /instance/bye       the player closed
 //	POST /instance/settings  settings the player changed (changed fields only)
+//	POST /instance/plugin-shader  a plugin's shader switched (or refused by mpv)
 //	POST /instance/ticket-save, ticket-delete   a 观影票根 made (answers the pass)
 //	POST /instance/ticket-open    show a pass in the library window (查看)
 //	POST /instance/ticket-prompt  offer the pass of the film the player finished
 //	GET  /instance/commands  long poll: toggle, show, stop, or reload
-//	                         tickets / settings (another window saved some)
+//	                         tickets / settings / plugins (another window
+//	                         changed some)
 //
 // A child that stops reporting (crashed, killed) drops out of the list
 // after peerTimeout. When the main process ends, children play on: one
@@ -117,6 +119,7 @@ type instanceHub struct {
 	onTicketDelete func(origin, id string) error
 	onTicketOpen   func(id string) error
 	onTicketPrompt func(p TicketPrompt)
+	onPluginShader func(origin string, w pluginSwitch) error
 	now            func() time.Time
 }
 
@@ -167,6 +170,7 @@ func (a *AppAPI) instanceHub() *instanceHub {
 		h.onBroadcast = func() { broadcastHistory(a, a.store.Snapshot().History) }
 		h.onLibrary = a.ShowMainWindow
 		h.onSettings = a.applySettingsPatch
+		h.onPluginShader = a.switchPluginShader
 		h.onTicketSave = a.ticketSaveMain
 		h.onTicketDelete = a.ticketDeleteMain
 		h.onTicketOpen = a.TicketReveal
@@ -254,6 +258,21 @@ func (h *instanceHub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		h.touch(m.ID)
 		if err := h.onSettings(m.ID, m.Patch); err != nil {
+			http.Error(w, err.Error(), http.StatusInternalServerError)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	case "/instance/plugin-shader":
+		var m struct {
+			ID     string       `json:"id"`
+			Switch pluginSwitch `json:"switch"`
+		}
+		if r.Method != http.MethodPost || !decodeBody(w, r, &m) || m.ID == "" || h.onPluginShader == nil {
+			http.Error(w, "bad request", http.StatusBadRequest)
+			return
+		}
+		h.touch(m.ID)
+		if err := h.onPluginShader(m.ID, m.Switch); err != nil {
 			http.Error(w, err.Error(), http.StatusInternalServerError)
 			return
 		}
@@ -809,6 +828,8 @@ func (a *AppAPI) startInstanceLink() {
 			a.ticketsReload()
 		case "settings":
 			a.settingsReload()
+		case "plugins":
+			a.pluginsReload()
 		case "account":
 			a.accountReload()
 		}

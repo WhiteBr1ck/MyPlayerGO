@@ -435,9 +435,9 @@ type Controller struct {
 	// OnDiscFeature runs when a disc's menu starts its feature: the caller
 	// reopens the disc in direct playback of that playlist at pos.
 	OnDiscFeature func(playlist string, pos float64, audioPID int)
-	// OnShaderFailed runs when a plugin's shader doesn't work: it is out of
+	// OnShadersFailed runs when plugins' shaders don't work: they are out of
 	// the list already.
-	OnShaderFailed func(s PluginShader)
+	OnShadersFailed func(list []PluginShader)
 }
 
 // loopValue is mpv's loop-file for an end-of-file action.

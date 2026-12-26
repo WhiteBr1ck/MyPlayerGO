@@ -259,6 +259,9 @@ var zhTW = map[string]string{
 	"ext.err.fileUnknown":         "不是可用的擴充功能壓縮檔，或版本不符",
 	"ext.err.fileOtherSystem":     "這是其他系統的安裝檔",
 
+	"plugin.shaderFailed":    "著色器出錯，已關閉：%s",
+	"plugin.shaderOf":        "%s（%s）",
+	"plugin.listSep":         "、",
 	"plugin.err.jsonOther":   "plugin.json 格式錯誤：%v",
 	"plugin.err.json":        "plugin.json 第 %d 行格式錯誤：%v",
 	"plugin.err.type":        "plugin.json 的 %s 類型不對",

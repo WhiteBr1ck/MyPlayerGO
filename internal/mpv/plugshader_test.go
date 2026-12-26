@@ -148,7 +148,11 @@ func TestPluginShadersIPC(t *testing.T) {
 
 	failed := make(chan string, 8)
 	c := &Controller{portableRoot: root, shaderPaths: sp, cmdc: cc, pipe: pipe}
-	c.OnShaderFailed = func(s PluginShader) { failed <- s.ID }
+	c.OnShadersFailed = func(l []PluginShader) {
+		for _, s := range l {
+			failed <- s.ID
+		}
+	}
 	own := []string{sp.ToneAdjust, sp.IslandBlur}
 	c.shaderList = strings.Join(own, "|")
 	wait := func(what string, want ...string) {

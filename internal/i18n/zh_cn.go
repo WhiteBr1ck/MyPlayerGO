@@ -259,6 +259,9 @@ var zhCN = map[string]string{
 	"ext.err.fileUnknown":         "不是可用的扩展压缩包，或版本不对",
 	"ext.err.fileOtherSystem":     "这是其他系统的安装包",
 
+	"plugin.shaderFailed":    "着色器出错，已关闭：%s",
+	"plugin.shaderOf":        "%s（%s）",
+	"plugin.listSep":         "、",
 	"plugin.err.jsonOther":   "plugin.json 格式错误：%v",
 	"plugin.err.json":        "plugin.json 第 %d 行格式错误：%v",
 	"plugin.err.type":        "plugin.json 的 %s 类型不对",

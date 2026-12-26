@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "id": "example.moss",
+  "version": "1.0",
+  "name": {"zh-CN": "苔绿", "zh-TW": "苔綠", "en-US": "Moss"},
+  "description": {"zh-CN": "示例插件：一套绿色主题，含浅色和深色", "zh-TW": "範例外掛：一套綠色主題，含淺色和深色", "en-US": "Sample plugin: a green theme, light and dark"},
+  "author": "MyPlayerGO",
+  "homepage": "https://github.com/WhiteBr1ck/MyPlayerGO",
+  "license": "MIT",
+  "themes": [
+    {
+      "id": "moss",
+      "name": {"zh-CN": "苔绿", "zh-TW": "苔綠", "en-US": "Moss"},
+      "light": {"accent": "#2f7d4f", "window": "#e3eae1", "canvas": "#f3f7f1", "raised": "#fcfefb", "sunken": "#e9f0e7"},
+      "dark": {"accent": "#6fbf8b", "window": "#0e1410", "canvas": "#151c17", "raised": "#1c251f", "sunken": "#111813"}
+    }
+  ]
+}

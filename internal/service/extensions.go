@@ -48,7 +48,7 @@ import (
  * with a marker that records the version (ExtensionCatalog says when a
  * newer one is out). A download goes on where it broke off, after a restart
  * too, and turns to mirrors when GitHub fails (update.Get); a zip the user
- * got another way installs from the file (ExtensionInstallFile). 画面增强
+ * got another way installs from the file (PluginPickFile). 画面增强
  * falls back to Anime4K's official release when no catalogue has it. An HDR
  * 分析 of another ABI counts as
  * installed but outdated: mpv never loads it, the page offers its update.
@@ -263,26 +263,9 @@ func (a *AppAPI) ExtensionInstall(id string) ([]store.ExtensionItem, error) {
 	return a.store.Snapshot().Extensions, nil
 }
 
-// ExtensionInstallFile has the user pick an extension's zip, fetched some
-// other way, and installs it; it returns the extension's id ("" when nothing
-// was picked).
-func (a *AppAPI) ExtensionInstallFile() (string, error) {
-	a.mu.Lock()
-	mw := a.mainWin
-	a.mu.Unlock()
-	paths, err := mygo.Dialog.Open(mygo.OpenDialogOptions{
-		Parent:  mw,
-		Title:   i18n.T("dialog.openExt.title"),
-		Filters: []mygo.FileFilter{{Name: i18n.T("dialog.openExt.filter"), Extensions: []string{"zip"}}},
-	})
-	if err != nil || len(paths) == 0 {
-		return "", nil
-	}
-	return a.installExtFile(paths[0])
-}
-
-// installExtFile installs the zip at file when a catalogue knows it; a
-// download of the same extension in flight gives way.
+// installExtFile installs the zip at file, fetched some other way, when a
+// catalogue knows it, and returns the extension's id; a download of the same
+// extension in flight gives way.
 func (a *AppAPI) installExtFile(file string) (string, error) {
 	src, err := extFileSource(file)
 	if err != nil {
@@ -948,8 +931,15 @@ func extFileSource(file string) (extSource, error) {
 			return extSource{}, errors.New(i18n.T("ext.err.fileOtherSystem"))
 		}
 	}
-	return extSource{}, errors.New(i18n.T("ext.err.fileUnknown"))
+	return extSource{}, errExtUnknown
 }
+
+// errExtUnknown: the zip is none of our extensions.
+var errExtUnknown = extUnknown{}
+
+type extUnknown struct{}
+
+func (extUnknown) Error() string { return i18n.T("ext.err.fileUnknown") }
 
 /* ---------- Downloading ---------- */
 

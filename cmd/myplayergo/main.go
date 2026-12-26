@@ -171,16 +171,17 @@ func main() {
 		// The saved theme from the first frame: the window's colour, and the
 		// page's (index.html reads ?theme), so it never flashes the other one.
 		theme := service.BootTheme(st.Snapshot().Settings.Theme)
+		background, look := service.BootColors(api, theme)
 		opts := mygo.WindowOptions{
 			Title:           "MyPlayerGO",
-			URL:             "/?theme=" + theme + pageOptions(),
+			URL:             "/?theme=" + theme + look + pageOptions(),
 			Width:           1320,
 			Height:          840,
 			MinWidth:        960,
 			MinHeight:       620,
 			TitleBarStyle:   mygo.TitleBarHidden,
 			TitleBarHeight:  service.LibraryTitleBar,
-			BackgroundColor: service.WindowBackground(theme),
+			BackgroundColor: background,
 			StateKey:        service.WindowKey("main"),
 			// Shown once the page has painted (OnReadyToShow below).
 			Hidden: true,

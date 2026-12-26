@@ -123,6 +123,7 @@ func TestManifestRefusals(t *testing.T) {
 		{`"version": "1.0"`, `"version": "1 0"`, "version", ""},
 		{`"version": "1.0"`, `"version": 1`, "type", "version"},
 		{`"version": "1.0"`, `"version": "1.0", "minApp": "new"`, "minApp", ""},
+		{`"version": "1.0"`, `"version": "1.0", "minApp": "1.2"`, "minApp", ""},
 		{`"name": {"zh-CN": "测试", "en-US": "Test"},`, ``, "missing", "name"},
 		{`"name": {"zh-CN": "测试", "en-US": "Test"},`, `"name": 5,`, "textType", ""},
 		{`"测试"`, `"` + long + `"`, "long", "name.zh-CN"},

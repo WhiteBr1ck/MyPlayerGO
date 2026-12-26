@@ -179,7 +179,7 @@ var (
 	idRe      = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*\.[a-z0-9][a-z0-9-]*$`)
 	itemRe    = regexp.MustCompile(`^[a-z0-9][a-z0-9-]*$`)
 	versionRe = regexp.MustCompile(`^[0-9A-Za-z][0-9A-Za-z.+-]{0,31}$`)
-	appRe     = regexp.MustCompile(`^[0-9]{1,5}(\.[0-9]{1,5}){1,3}$`)
+	appRe     = regexp.MustCompile(`^[0-9]{1,5}\.[0-9]{1,5}\.[0-9]{1,5}$`)
 	colorRe   = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 )
 
