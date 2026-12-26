@@ -98,6 +98,11 @@ func TestXessMode(t *testing.T) {
 			t.Errorf("%+v: %q", c, g)
 		}
 	}
+	for hz, want := range map[int]string{60: "xess:2", 120: "xess:2/2@120", 240: "xess:2/4@240"} {
+		if g := interpMode(e, false, 23.976, float64(hz), hz, 1920, 1080); g != want || !isXess(g) {
+			t.Errorf("%d Hz: %q", hz, g)
+		}
+	}
 }
 
 // Either extension's VapourSynth serves both scripts.

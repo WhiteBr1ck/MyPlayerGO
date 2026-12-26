@@ -407,7 +407,8 @@ func vppFilter(e Enhance, scale float64, sdrOnHDR bool) string {
 
 // interpMode is the interpolation for a film: AMD's drops Dolby Vision's
 // metadata, and doubles a rate that is high already for nothing. NVIDIA's
-// comes with its rate ("nvidia:2"), XeSS keeps to the same limits.
+// comes with its rate ("nvidia:2"), XeSS keeps to the same limits and has
+// "motion"'s pace behind it ("xess:2/4@240").
 func interpMode(e Enhance, dovi bool, fps, displayFps float64, hz, videoW, videoH int) string {
 	switch e.Interp {
 	case "motion":
@@ -425,6 +426,9 @@ func interpMode(e Enhance, dovi bool, fps, displayFps float64, hz, videoW, video
 	case "xess":
 		if nvidiaInterpRate(2, videoW, videoH, fps, displayFps, dovi) == 0 {
 			return ""
+		}
+		if _, pace, ok := strings.Cut(motionMode(2, fps, hz), ":"); ok {
+			return "xess:2/" + pace
 		}
 		return "xess:2"
 	}
@@ -448,14 +452,21 @@ func motionMode(rate int, fps float64, hz int) string {
 	return "motion"
 }
 
-// motionEvery is every how many refreshes a mode makes a frame.
+// motionEvery is every how many refreshes a mode shows a frame.
 func motionEvery(mode string) int {
 	n := 1
-	_, _ = fmt.Sscanf(mode, "motion:%d@", &n)
+	mode = strings.TrimPrefix(mode, "xess:2/")
+	_, _ = fmt.Sscanf(strings.TrimPrefix(mode, "motion:"), "%d@", &n)
 	return n
 }
 
 func isMotion(mode string) bool { return strings.HasPrefix(mode, "motion") }
+
+// inStep says a mode follows the display. XeSS does too: timed by the audio,
+// its 47.95 frames a second are just below what many displays with a variable
+// refresh rate go down to, and an OLED can show a changing rate as flicker on
+// plain colours. (Not seen measured; it also drops no frames this way.)
+func inStep(mode string) bool { return isMotion(mode) || isXess(mode) }
 
 // interpChanges says whether mpv has to be told: off always goes through,
 // a mode it refused isn't tried over and over.
@@ -463,7 +474,7 @@ func interpChanges(r *enhRun, in string, passthrough bool) bool {
 	if in != "" && in == r.interpBad {
 		return false
 	}
-	return in != r.interp || isMotion(in) && passthrough != r.passed
+	return in != r.interp || inStep(in) && passthrough != r.passed
 }
 
 // frcFilter is AMD's interpolation, searching at half size: integrated
@@ -476,35 +487,33 @@ const frcFilter = "@mpgfrc:amf_frc=mv-search=performance"
 // displayHz is the display's exact rate, asked once no override hides it.
 func (c *Controller) applyInterp(call func(...any) error, from, to string, attempt int, passthrough bool, displayHz func() float64) bool {
 	fromWorker, toWorker := madeByWorker(from), madeByWorker(to)
+	if motionEvery(from) > 1 {
+		_ = call("set_property", "d3d11-sync-interval", 1)
+		_ = call("set_property", "display-fps-override", 0)
+	}
+	if isMotion(from) && !isMotion(to) {
+		_ = call("set_property", "interpolation", "no")
+	}
+	if inStep(from) && !inStep(to) {
+		_ = call("set_property", "video-sync", "audio")
+	}
 	switch {
-	case isMotion(from):
-		if motionEvery(from) > 1 {
-			_ = call("set_property", "d3d11-sync-interval", 1)
-			_ = call("set_property", "display-fps-override", 0)
-		}
-		if !isMotion(to) {
-			_ = call("set_property", "interpolation", "no")
-			_ = call("set_property", "video-sync", "audio")
-		}
 	case from == "amd":
 		_ = call("vf", "remove", "@mpgfrc")
+	case isXess(from) && isXess(to):
+		// Another display or speed: the filter stays as it is.
 	case fromWorker:
 		_ = call("vf", "remove", "@mpgnvfg")
 		if !toWorker {
 			_ = call("set_property", "hwdec", c.hwdecSetting())
 		}
 	}
-	switch {
-	case isMotion(to):
+	follow := func() bool {
 		sync := "display-resample"
 		if passthrough {
 			sync = "display-vdrop"
 		}
 		if call("set_property", "video-sync", sync) != nil {
-			return false
-		}
-		if call("set_property", "interpolation", "motion") != nil {
-			_ = call("set_property", "video-sync", "audio")
 			return false
 		}
 		if n := motionEvery(to); n > 1 {
@@ -513,8 +522,19 @@ func (c *Controller) applyInterp(call func(...any) error, from, to string, attem
 				_ = call("set_property", "display-fps-override", hz/float64(n))
 			}
 		}
+		return true
+	}
+	switch {
+	case isMotion(to):
+		if call("set_property", "interpolation", "motion") != nil || !follow() {
+			_ = call("set_property", "interpolation", "no")
+			_ = call("set_property", "video-sync", "audio")
+			return false
+		}
 	case to == "amd":
 		return call("vf", "add", frcFilter) == nil
+	case isXess(from) && isXess(to):
+		_ = follow()
 	case toWorker:
 		if !fromWorker {
 			_ = call("set_property", "hwdec", copyHwdec(c.hwdecSetting()))
@@ -523,7 +543,13 @@ func (c *Controller) applyInterp(call func(...any) error, from, to string, attem
 		// film's own size.
 		if call("vf", "pre", workerFilter(c.dataDir(), to, attempt)) != nil {
 			_ = call("set_property", "hwdec", c.hwdecSetting())
+			if inStep(from) {
+				_ = call("set_property", "video-sync", "audio")
+			}
 			return false
+		}
+		if isXess(to) {
+			_ = follow()
 		}
 	}
 	return true
@@ -571,7 +597,7 @@ func (c *Controller) enhRun() *enhRun {
 }
 
 // interpNow is the interpolation mpv has now ("motion", "motion:4@240", "amd",
-// "nvidia:2", "xess:2", "").
+// "nvidia:2", "xess:2", "xess:2/4@240", "").
 func (c *Controller) interpNow() string {
 	v, ok := enhRuns.Load(c)
 	if !ok {
@@ -735,8 +761,11 @@ func (c *Controller) syncEnhance(r *enhRun, force bool) bool {
 		hz := 0
 		switch r.want.Interp {
 		case "nvidia", "xess":
-			displayFps = displayHz()
-		case "motion":
+			// Told a slower rate, mpv says that one.
+			displayFps = displayHz() * float64(motionEvery(r.interp))
+		}
+		switch r.want.Interp {
+		case "motion", "xess":
 			hz = winx.WindowRefresh(wid)
 		}
 		if r.want.Interp != "" && r.want.Interp != "amd" {

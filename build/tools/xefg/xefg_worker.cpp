@@ -213,7 +213,7 @@ class Pass {
 
 // The shaders, by name.
 struct Shaders {
-  ID3D12PipelineState *ToRgb, *ToY, *ToUv, *ToLuma, *Halve, *Search, *Dense, *Compare;
+  ID3D12PipelineState *ToRgb, *ToY, *ToUv, *ToLuma, *Halve, *Search, *Dense, *Compare, *Grain;
 
   void make() {
     HMODULE m = LoadLibraryExW(L"d3dcompiler_47.dll", nullptr, LOAD_LIBRARY_SEARCH_SYSTEM32);
@@ -241,7 +241,7 @@ struct Shaders {
 
     const std::pair<const char*, ID3D12PipelineState**> all[] = {
         {"ToRgb", &ToRgb}, {"ToY", &ToY}, {"ToUv", &ToUv}, {"ToLuma", &ToLuma},
-        {"Halve", &Halve}, {"Search", &Search}, {"Dense", &Dense}, {"Compare", &Compare}};
+        {"Halve", &Halve}, {"Search", &Search}, {"Dense", &Dense}, {"Compare", &Compare}, {"Grain", &Grain}};
     for (auto& [name, to] : all) {
       ID3DBlob* code = nullptr;
       errors = nullptr;
@@ -513,7 +513,7 @@ class Worker {
   ID3D12Resource *up = nullptr, *yuv[2]{};
   uint8_t* upMem = nullptr;
   std::vector<Tex> luma[2], flow, patch;
-  Tex rgb, depth;
+  Tex rgb[2], grainy, depth;
   ID3D12Resource *made = nullptr, *back = nullptr, *blocks = nullptr, *blocksBack = nullptr;
   uint8_t *backMem = nullptr, *blocksMem = nullptr;
   size_t level = 0; // where cuts are looked for
@@ -564,7 +564,8 @@ class Worker {
     up = buffer(layout.frameBytes, D3D12_HEAP_TYPE_UPLOAD);
     need(up->Map(0, nullptr, reinterpret_cast<void**>(&upMem)), "map");
     for (auto& y : yuv) y = buffer(layout.frameBytes, D3D12_HEAP_TYPE_DEFAULT);
-    rgb.make(k.W, k.H, rgbFormat);
+    for (auto& x : rgb) x.make(k.W, k.H, rgbFormat);
+    grainy.make(k.W, k.H, format.bits > 8 ? DXGI_FORMAT_R16G16B16A16_UNORM : DXGI_FORMAT_R10G10B10A2_UNORM);
     UINT w = k.W / k.div, h = k.H / k.div;
     for (int n = 0; n < 6 && (n == 0 || std::min(w, h) >= 16); n++, w /= 2, h /= 2) {
       for (auto& l : luma) l.emplace_back().make(w, h, DXGI_FORMAT_R16_FLOAT);
@@ -612,8 +613,11 @@ class Worker {
       if (!after) after = new Pass(q);
       after->move(picture, D3D12_RESOURCE_STATE_PRESENT, kRead);
       after->move(made, D3D12_RESOURCE_STATE_COMMON, kWrite);
-      after->go(cs.ToY, k, k.yStride / 4, k.H, nullptr, picture, nullptr, nullptr, nullptr, made);
-      after->go(cs.ToUv, k, k.uvStride / 4, k.cH, nullptr, picture, nullptr, nullptr, nullptr, made);
+      after->use(grainy, kWrite);
+      after->go(cs.Grain, at_(flow[0]), k.W, k.H, nullptr, picture, rgb[at ^ 1].r, flow[0].r, grainy.r, nullptr);
+      after->use(grainy, kRead);
+      after->go(cs.ToY, k, k.yStride / 4, k.H, nullptr, grainy.r, nullptr, nullptr, nullptr, made);
+      after->go(cs.ToUv, k, k.uvStride / 4, k.cH, nullptr, grainy.r, nullptr, nullptr, nullptr, made);
       after->move(picture, kRead, D3D12_RESOURCE_STATE_PRESENT);
       after->move(made, kWrite, D3D12_RESOURCE_STATE_COPY_SOURCE);
       after->l->CopyBufferRegion(back, 0, made, 0, layout.frameBytes);
@@ -737,13 +741,14 @@ class Worker {
     at ^= 1;
     pass->l->CopyBufferRegion(yuv[at], 0, up, 0, layout.frameBytes);
     pass->move(yuv[at], D3D12_RESOURCE_STATE_COPY_DEST, kRead);
-    pass->use(rgb, kWrite);
-    pass->go(cs.ToRgb, k, k.W, k.H, yuv[at], nullptr, nullptr, nullptr, rgb.r, nullptr);
-    pass->use(rgb, D3D12_RESOURCE_STATE_COPY_SOURCE);
+    pass->use(rgb[at], kWrite);
+    pass->go(cs.ToRgb, k, k.W, k.H, yuv[at], nullptr, nullptr, nullptr, rgb[at].r, nullptr);
+    pass->use(rgb[at], D3D12_RESOURCE_STATE_COPY_SOURCE);
+    pass->use(rgb[at ^ 1], kRead); // for its grain
     ID3D12Resource* bb = nullptr;
     need(chain->GetBuffer(chain->GetCurrentBackBufferIndex(), IID_PPV_ARGS(&bb)), "back buffer");
     pass->move(bb, D3D12_RESOURCE_STATE_PRESENT, D3D12_RESOURCE_STATE_COPY_DEST);
-    pass->l->CopyResource(bb, rgb.r);
+    pass->l->CopyResource(bb, rgb[at].r);
     pass->move(bb, D3D12_RESOURCE_STATE_COPY_DEST, D3D12_RESOURCE_STATE_PRESENT);
     auto& l = luma[at];
     pass->use(l[0], kWrite);

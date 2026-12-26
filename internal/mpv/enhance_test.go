@@ -260,6 +260,22 @@ func TestInterp(t *testing.T) {
 		t.Errorf("another rate: %q", s)
 	}
 	has(step("", false), "vfremove@mpgnvfg", "hwdecauto")
+
+	// XeSS shows its frames in step with the display; its filter stays when
+	// only the pace changes.
+	has(step("xess:2/4@240", false), "hwdecd3d11va-copy", "vfpre@mpgnvfg:", "display-resample", "d3d11-sync-interval4", "display-fps-override59.94")
+	if s := step("xess:2", false); !strings.Contains(s, "d3d11-sync-interval1") || !strings.Contains(s, "display-resample") || strings.Contains(s, "vf") || strings.Contains(s, "hwdec") {
+		t.Errorf("another pace: %q", s)
+	}
+	has(step("xess:2", true), "display-vdrop")
+	if s := step("motion", true); !strings.Contains(s, "vfremove@mpgnvfg") || !strings.Contains(s, "interpolationmotion") || strings.Contains(s, "video-syncaudio") {
+		t.Errorf("from XeSS to motion: %q", s)
+	}
+	has(step("xess:2", false), "interpolationno", "vfpre", "display-resample")
+	has(step("nvidia:2", false), "video-syncaudio", "vfpre")
+	has(step("xess:2", false), "vfpre", "display-resample")
+	has(step("", false), "video-syncaudio", "vfremove@mpgnvfg", "hwdecauto")
+
 	refuse = true
 	has(step("nvidia:2", false), "vfpre", "hwdecauto")
 }

@@ -74,6 +74,42 @@ float3 rgbAt(uint x, uint y) { return texA.Load(int3(min(x, W - 1), min(y, H - 1
   outBuf.Store(at + uvBytes, w.y);
 }
 
+/* ---------- Grain ---------- */
+
+// The mean of the 6x6 pixels around the corner c, and how far its nine parts
+// are apart in luma: little on a flat, grainy surface, much at an edge.
+float3 around(Texture2D<float4> t, float2 c, out float spread) {
+  float3 sum = 0;
+  float lo = 1, hi = 0;
+  for (int i = 0; i < 9; i++) {
+    float3 s = t.SampleLevel(smp, (c + 2 * int2(i % 3 - 1, i / 3 - 1)) / float2(W, H), 0).rgb;
+    float y = dot(s, float3(kr, kg, kb));
+    lo = min(lo, y);
+    hi = max(hi, y);
+    sum += s;
+  }
+  spread = hi - lo;
+  return sum / 9;
+}
+
+// XeSS smooths grain and noise away. Between two film frames that have them,
+// a smooth one shows as flicker on flat surfaces. So where the made picture
+// (texA) and the earlier frame (texB), looked up along the vectors, agree and
+// there is little to see, it gets that frame's grain in place of its own.
+// Edges, and what moved too wildly to be found again, stay as XeSS made them.
+[numthreads(8, 8, 1)] void Grain(uint2 p : SV_DispatchThreadID) {
+  if (p.x >= W || p.y >= H) return;
+  float3 made = texA.Load(int3(p, 0)).rgb;
+  float2 v = texF.SampleLevel(smp, (p + 0.5) / float2(W, H), 0).xy * float2(W, H) / float2(lw, lh);
+  // Whole pixels: anything between them would smooth the grain again.
+  int2 q = int2(p) + int2(round(v * 0.5));
+  if (any(q < 0) || any(q >= int2(W, H))) { outTex[p] = float4(made, 1); return; }
+  float sm, sf;
+  float3 m = around(texA, p, sm), f = around(texB, q, sf), d = abs(m - f);
+  float w = (1 - smoothstep(0.010, 0.028, max(d.r, max(d.g, d.b)))) * (1 - smoothstep(0.045, 0.110, max(sm, sf)));
+  outTex[p] = float4(saturate(made + w * ((texB.Load(int3(q, 0)).rgb - f) - (made - m))), 1);
+}
+
 /* ---------- Luma pyramid ---------- */
 
 [numthreads(8, 8, 1)] void ToLuma(uint2 p : SV_DispatchThreadID) {
