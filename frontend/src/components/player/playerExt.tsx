@@ -1,5 +1,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
 import { desktopBridge, errorMessage, isMyGoDesktop, onDesktopEvent } from '../../lib/bridge';
+import { pluginText } from '../../lib/pluginLook';
+import { usePlugins } from '../../lib/plugins';
 import { formatBytes } from '../../lib/servers';
 import { extSizeLabel, getLocale, t, useT } from '../../i18n';
 import type { EnhanceCaps, ExtensionItem, ExtensionProgress, HdrPreset } from '../../types/app';
@@ -180,11 +182,9 @@ export const ExtDownload: React.FC<{ id: string; text: string; update?: boolean 
 
 /* ---------- HDR mapping presets ---------- */
 
-/** The installed mapping presets (read again when an extension comes or
- * goes; none is published at the moment). */
+/** The mapping presets of the plugins that are on (read again when they change). */
 export function useHdrPresets(): HdrPreset[] {
-  const { list: l } = useExtensions();
-  const key = (l ?? []).map((e) => `${e.id}:${extState(l, e.id)}`).join('|');
+  const key = usePlugins();
   const [presets, setPresets] = useState<HdrPreset[]>([]);
   useEffect(() => {
     if (!isMyGoDesktop()) return;
@@ -201,4 +201,4 @@ export function useHdrPresets(): HdrPreset[] {
 }
 
 /** A preset's name in the UI's language. */
-export const presetName = (p: HdrPreset) => (getLocale() === 'en-US' && p.nameEn ? p.nameEn : p.name);
+export const presetName = (p: HdrPreset) => pluginText(p.names, getLocale()) || (getLocale() === 'en-US' && p.nameEn ? p.nameEn : p.name);

@@ -1,7 +1,9 @@
 import { chapterMarks, followsDrag } from '../../components/player/scrubMath';
+import type { PluginInfo } from '../../types/app';
+import { accentInUse, LOOK_VARS, lookVars, pluginText, themeInUse } from '../pluginLook';
 import { closePage, dropPages, firstPage, forgetAccount, KEEP_PAGES, onForget, openPage, type Page } from '../pages';
 
-/* The kept pages and the scrubber's sums: `node src/lib/test/run.mjs` (frontend/). */
+/* The kept pages, the scrubber's sums and the plugins' themes: `node src/lib/test/run.mjs` (frontend/). */
 
 let failures = 0;
 let passes = 0;
@@ -56,6 +58,23 @@ export function run(): number {
   eq('not into the end while playing', followsDrag(7197, 7200, true), false);
   eq('paused, to the end', followsDrag(7197, 7200, false), true);
   eq('a short clip', [followsDrag(8, 10, true), followsDrag(9.8, 10, true)], [true, false]);
+
+  // A plugin's texts (as Go chooses them, plugin_test.go)
+  const text = { 'zh-TW': '繁', 'en-US': 'en', fr: 'fr' };
+  eq('texts', ['zh-CN', 'zh-TW', 'en-US'].map((l) => pluginText(text, l)), ['繁', '繁', 'en']);
+  eq('any text', [pluginText({ ja: 'b', fr: 'a' }, 'zh-CN'), pluginText({ '': 'x' }, 'en-US'), pluginText({}, 'zh-CN'), pluginText(undefined, 'zh-CN')], ['a', 'x', '', '']);
+
+  // Its themes
+  const moss = { id: 'a.b/moss', name: { '': 'Moss' }, light: { accent: '#2f7d4f', window: '#e3eae1', raised: '#fcfefb' }, dark: {} };
+  const pack = { id: 'a.b', enabled: true, broken: '', themes: [moss] } as unknown as PluginInfo;
+  const set = { themePack: 'a.b/moss', accent: 'blue' };
+  eq('in use', themeInUse(set, [pack])?.id, 'a.b/moss');
+  eq('switched off, broken, gone, none', [themeInUse(set, [{ ...pack, enabled: false }]), themeInUse(set, [{ ...pack, broken: 'x' }]), themeInUse(set, []), themeInUse({}, [pack])].every((x) => x === undefined), true);
+  eq('accents', [accentInUse(set, [pack], 'light'), accentInUse(set, [pack], 'dark'), accentInUse({ ...set, themeAccentOff: true }, [pack], 'light'), accentInUse({ accent: '' }, [pack], 'light')], ['#2f7d4f', 'blue', 'blue', 'graphite']);
+  const vars = lookVars(moss.light, 'light');
+  eq('only what it gives', [vars['--bg-window'], vars['--bg-raised'], vars['--bg-canvas'], vars['--bg-sunken'], vars['--field-bg-focus']], ['#e3eae1', '#fcfefb', undefined, undefined, '#fcfefb']);
+  eq('nothing for the other appearance', [lookVars(moss.dark, 'dark'), lookVars(undefined, 'light')], [{}, {}]);
+  eq('only known variables', Object.keys(vars).every((k) => (LOOK_VARS as readonly string[]).includes(k)), true);
 
   console.log(`${passes} passed, ${failures} failed`);
   return failures;

@@ -543,7 +543,7 @@ export const PicturePanel: React.FC<{ ctl: PlayerController; maxH: number }> = (
 /** Leaving a preset: its display peak goes too (the UI sets no other). */
 const NO_PRESET = { preset: '', targetPeak: 0 };
 
-/** The mapping presets the extensions bring: shown only when one is installed (none is published now). */
+/** The mapping presets the plugins bring: shown only when there is one. */
 const HdrPresetGroup: React.FC<{ ctl: PlayerController; hdrFilm: boolean; presets: HdrPreset[] }> = ({ ctl, hdrFilm, presets }) => {
   const tr = useT();
   if (presets.length === 0) return null;

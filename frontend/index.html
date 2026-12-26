@@ -30,6 +30,11 @@
             d.setAttribute('data-theme', t);
             d.style.background = 'var(--bg-window, ' + (t === 'dark' ? '#111214' : '#ececee') + ')';
             d.style.colorScheme = t;
+            // A plugin's theme: its window, canvas, raised and sunken.
+            var look = (qs.get('look') || '').split('.');
+            ['window', 'canvas', 'raised', 'sunken'].forEach(function (n, i) {
+              if (/^[0-9a-f]{6}$/.test(look[i])) d.style.setProperty('--bg-' + n, '#' + look[i]);
+            });
           }
         }
       })();

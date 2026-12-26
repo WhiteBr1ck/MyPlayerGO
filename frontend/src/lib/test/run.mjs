@@ -1,4 +1,4 @@
-// Runs the tests of the kept pages and the scrubber with plain Node (no test runner in this
+// Runs the tests of the kept pages, the scrubber and the plugins' themes with plain Node (no test runner in this
 // project): `node src/lib/test/run.mjs` from frontend/. Node strips
 // the TypeScript types; this hook resolves extensionless relative imports
 // ("./cjk") to their .ts files the way Vite does.

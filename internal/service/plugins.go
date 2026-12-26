@@ -87,6 +87,9 @@ type PluginOffer struct {
 type PluginPick struct {
 	Extension string       `json:"extension"`
 	Offer     *PluginOffer `json:"offer"`
+	// Refused is why a plugin was turned down: for its author to act on, so
+	// not a passing message like the other errors.
+	Refused string `json:"refused"`
 }
 
 var PluginsEvent = mygo.NewEvent[[]PluginInfo]("myplayergo:plugins")
@@ -153,11 +156,11 @@ func (a *AppAPI) takeFile(file string) (PluginPick, error) {
 		return PluginPick{Extension: id}, err
 	}
 	p, err := plugin.ReadZip(file)
-	if err != nil {
-		return PluginPick{}, err
+	if err == nil {
+		err = pluginFits(p.Manifest)
 	}
-	if err := pluginFits(p.Manifest); err != nil {
-		return PluginPick{}, err
+	if err != nil {
+		return PluginPick{Refused: err.Error()}, nil
 	}
 	of := &PluginOffer{Token: randomHex(16), Plugin: pluginInfo(plugin.Installed{ID: p.Manifest.ID, Manifest: p.Manifest}, store.PluginState{})}
 	for _, in := range a.plugins.installed() {

@@ -172,11 +172,11 @@ func TestPluginRefusals(t *testing.T) {
 	ver := buildinfo.Version
 	buildinfo.Version = "0.2.2"
 	t.Cleanup(func() { buildinfo.Version = ver })
-	if _, err := a.takeFile(pluginZip(t, strings.Replace(testPlugin, `"id": "t.pack"`, `"minApp": "9.0.0", "id": "t.pack"`, 1))); err == nil || err.Error() != i18n.T("plugin.err.needApp", "v9.0.0") {
-		t.Errorf("a later app's: %v", err)
+	if p, err := a.takeFile(pluginZip(t, strings.Replace(testPlugin, `"id": "t.pack"`, `"minApp": "9.0.0", "id": "t.pack"`, 1))); err != nil || p.Offer != nil || p.Refused != i18n.T("plugin.err.needApp", "v9.0.0") {
+		t.Errorf("a later app's: %+v %v", p, err)
 	}
-	if _, err := a.takeFile(pluginZip(t, `{"schema": 9}`)); err == nil || err.Error() != i18n.T("plugin.err.schema", 1) {
-		t.Errorf("a later schema: %v", err)
+	if p, err := a.takeFile(pluginZip(t, `{"schema": 9}`)); err != nil || p.Offer != nil || p.Refused != i18n.T("plugin.err.schema", 1) {
+		t.Errorf("a later schema: %+v %v", p, err)
 	}
 	neither, _ := zipOf(t, map[string]string{"x.txt": "whatever"})
 	if _, err := a.takeFile(saveZip(t, neither)); err == nil || err.Error() != i18n.T("plugin.err.unknownFile") {

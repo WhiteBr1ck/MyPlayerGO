@@ -2,6 +2,8 @@ import React, { useRef, useState } from 'react';
 import { useApp } from '../context/AppStore';
 import { useT } from '../i18n';
 import { ACCENT_PRESETS, isValidHex, resolveAccent } from '../lib/accent';
+import { themeInUse } from '../lib/pluginLook';
+import { usePlugins } from '../lib/plugins';
 import { Glyph } from './icons/Icon';
 import { GlidePill, useGlideActive } from './ui/Glide';
 
@@ -9,11 +11,15 @@ import { GlidePill, useGlideActive } from './ui/Glide';
 export const AccentPicker: React.FC<{ compact?: boolean }> = ({ compact = false }) => {
   const t = useT();
   const { settings, updateSettings, resolvedTheme } = useApp();
-  const current = settings.accent || 'graphite';
-  const isCustom = !ACCENT_PRESETS.some((p) => p.id === current);
+  // A plugin's theme brings an accent of its own, until another is picked here.
+  const themeAccent = themeInUse(settings, usePlugins() ?? [])?.[resolvedTheme].accent;
+  const byTheme = Boolean(themeAccent && !settings.themeAccentOff);
+  const current = byTheme ? 'theme' : settings.accent || 'graphite';
+  const isCustom = !byTheme && !ACCENT_PRESETS.some((p) => p.id === current);
   const [hex, setHex] = useState(isCustom ? current : '#7c5cff');
   const gridRef = useRef<HTMLDivElement | null>(null);
-  const glide = useGlideActive(gridRef, isCustom ? 'custom' : current, []);
+  const glide = useGlideActive(gridRef, isCustom ? 'custom' : current, [themeAccent]);
+  const nameOf = byTheme ? t('accent.ofTheme') : null;
   const preset = ACCENT_PRESETS.find((p) => p.id === current);
 
   return (
@@ -24,16 +30,36 @@ export const AccentPicker: React.FC<{ compact?: boolean }> = ({ compact = false 
             {t('accent.title')}
           </span>
           <span className="t-xs" style={{ color: 'var(--ink-2)' }}>
-            {preset ? preset.name : t('accent.custom')}
+            {nameOf ?? (preset ? preset.name : t('accent.custom'))}
           </span>
         </div>
       )}
-      <div ref={gridRef} className={`relative grid ${compact ? 'grid-cols-7 gap-2' : 'grid-cols-[repeat(13,minmax(0,1fr))] gap-2.5'}`}>
+      <div ref={gridRef} className={`relative grid ${compact ? 'grid-cols-7 gap-2' : themeAccent ? 'grid-cols-[repeat(14,minmax(0,1fr))] gap-2' : 'grid-cols-[repeat(13,minmax(0,1fr))] gap-2.5'}`}>
         <GlidePill
           {...glide}
           className="rounded-full"
           style={{ boxShadow: '0 0 0 2px var(--bg-raised), 0 0 0 3.5px var(--accent)', borderRadius: 9999 }}
         />
+        {themeAccent && (
+          <button
+            type="button"
+            data-glide="theme"
+            data-tip={t('accent.ofTheme')}
+            aria-label={t('accent.ofTheme')}
+            aria-pressed={byTheme}
+            onClick={() => updateSettings({ themeAccentOff: false })}
+            className="relative z-[1] flex aspect-square w-full items-center justify-center rounded-full"
+            style={{ background: resolveAccent(themeAccent, resolvedTheme), boxShadow: 'inset 0 0 0 0.5px rgba(0,0,0,0.12)', transition: 'transform var(--dur-2) var(--ease-spring)', minWidth: 26 }}
+            onMouseEnter={(e) => (e.currentTarget.style.transform = 'scale(1.1)')}
+            onMouseLeave={(e) => (e.currentTarget.style.transform = '')}
+          >
+            {byTheme && (
+              <span style={{ color: 'var(--accent-fg)' }} className="anim-pop">
+                <Glyph name="check" size={13} strokeWidth={2.4} />
+              </span>
+            )}
+          </button>
+        )}
         {ACCENT_PRESETS.map((p) => {
           const color = resolveAccent(p.id, resolvedTheme);
           const on = p.id === current;
@@ -113,7 +139,7 @@ export const AccentPicker: React.FC<{ compact?: boolean }> = ({ compact = false 
             />
           </span>
           <span className="t-xs" style={{ color: 'var(--ink-3)' }}>
-            {t('accent.current', { name: preset ? preset.name : t('accent.custom') })}
+            {t('accent.current', { name: nameOf ?? (preset ? preset.name : t('accent.custom')) })}
           </span>
         </div>
       )}

@@ -6,12 +6,15 @@ import { forgetCovers } from '../lib/folderCover';
 import { onSettingsSection, takeSettingsSection } from '../lib/settingsNav';
 import { firstTransLang, useSubTransLangs } from '../lib/subTransLangs';
 import { formatBytes } from '../lib/servers';
+import { usePlugins } from '../lib/plugins';
 import { Badge, Button, IconButton, Segmented, SettingGroup, SettingRow, Slider, Switch, TextField } from '../components/ui/Primitives';
 import { Glyph, Icon, type IconName } from '../components/icons/Icon';
 import { useContextMenu } from '../components/ui/ContextMenu';
 import { Popover, Sheet } from '../components/ui/Overlay';
 import { GlidePill, useGlideActive, useGlideHover } from '../components/ui/Glide';
 import { AccentPicker } from '../components/AccentPicker';
+import { InstallFileRow, PluginGroup } from '../components/PluginSettings';
+import { ThemePicker } from '../components/ThemePicker';
 import { SkipSettings } from '../components/player/SkipSettings';
 import { extSize, useExtensions } from '../components/player/playerExt';
 import { MirrorSheet } from '../components/MirrorSheet';
@@ -1375,37 +1378,6 @@ const ExtRow: React.FC<{ ext: ExtensionItem; last: boolean; sub: React.ReactNode
   );
 };
 
-/** 从文件安装: an extension's zip that came some other way (the browser). */
-const ExtFileRow: React.FC<{ last?: boolean }> = ({ last }) => {
-  const tr = useT();
-  const { isDesktop, extensions, showToast } = useApp();
-  const [busy, setBusy] = useState(false);
-  const pick = async () => {
-    setBusy(true);
-    try {
-      const id = isDesktop ? await desktopBridge.extensionInstallFile() : '';
-      if (id) showToast(tr('toast.extInstalled', { name: extLabel(id, extensions.find((e) => e.id === id)?.name ?? id) }));
-    } catch (e) {
-      showToast(errorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-  return (
-    <SettingRow
-      icon="folder-open"
-      label={tr('settings.lab.installFileLabel')}
-      description={tr('settings.lab.installFileDesc')}
-      last={last}
-      control={
-        <Button size="sm" loading={busy} onClick={() => void pick()}>
-          {tr('settings.lab.installFilePick')}
-        </Button>
-      }
-    />
-  );
-};
-
 /** The extension list: 未安装 (download) and 已安装 (switches, settings, updates). */
 const ExtensionList: React.FC<{ list: ExtensionItem[] }> = ({ list }) => {
   const tr = useT();
@@ -1890,6 +1862,7 @@ export const SettingsView: React.FC = () => {
   React.useEffect(() => {
     if (app.accountSheet) setSection('account');
   }, [app.accountSheet]);
+  const plugins = usePlugins();
   const [newFontPath, setNewFontPath] = useState('');
   const [extCategory, setExtCategory] = useState<'all' | ExtensionCategory>('all');
   const railRef = useRef<HTMLDivElement | null>(null);
@@ -1921,7 +1894,7 @@ export const SettingsView: React.FC = () => {
   const indexing = findFocus || query.trim() !== '';
   const findSections = useMemo<FindSection[]>(() => SECTIONS.map((s) => ({ id: s.id, label: tr(s.labelKey), icon: s.icon })), [tr]);
   const cjkV = useCjkVersion(indexing);
-  const entries = useHarvest(harvestRef, indexing, findSections, [settings, extensions, fontFolders, extCategory, resetSeq, cjkV, findSections]);
+  const entries = useHarvest(harvestRef, indexing, findSections, [settings, extensions, plugins, fontFolders, extCategory, resetSeq, cjkV, findSections]);
   // Folded again once the Chinese tables arrive (繁 -> 简).
   const q = useMemo(() => settingsQuery(query), [query, cjkV]);
   const groups = useMemo(() => (searching ? findSettings(entries, q, findSections) : []), [searching, entries, q, findSections]);
@@ -1992,6 +1965,7 @@ export const SettingsView: React.FC = () => {
 
   const filteredExtensions = useMemo(() => extensions.filter((e) => (extCategory === 'all' || e.category === extCategory) && !(notWindows() && e.id === NV_INTERP_ID)), [extensions, extCategory]);
   const onReset = () => setResetSeq((n) => n + 1);
+  const hasLooks = (plugins ?? []).some((p) => p.enabled && !p.broken && p.themes.length > 0);
 
   // One section's page: the one shown, and the hidden copies the search reads.
   const body = (section: Section) => (
@@ -2014,8 +1988,9 @@ export const SettingsView: React.FC = () => {
                     ]}
                   />
                 }
-                last
+                last={!hasLooks}
               />
+              <ThemePicker />
             </SettingGroup>
             <SettingGroup title={tr('settings.appearance.groupAccent')}>
               <div className="space-y-3 p-4">
@@ -2566,6 +2541,7 @@ export const SettingsView: React.FC = () => {
               />
             </div>
             <ExtensionList list={filteredExtensions} />
+            {(extCategory === 'all' || extCategory === 'quality') && <PluginGroup picture={extCategory === 'quality'} />}
             <SettingGroup title={tr('settings.lab.groupUpdates')}>
               <SettingRow
                 icon="sync"
@@ -2573,7 +2549,7 @@ export const SettingsView: React.FC = () => {
                 description={tr('settings.lab.autoUpdateDesc')}
                 control={<Switch checked={!settings.extAutoUpdateOff} onChange={(on) => updateSettings({ extAutoUpdateOff: !on })} ariaLabel={tr('settings.lab.autoUpdateLabel')} />}
               />
-              <ExtFileRow last />
+              <InstallFileRow last />
             </SettingGroup>
           </>
         )}
