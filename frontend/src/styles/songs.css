@@ -1,6 +1,6 @@
 /* 收藏的音乐 and the heart of the song playing. */
 .song-heart .btn-round { transition: color var(--dur-2) var(--ease-out), background-color var(--dur-2) var(--ease-out); }
-.song-heart[data-on] .btn-round { color: #ff4d6d; }
+.song-heart[data-on] .btn-round { color: #ff4d6d !important; } /* over the light stage's ink */
 .song-row {
   display: flex;
   align-items: center;

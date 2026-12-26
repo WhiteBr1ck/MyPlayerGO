@@ -510,7 +510,7 @@ export const ServerEditor: React.FC<ServerEditorProps> = ({ open, server, onClos
                 <div key={i} className="anim-item grid grid-cols-[128px_1fr_32px] items-end gap-2.5">
                   <TextField label={i === 0 ? t('servers.lines.name') : undefined} aria-label={t('servers.lines.name')} value={l.name} placeholder={t('servers.lines.nth', { n: i + 2 })} onChange={(e) => set({ name: e.target.value })} />
                   <TextField label={i === 0 ? t('servers.lines.address') : undefined} aria-label={t('servers.lines.address')} mono value={l.addr} invalid={bad} placeholder="https://emby.example.com" onChange={(e) => set({ addr: e.target.value })} />
-                  <span className="flex h-9 items-center">
+                  <span className="flex h-[42px] items-center">
                     <IconButton icon="trash" size="sm" label={t('common.remove')} onClick={() => setLines((all) => all.filter((_, k) => k !== i))} />
                   </span>
                 </div>

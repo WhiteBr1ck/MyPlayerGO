@@ -251,6 +251,9 @@ type PlayRequest struct {
 	// SubFiles are subtitles to load with this file (gateway addresses of
 	// the ones next to a remote video, which mpv can't look for itself).
 	SubFiles []string `json:"-"`
+	// SubStart is the subtitle the file opens with: "auto" (mpv's choice for
+	// it) or "no"; "" keeps the number the file before had.
+	SubStart string `json:"-"`
 	// Source, when set, is what mpv opens in place of Path: a picture made
 	// ready for it (service/pictures.go), with options of its own.
 	Source     string   `json:"-"`
@@ -261,11 +264,14 @@ type PlayRequest struct {
 	SourceMax, SourceAvg float64 `json:"-"`
 }
 
-// subFileOpts are SubFiles as per-file options of loadfile (each value
+// subFileOpts are SubFiles and SubStart as per-file options of loadfile (each value
 // length-quoted: an address may hold commas).
-func subFileOpts(files []string) []string {
-	out := make([]string, 0, len(files))
-	for _, f := range files {
+func subFileOpts(req PlayRequest) []string {
+	out := make([]string, 0, len(req.SubFiles)+1)
+	if req.SubStart != "" {
+		out = append(out, "sid="+req.SubStart)
+	}
+	for _, f := range req.SubFiles {
 		out = append(out, fmt.Sprintf("sub-files-append=%%%d%%%s", len(f), f))
 	}
 	return out
@@ -829,7 +835,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 		if req.Source != "" {
 			target = req.Source
 		}
-		fileOpts = append(headerOpts(req), subFileOpts(req.SubFiles)...)
+		fileOpts = append(headerOpts(req), subFileOpts(req)...)
 		fileOpts = append(fileOpts, imageOpts(req)...)
 	}
 
@@ -873,7 +879,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 			args = append(args, target, "--}")
 		} else if target == "bd://" {
 			args = append(args, target)
-		} else if len(req.SubFiles) > 0 || req.UserAgent != "" || req.Referrer != "" || req.Identity != "" || via != "" || vfs.IsImageFile(req.Path) {
+		} else if len(req.SubFiles) > 0 || req.SubStart == "no" || req.UserAgent != "" || req.Referrer != "" || req.Identity != "" || via != "" || vfs.IsImageFile(req.Path) {
 			// A per-file group: subtitles and headers belong to this file only.
 			args = append(args, "--{")
 			if via != "" {
@@ -887,6 +893,9 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 			}
 			if req.Referrer != "" {
 				args = append(args, "--referrer="+req.Referrer)
+			}
+			if req.SubStart == "no" {
+				args = append(args, "--sid=no")
 			}
 			for _, f := range req.SubFiles {
 				args = append(args, "--sub-file="+f)
@@ -1184,7 +1193,7 @@ func (c *Controller) loadInto(req PlayRequest) error {
 	c.syncPluginShaders() // a picture goes without, the film after it with them
 	if target != "bd://" && !req.Live {
 		opts = append(opts, headerOpts(req)...)
-		opts = append(opts, subFileOpts(req.SubFiles)...)
+		opts = append(opts, subFileOpts(req)...)
 		opts = append(opts, imageOpts(req)...)
 	}
 	if _, err := cc.call(3*time.Second, "loadfile", target, "replace", -1, strings.Join(opts, ",")); err != nil {

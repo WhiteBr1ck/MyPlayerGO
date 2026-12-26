@@ -538,7 +538,7 @@ export const enUS = {
     songs: '{count} songs',
     playAll: 'Play All',
     emptyTitle: 'No favorites yet',
-    emptyDesc: 'Click the heart on any poster to save it here.',
+    emptyDesc: 'Click the heart on a poster, or while a song plays, to save it here.',
     count: '{count, plural, one {# title} other {# titles}}',
   },
 

@@ -537,7 +537,7 @@ export const zhCN = {
     songs: '{count} 首',
     playAll: '播放全部',
     emptyTitle: '还没有收藏',
-    emptyDesc: '在海报上点一下心形，影片就会出现在这里。',
+    emptyDesc: '在海报上或播放音乐时点一下心形，就会出现在这里。',
     count: '{count} 部影片',
   },
 

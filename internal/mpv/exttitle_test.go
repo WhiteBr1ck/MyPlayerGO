@@ -25,7 +25,7 @@ func TestExternalTitle(t *testing.T) {
 			t.Errorf("externalTitle(%q, %q) = %q, want %q", c.title, c.file, got, c.want)
 		}
 	}
-	if o := subFileOpts([]string{"http://g/a?target=x%2Cy,z"}); len(o) != 1 || o[0] != "sub-files-append=%25%http://g/a?target=x%2Cy,z" {
+	if o := subFileOpts(PlayRequest{SubStart: "no", SubFiles: []string{"http://g/a?target=x%2Cy,z"}}); len(o) != 2 || o[0] != "sid=no" || o[1] != "sub-files-append=%25%http://g/a?target=x%2Cy,z" {
 		t.Errorf("subFileOpts: %q", o)
 	}
 }

@@ -539,7 +539,7 @@ export const zhTW = {
     songs: '{count} 首',
     playAll: '播放全部',
     emptyTitle: '還沒有收藏',
-    emptyDesc: '在海報上點一下愛心，影片就會出現在這裡。',
+    emptyDesc: '在海報上或播放音樂時點一下愛心，就會出現在這裡。',
     count: '{count} 部影片',
   },
 

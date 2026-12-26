@@ -116,8 +116,10 @@ func fileSubKey(display string) string {
 	return "show|" + strings.ToLower(dir) + "|" + scrape.TitleKey(g.Title)
 }
 
-// subChoiceStart is called with each file about to play.
-func (a *AppAPI) subChoiceStart(req mpv.PlayRequest) {
+// subChoiceStart is called with each file about to play, and says which
+// subtitle it opens with (PlayRequest.SubStart): mpv would keep the number the
+// file before had, which is any track of this one.
+func (a *AppAPI) subChoiceStart(req mpv.PlayRequest) string {
 	c := &subChoices
 	c.Lock()
 	c.gen++
@@ -125,7 +127,7 @@ func (a *AppAPI) subChoiceStart(req mpv.PlayRequest) {
 	c.path, c.keys, c.want, c.asked, c.over = "", nil, nil, -1, false
 	c.Unlock()
 	if req.Live || req.BlurayMenu || req.DisplayPath == "" || vfs.IsAudioFile(req.DisplayPath) || vfs.IsImageFile(req.DisplayPath) || a.store.Snapshot().Settings.SubChoiceOff {
-		return
+		return ""
 	}
 	display := req.DisplayPath
 	if !strings.HasPrefix(display, "http") {
@@ -136,26 +138,29 @@ func (a *AppAPI) subChoiceStart(req mpv.PlayRequest) {
 		name = name[:i]
 	}
 	name = unescapePath(name)
-	set := func(keys []string) {
+	set := func(keys []string) string {
 		m := a.readSubChoices()
 		c.Lock()
 		defer c.Unlock()
 		if c.gen != gen {
-			return
+			return "auto"
 		}
 		c.path, c.name, c.keys = req.Path, strings.TrimSuffix(name, filepath.Ext(name)), keys
 		c.until = time.Now().Add(subChoiceHold)
 		for _, k := range keys {
 			if w, ok := m[k]; ok {
 				c.want = &w
+				if w.Off {
+					return "no"
+				}
 				break
 			}
 		}
+		return "auto"
 	}
 	srv, ok := a.serverByID(req.ServerID)
 	if !ok || !vfs.IsMediaServer(srv.Protocol) || req.ReportItemID == "" {
-		set([]string{fileSubKey(display)})
-		return
+		return set([]string{fileSubKey(display)})
 	}
 	item := "item|" + srv.ID + "|" + req.ReportItemID
 	c.Lock()
@@ -168,8 +173,7 @@ func (a *AppAPI) subChoiceStart(req mpv.PlayRequest) {
 		return []string{"show|" + srv.ID + "|" + show}
 	}
 	if known {
-		set(keysOf(show))
-		return
+		return set(keysOf(show))
 	}
 	go func() {
 		show, err := vfs.MediaServerSeries(srv, req.ReportItemID)
@@ -186,6 +190,7 @@ func (a *AppAPI) subChoiceStart(req mpv.PlayRequest) {
 		set(keysOf(show))
 		a.subChoiceObserve(a.mpv.Snapshot())
 	}()
+	return "auto"
 }
 
 // subTitleOf is a track's title without the film's own name.

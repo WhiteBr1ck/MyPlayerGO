@@ -1026,7 +1026,7 @@ func (a *AppAPI) playMedia(ctx context.Context, req mpv.PlayRequest, list []Play
 	if !turning {
 		host.Hide()
 	}
-	a.subChoiceStart(req)
+	req.SubStart = a.subChoiceStart(req)
 	snap, err := a.mpv.Launch(req, host.HWND())
 	if err == nil && isAudioSnapshot(snap) {
 		// Read the tags and cover while mpv opens the file.
