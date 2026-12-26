@@ -47,10 +47,10 @@
 - **Network Protocols**: Local folders, SMB, WebDAV, NFS (built-in NFSv3 client—works on Windows Home with no OS setup), SFTP (password or private key), FTP / FTPS, and Jellyfin, Emby, and Plex media servers (with multi-version selection and progress sync).
 - **Cloud Drives**: With the Cloud Drives extension, sign in to Quark, 115, Baidu, Aliyun Drive, Tianyi, 123, and UC, then browse, scrape, and play like a network share; More Drives adds OneDrive, China Mobile Cloud, Thunder, and others. Sign-ins stay on this computer and are never synced.
 - **Poster Wall & Scraping**: Automatic artwork and metadata from TMDB, Bangumi, TVmaze, iTunes, and local NFO files (including romaji anime matching on TMDB), with manual rematch, lock, and match removal, and mirror addresses for TMDB and Bangumi. Global search supports Pinyin, Simplified/Traditional Chinese, typo tolerance, year, `SxxExx`, and online TMDB lookup.
-- **Picture Enhancement**: Tunable HDR tone mapping; live HDR luminance stats with nit readouts right beside peak/min markers, CIE 1976 chromaticity scatter plot, luminance waveform, luminance false color, and gamut false color; optional Anime4K, SDR-to-HDR, NVIDIA RTX Video Super Resolution / RTX HDR, and NVIDIA AI interpolation.
+- **Picture Enhancement**: Tunable HDR tone mapping; live HDR luminance stats with nit readouts right beside peak/min markers, CIE 1976 chromaticity scatter plot, luminance waveform, luminance false color, and gamut false color; optional Anime4K, SDR-to-HDR, NVIDIA RTX Video Super Resolution / RTX HDR, NVIDIA AI interpolation and XeSS interpolation.
 - **Subtitles**: Internal and external ASS, SSA, SRT, VTT, PGS (SUP), and SUB+IDX, with automatic loading of sidecar subtitles next to videos on SMB, WebDAV, NFS, SFTP, and FTP shares; dual subtitles, style overrides, horizontal/vertical scaling, bitmap subtitle position protection, and HDR subtitle dimming. Load local `.ttf / .otf / .ttc / .otc` font folders directly for ASS rendering without installing fonts to the OS. Find subtitles online (Xunlei, ASSRT, OpenSubtitles) from a title's page or in the player, sync subtitles that are off with one click, or have them written live from the dialogue when there are none (extensions).
 - **Pictures**: Open pictures from any folder in the player: JPEG, PNG, WebP, HEIC, AVIF and more, HDR ones included, with zoom, rotation, previous and next.
-- **Music & Lyrics**: A record player or the album cover, with lyrics that scroll line by line, from the .lrc beside the song, its tags, or LRCLIB.
+- **Music & Lyrics**: A record player or the album cover, with lyrics that scroll line by line, from the .lrc beside the song, its tags, or LRCLIB; give songs a heart and play them from the favourites page.
 - **Live Comments (Danmaku)**: Matched automatically from your own danmu_api-compatible server; XML or ASS files named after the film load by themselves, others can be picked, with style, area, blocked words, and delay settings.
 - **Playlist**: Open a file and see the other videos in its folder, the episodes of the season, or the songs of the album, one click away. Previous / next shortcuts, automatic next (off by default), and play-next queueing; music adds shuffle and repeat.
 - **Volume Leveling**: Clearer dialogue without sudden loud effects, in two strengths; music is left alone.
@@ -187,8 +187,11 @@
 | Live Subtitles | Interaction | ~200 MB | Writes subtitles from the dialogue in Mandarin, Cantonese, English, Japanese and Korean, on this computer (powered by SenseVoice); translates them together with Subtitle Translation |
 | Subtitle Translation | Interaction | ~1 KB | Translates text subtitles into another language, with the original alongside if you like; uses Microsoft Translator or your own AI API |
 | NVIDIA AI Interpolation | Quality | ~8 MB | Frame interpolation on RTX 40 / 50 cards, Windows only; about 179 MB more comes from NVIDIA after accepting its license |
+| XeSS Interpolation | Quality | ~22 MB | Doubles the frame rate on most graphics cards, Windows only; turns itself off when the card or the memory isn't enough (powered by Intel XeSS) |
 
 > Extensions install on demand from **Settings › Extensions**. Installed extensions update automatically in the background when a new version is out (waiting until playback ends if a video is playing), and auto-updates can be turned off in Settings. If a download fails, fetch the zip in your browser and choose **Install from File**.
+
+Third-party plugins are added with **Install from File** too: shaders, HDR presets and theme colours. See the [plugin documentation](docs/plugins.en.md) to make one.
 
 ---
 
@@ -229,8 +232,10 @@ The library, network shares, media servers, scraping, subtitles, danmaku, downlo
 | Adjustable tone mapping | Yes | Yes | Yes | Done by the system |
 | Anime4K | Yes | Yes | Yes | – |
 | HDR analysis | Yes | Yes | Yes | – |
+| Third-party plugins | Yes | Yes | Yes | – |
 | RTX Super Resolution / RTX HDR, Intel super resolution | Yes | – | – | – |
 | NVIDIA AI frame interpolation | RTX 40 / 50 series | – | – | – |
+| XeSS interpolation | 2x, most cards | – | – | – |
 | Interpolation on any GPU | About 2x or 4x | Up to the refresh rate | Up to the refresh rate | – |
 | Audio passthrough | AC3, E-AC3, DTS, DTS-HD, TrueHD | AC3, E-AC3, DTS | AC3, E-AC3, DTS, DTS-HD, TrueHD | –, E-AC3 Atmos goes out through the system |
 | Blu-ray menus | Yes | Yes | Yes | – |
@@ -303,25 +308,19 @@ The full guides are in the **[documentation](https://myplayergo.whitebr1ck.com/e
 
 ## Changelog
 
-### v0.2.1
+### v0.2.2
 
 **Features**
-- **Player** Keep the window on top from the top right corner (T, except on Linux); step to the previous or next frame (`,` and `.`)
-- **Home & Sidebar** A settings page of its own: move or hide sidebar entries, and hide Recently Played on the welcome page
-- **Cloud drives** Choose a start folder: only it is shown and scraped
-- **Access limits** Set the request rate, parallel requests and how often new films are looked for on cloud drives and WebDAV, so drives restrict you less often
-- **iOS** Adds Traditional Chinese, pictures, lyrics and stills
+- **Plugins** Install third-party plugins from a file: shaders, HDR presets and theme colours, with documentation for developers
+- **XeSS interpolation** A new extension that doubles the frame rate on most graphics cards, and turns itself off when the card or the memory isn't enough (Windows)
+- **Subtitles** The subtitle picked in the player is remembered, for a show as a whole, and so is Off
+- **Emby / Jellyfin** A server can have several addresses: switch on its page, which shows how fast each answers
+- **Music** Give songs a heart in the player and in folders; see and play them on the favourites page
 
 **Improvements & Fixes**
-- **SMB** Fixed playback at a few MB/s with constant stutter on some NAS
-- **SMB** Browsing folders during playback no longer fails; servers that require signing are read faster
-- **Speed test** Reads the way playback does, for a truer result
-- **Library** Going back returns to where you were, without reloading
-- **Watch progress** Also shown on the cards of films in folders
-- **Progress bar** Fixed stuck drags, jumps in the next film, and a broken look with many chapters
-- **Interpolation on any GPU** Makes about 2x the frames, or 4x, instead of filling the display's refresh rate (Windows)
-- **Emby / Jellyfin** Playback is reported from the start; fixes missing history on some servers
-- **Cloud drives** Films are no longer opened in the background for the HDR mark on their cards
+- **Thunder / PikPak** When signing in asks for verification, a window opens to complete it
+- **Playback** Fixed PCs without vulkan-1.dll that could not play any video (Windows)
+- **Stability** Fixed a possible cause of a stuck window; a window that stops answering leaves hang.log in the data folder
 
 ---
 
