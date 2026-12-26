@@ -94,7 +94,7 @@ export function enhanceActive(e: EnhanceSettings): boolean {
     (on('anime4k') && e.anime4k) ||
     (!noHdrOutput() && on('sdrToHdr') && e.sdrToHdr) ||
     (on('hdrToSdr') && (e.hdrCurve || e.hdrContrast || e.hdrHighlights || e.hdrSaturation)) ||
-    (e.interp === 'nvidia' ? nvidiaExtOn(extList()) : on('interp') && e.interp) ||
+    (ownInterp(e.interp) ? extOn(extList(), ownInterp(e.interp)) : on('interp') && e.interp) ||
     (!notWindows() && on('rtx') && (e.nvidiaVsr || e.nvidiaHdr)),
   );
 }
@@ -139,10 +139,12 @@ function partOn(list: ExtensionItem[] | null, key: EnhanceFeatureKey): boolean {
   return Boolean(x?.enabled && x.installed && x.enhance?.[key]);
 }
 
-/** NVIDIA AI 插帧 is an extension of its own: it works without 画面增强. */
-function nvidiaExtOn(list: ExtensionItem[] | null): boolean {
+/** NVIDIA AI 插帧 and XeSS 插帧 are extensions of their own: they work without 画面增强. */
+const ownInterp = (interp: EnhanceSettings['interp']) => (interp === 'nvidia' ? 'ext-nvidia-interp' : interp === 'xess' ? 'ext-xess-interp' : '');
+
+function extOn(list: ExtensionItem[] | null, id: string): boolean {
   if (!list) return true;
-  const x = list.find((i) => i.id === 'ext-nvidia-interp');
+  const x = list.find((i) => i.id === id);
   return Boolean(x?.enabled && x.installed);
 }
 
@@ -333,9 +335,10 @@ export const EnhancePanel: React.FC<{ ctl: Pick<PlayerController, 'snap'>; maxH:
   const hlCur = HIGHLIGHTS.find((h) => h.value === e.hdrHighlights);
 
   // What Go makes of a choice this card can't run.
-  const nvidiaInterp = Boolean(caps?.nvidiaInterp) && nvidiaExtOn(ext.list);
+  const nvidiaInterp = Boolean(caps?.nvidiaInterp) && extOn(ext.list, 'ext-nvidia-interp');
+  const xessInterp = Boolean(caps?.xessInterp) && extOn(ext.list, 'ext-xess-interp');
   const otherInterp = shown('interp');
-  const interp = e.interp === 'nvidia' ? (nvidiaInterp ? e.interp : '') : !otherInterp ? '' : e.interp === 'amd' && !caps?.amdFrc ? 'motion' : e.interp;
+  const interp = e.interp === 'nvidia' ? (nvidiaInterp ? e.interp : '') : e.interp === 'xess' ? (xessInterp ? e.interp : '') : !otherInterp ? '' : e.interp === 'amd' && !caps?.amdFrc ? 'motion' : e.interp;
   const dovi = (s.doviProfile ?? 0) > 0;
   const pixels = (s.videoWidth ?? 0) * (s.videoHeight ?? 0);
   const upTo1080 = pixels > 0 && pixels <= 1920 * 1088;
@@ -343,6 +346,15 @@ export const EnhancePanel: React.FC<{ ctl: Pick<PlayerController, 'snap'>; maxH:
     { of: '', text: tr('player.enhance.interpOffHint') },
     ...(otherInterp ? [{ of: 'motion' as const, text: tr('player.enhance.interpMotionHint') }] : []),
     ...(otherInterp && caps?.amdFrc ? [dovi ? { of: 'amd' as const, text: tr('player.enhance.interpNoDovi'), tone: 'warn' as const } : { of: 'amd' as const, text: tr('player.enhance.interpAmdHint') }] : []),
+    ...(xessInterp
+      ? [
+          dovi
+            ? { of: 'xess' as const, text: tr(otherInterp ? 'player.enhance.interpXessNoDovi' : 'player.enhance.interpXessNoDoviOnly'), tone: 'warn' as const }
+            : s.interpOff
+              ? { of: 'xess' as const, text: tr(s.interpOff === 'slow' ? 'player.enhance.interpXessSlow' : s.interpOff === 'memory' ? 'player.enhance.interpXessMemory' : 'player.enhance.interpXessFailed'), tone: 'warn' as const }
+              : { of: 'xess' as const, text: tr('player.enhance.interpXessHint') },
+        ]
+      : []),
     ...(nvidiaInterp ? [dovi ? { of: 'nvidia' as const, text: tr(otherInterp ? 'player.enhance.interpNvidiaNoDovi' : 'player.enhance.interpNvidiaNoDoviOnly'), tone: 'warn' as const } : { of: 'nvidia' as const, text: tr('player.enhance.interpNvidiaHint') }] : []),
   ];
 
@@ -388,7 +400,7 @@ export const EnhancePanel: React.FC<{ ctl: Pick<PlayerController, 'snap'>; maxH:
           </Group>
         )}
 
-        {(otherInterp || nvidiaInterp) && (
+        {(otherInterp || nvidiaInterp || xessInterp) && (
           <Group title={tr('player.enhance.groupInterp')}>
             <Plate>
               <Segmented<EnhanceSettings['interp']>
@@ -401,6 +413,7 @@ export const EnhancePanel: React.FC<{ ctl: Pick<PlayerController, 'snap'>; maxH:
                   { value: '', label: tr('player.enhance.modeOff') },
                   ...(otherInterp ? [{ value: 'motion' as const, label: tr('player.enhance.interpMotion') }] : []),
                   ...(otherInterp && caps?.amdFrc ? [{ value: 'amd' as const, label: 'AMD' }] : []),
+                  ...(xessInterp ? [{ value: 'xess' as const, label: 'XeSS' }] : []),
                   ...(nvidiaInterp ? [{ value: 'nvidia' as const, label: tr('player.enhance.interpNvidia') }] : []),
                 ]}
               />

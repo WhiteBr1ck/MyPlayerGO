@@ -21,7 +21,18 @@ import (
 const (
 	extNvidiaInterp = "ext-nvidia-interp"
 	extNvidiaVfx    = "nvidia-vfx"
+	// extXessInterp is XeSS 插帧 (mpv/xess_fg.go), which needs nothing more.
+	extXessInterp = "ext-xess-interp"
 )
+
+// xessCard says the card can run XeSS 插帧 (tests swap it).
+var xessCard = winx.XessFG
+
+// xessInterpOn says XeSS 插帧 can be chosen: the extension switched on,
+// every file, and the card (asked last, as that loads its driver).
+func (a *AppAPI) xessInterpOn() bool {
+	return a.store != nil && extOn(a.store.Snapshot().Extensions, extXessInterp) && mpv.XessInterpReady(a.store.DataDir) && xessCard()
+}
 
 // NvidiaInterpStatus is what NVIDIA AI 插帧 still needs.
 type NvidiaInterpStatus struct {

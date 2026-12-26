@@ -10,7 +10,8 @@
 | `build/windows/installer.iss` | Inno Setup 安装包脚本 |
 | `build/tools/winres/` | 生成程序的图标和版本信息资源 `cmd/myplayergo/rsrc_windows_amd64.syso`（构建时生成，不进 git） |
 | `build/tools/extpack/` | 打包扩展插件的 zip 和清单 |
-| `build/tools/vsvfx/` | NVIDIA AI 插帧的滤镜和 worker（C++，用 llvm-mingw 编译） |
+| `build/tools/vsvfx/` | 插帧扩展的滤镜和 NVIDIA 的 worker（C++，用 llvm-mingw 编译） |
+| `build/tools/xefg/` | XeSS 插帧的 worker（C++ 和 HLSL）和测速程序 `xefg-bench` |
 | `build/mpv/` | 自己编译的 mpv：补丁、准备脚本、当前版本 `runtime.json` |
 | `scripts/` | 构建脚本（本文件所在目录） |
 
@@ -132,6 +133,7 @@ gh release create "v$v" --repo WhiteBr1ck/MyPlayerGO --target main --title "v$v"
 | 字幕自动对轴 | `ext-subtitle-sync` | `subtitle-sync-<版本>.zip`（每个平台一个） | 官方的 LAPSE 程序，未改动，附许可证和源码地址（GPL-3.0）；Windows 版另带微软 C++ 运行库 | `subtitle-sync` | 交互 |
 | 实时生成字幕 | `ext-speech-subtitles` | `speech-subtitles-<版本>.zip`（每个平台一个） | 官方的 sherpa-onnx 库、SenseVoice 模型（int8）和 Silero VAD，均未改动，附各自的许可证 | `speech-subtitles` | 交互 |
 | NVIDIA AI 插帧 | `ext-nvidia-interp` | `nvidia-interp-<版本>.zip` | VapourSynth、它需要的 Python，和我们的滤镜 `vsvfx.dll`、`vfg-worker.exe`（`build/tools/vsvfx`，MIT）。NVIDIA 的组件不在里面 | `nvidia-interp` | 画质 |
+| XeSS 插帧 | `ext-xess-interp` | `xess-interp-<版本>.zip` | 同样的 VapourSynth、Python 和滤镜，我们的 `xefg-worker.exe`（`build/tools/xefg`，MIT），以及 Intel 官方发布的两个 XeSS 库，未改动，附许可证 | `xess-interp` | 画质 |
 | HDR 分析 | `ext-hdr-falsecolor` | `hdr-analysis-<版本>.zip` | 由 `internal/shaders` 生成的 `hdr-analysis.glsl`、ABI 标记 `hdr-analysis.json` 和 LICENSE.txt | `hdr-analysis` | 专业 |
 
 扩展的版本号是两位：`1.0`、`1.1`、`2.0`，从 `1.0` 开始，界面上显示为 `v1.0`。用旧的三位编号装过的扩展算作 `1.0`。
@@ -172,6 +174,17 @@ HDR 分析的着色器和应用代码互相依赖：`internal/shaders/hdr_analys
 第一个脚本编译滤镜和 worker，下载 Python、VapourSynth 和 C++ 运行库（SHA-256 写在脚本里），只留用得到的文件，放进 `dist\nvidia-interp` 并打印文件清单；许可证在 `licenses\` 和 `NOTICE.txt`。
 
 NVIDIA 的组件不能随扩展分发：用户在扩展的设置里同意 NVIDIA 的协议后，应用从 `pypi.nvidia.com` 的 `nvidia_vfx` 包里只取插帧要用的四个 DLL 和包里的全部许可证（约 179 MB，整包是 416 MB），放进数据目录的 `extensions\nvidia-vfx`，校验每个 DLL 的 SHA-256 和 NVIDIA 签名。版本和校验值在 `internal/mpv/nvidia_vfg.go`。只有 `vfg-worker.exe` 加载它们，mpv 不加载。NVIDIA 的协议不允许公开性能测试结果，代码、说明和提交信息里都不要写。
+
+### XeSS 插帧
+
+```powershell
+./scripts/build-xess-interp.ps1 -ClangXX <llvm-mingw>\bin\x86_64-w64-mingw32-clang++.exe
+./scripts/build-extensions.ps1 -Only ext-xess-interp
+```
+
+第一个脚本编译滤镜和 worker，从 Intel 的官方 Release 下载 XeSS SDK（校验 SHA-256），取出两个库和许可证，再加上和 NVIDIA AI 插帧相同的 Python 与 VapourSynth（`scripts/vapoursynth-runtime.ps1`），放进 `dist\xess-interp`。Intel 的许可允许原样分发，不允许修改，所以只能用官方文件。库只由 `xefg-worker.exe` 加载，mpv 不加载。
+
+两个扩展都装上时，mpv 只用其中一份 VapourSynth。应用会检查丢帧：显卡跟不上或 worker 起不来时关掉 XeSS 并提示（`internal/mpv/xess_fg.go`）。`dist\xefg\xefg-bench.exe` 可以单独测速。
 
 ### 网盘
 

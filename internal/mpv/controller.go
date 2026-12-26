@@ -156,6 +156,9 @@ type LiveSnapshot struct {
 	DiscNotice string `json:"discNotice,omitempty"`
 	// Notice is a line to show once.
 	Notice       *PlayerNotice `json:"notice,omitempty"`
+	// InterpOff is why the 插帧 chosen isn't at work: "slow" (the card can't
+	// keep up with this film), "memory" (too little is free), "failed" or "".
+	InterpOff string `json:"interpOff,omitempty"`
 	AnalysisMode string        `json:"analysisMode"`
 	// AnalysisOverlays are HDR 分析's measuring overlays.
 	AnalysisOverlays AnalysisOverlays `json:"analysisOverlays"`
@@ -915,7 +918,7 @@ func (c *Controller) Launch(req PlayRequest, wid uintptr) (LiveSnapshot, error) 
 			env = mergeEnv(env, []string{"JAVA_HOME=" + st.Settings.JavaHomePath})
 		}
 		if runtime.GOOS == "windows" {
-			env = mergeEnv(env, nvidiaInterpEnv(c.dataDir(), env))
+			env = mergeEnv(env, vapourEnv(c.dataDir(), env))
 		}
 		cmd.Env = mergeEnv(env, windowEnv(wid))
 		sysproc.Background(cmd, wid != 0, 0)

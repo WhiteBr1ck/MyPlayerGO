@@ -192,6 +192,15 @@
       "size": 610,
       "sha256": "dfd48794b717175b9913d788440973b6caccc3a8b397b6db55c5a1eda6b9603a",
       "url": "subtitle-translate-1.0.zip"
+    },
+    {
+      "id": "ext-xess-interp",
+      "version": "1.0",
+      "category": "quality",
+      "size": 22812985,
+      "sha256": "23b01694d5243d1588ec977662ed321d4894ee58e9b84ee73dd967c7f303a3d7",
+      "url": "xess-interp-1.0.zip",
+      "minApp": "0.2.2"
     }
   ]
 }

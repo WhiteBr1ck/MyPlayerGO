@@ -9,6 +9,9 @@ param(
     # NVIDIA AI 插帧's folder. Default: dist\nvidia-interp, which
     # build-nvidia-interp.ps1 makes.
     [string]$NvidiaSource = '',
+    # XeSS 插帧's folder. Default: dist\xess-interp, which
+    # build-xess-interp.ps1 makes.
+    [string]$XessSource = '',
     # 网盘's folder. Default: dist\cloud-drives, which build-cloud-drives.ps1
     # makes.
     [string]$CloudSource = '',
@@ -31,7 +34,7 @@ param(
     [string]$Out = ''
 )
 # Builds the extension catalogue into dist\extensions: one zip per package
-# (蓝光菜单, 画面增强, HDR 分析, NVIDIA AI 插帧, 网盘, 字幕自动对轴, 实时生成字幕) and extensions.json, the
+# (蓝光菜单, 画面增强, HDR 分析, NVIDIA AI 插帧, XeSS 插帧, 网盘, 字幕自动对轴, 实时生成字幕) and extensions.json, the
 # assets of the "extensions" release (see scripts\README.md). Nothing is
 # uploaded.
 $ErrorActionPreference = 'Stop'
@@ -55,8 +58,9 @@ if (-not $CloudSource) { $CloudSource = Join-Path $Root 'dist\cloud-drives' }
 if (-not $LapseSource) { $LapseSource = Join-Path $Root 'dist\subtitle-sync' }
 if (-not $SpeechSource) { $SpeechSource = Join-Path $Root 'dist\speech-subtitles' }
 if (-not $NvidiaSource) { $NvidiaSource = Join-Path $Root 'dist\nvidia-interp' }
+if (-not $XessSource) { $XessSource = Join-Path $Root 'dist\xess-interp' }
 
-$ArgsList = @('run', './build/tools/extpack', '-out', $Out, '-anime4k', $Anime4KSource, '-nvidia', $NvidiaSource, '-cloud', $CloudSource, '-lapse', $LapseSource, '-speech', $SpeechSource)
+$ArgsList = @('run', './build/tools/extpack', '-out', $Out, '-anime4k', $Anime4KSource, '-nvidia', $NvidiaSource, '-xess', $XessSource, '-cloud', $CloudSource, '-lapse', $LapseSource, '-speech', $SpeechSource)
 if ($Platform) { $ArgsList += @('-platform', $Platform) }
 if ($BdjSource) { $ArgsList += @('-bdj', $BdjSource) }
 if ($Only.Count -gt 0) { $ArgsList += @('-only', ($Only -join ',')) }
@@ -66,6 +70,7 @@ if ($MinApp) { $ArgsList += @('-min-app', $MinApp) }
 Write-Host "BD-J runtime: $(if ($BdjSource) { $BdjSource } else { '(not found: pass -BdjSource)' })"
 Write-Host "Anime4K:      $Anime4KSource"
 Write-Host "NVIDIA:       $NvidiaSource"
+Write-Host "XeSS:         $XessSource"
 & go @ArgsList
 if ($LASTEXITCODE -ne 0) { throw 'extpack failed' }
 Get-ChildItem -LiteralPath $Out | Format-Table Name, @{ n = 'MB'; e = { [math]::Round($_.Length / 1MB, 1) } } -AutoSize

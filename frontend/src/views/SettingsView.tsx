@@ -867,6 +867,7 @@ const BDJ_ID = 'ext-bdj-menu';
 const ENHANCE_ID = 'ext-enhance';
 const SUBTRANS_ID = 'ext-subtitle-translate';
 const NV_INTERP_ID = 'ext-nvidia-interp';
+const XESS_ID = 'ext-xess-interp';
 /** The download of NVIDIA's own files for it. */
 const NV_VFX_ID = 'nvidia-vfx';
 
@@ -971,7 +972,7 @@ const DownloadButton: React.FC<{ prog?: ExtensionProgress; onClick: () => void; 
 };
 
 /** The icon of an extension: its own, else its category's. */
-const EXT_ICON: Record<string, IconName> = { [BDJ_ID]: 'disc', [ENHANCE_ID]: 'wand', 'ext-hdr-falsecolor': 'gauge', [SUBTRANS_ID]: 'languages', [NV_INTERP_ID]: 'film', 'ext-cloud-drives': 'cloud', 'ext-subtitle-sync': 'clock', 'ext-speech-subtitles': 'audio-lines' };
+const EXT_ICON: Record<string, IconName> = { [BDJ_ID]: 'disc', [ENHANCE_ID]: 'wand', 'ext-hdr-falsecolor': 'gauge', [SUBTRANS_ID]: 'languages', [NV_INTERP_ID]: 'film', [XESS_ID]: 'film', 'ext-cloud-drives': 'cloud', 'ext-subtitle-sync': 'clock', 'ext-speech-subtitles': 'audio-lines' };
 const extIcon = (e: ExtensionItem): IconName => EXT_ICON[e.id] ?? CATEGORY_ICON[e.category] ?? 'sparkles';
 
 /** The round icon of an extension (rows and dialogs). */
@@ -1399,19 +1400,25 @@ const ExtensionList: React.FC<{ list: ExtensionItem[] }> = ({ list }) => {
         <IconButton icon="x" label={tr('settings.lab.stopDownload')} size="sm" onClick={() => void desktopBridge.extensionCancel(id).catch(() => {})} />
       </span>
     );
-  // Whether an NVIDIA RTX card renders (画面增强's RTX part says when not).
+  // Whether an NVIDIA RTX card renders (画面增强's RTX part says when not), and whether the card can't run XeSS 插帧 once that is installed.
   const [noRtx, setNoRtx] = useState(false);
+  const [noXess, setNoXess] = useState(false);
+  const xessInstalled = Boolean(extensions.find((e) => e.id === XESS_ID)?.installed);
   React.useEffect(() => {
     if (!desktopBridge.isDesktop()) return;
     let live = true;
     void desktopBridge
       .enhanceCaps()
-      .then((c) => live && setNoRtx(!c.nvidiaVsr))
+      .then((c) => {
+        if (!live) return;
+        setNoRtx(!c.nvidiaVsr);
+        setNoXess(Boolean(c.xessNoCard));
+      })
       .catch(() => {});
     return () => {
       live = false;
     };
-  }, []);
+  }, [xessInstalled]);
   const [dialog, setDialog] = useState<string | null>(null);
   // 卸载 asks first; the name stays while the question fades out.
   const [removing, setRemoving] = useState<string | null>(null);
@@ -1498,6 +1505,8 @@ const ExtensionList: React.FC<{ list: ExtensionItem[] }> = ({ list }) => {
                 <span style={bdj.ok ? undefined : { color: 'var(--warn)' }}>{bdj.ok ? extDescLabel(ext.id) : bdj.label}</span>
               ) : ext.id === NV_INTERP_ID && nvidia.st && !(nvidia.st.supported && nvidia.st.libraries) ? (
                 <span style={{ color: 'var(--warn)' }}>{tr(nvidia.st.supported ? 'settings.lab.nvidiaInterp.filesMissing' : 'settings.lab.nvidiaInterp.gpuBad')}</span>
+              ) : ext.id === XESS_ID && noXess ? (
+                <span style={{ color: 'var(--warn)' }}>{tr('settings.lab.ext.xessNoCard')}</span>
               ) : ext.outdated ? (
                 <span style={{ color: 'var(--warn)' }}>{tr('settings.lab.outdated')}</span>
               ) : (
@@ -1963,7 +1972,7 @@ export const SettingsView: React.FC = () => {
     }
   };
 
-  const filteredExtensions = useMemo(() => extensions.filter((e) => (extCategory === 'all' || e.category === extCategory) && !(notWindows() && e.id === NV_INTERP_ID)), [extensions, extCategory]);
+  const filteredExtensions = useMemo(() => extensions.filter((e) => (extCategory === 'all' || e.category === extCategory) && !(notWindows() && (e.id === NV_INTERP_ID || e.id === XESS_ID))), [extensions, extCategory]);
   const onReset = () => setResetSeq((n) => n + 1);
   const hasLooks = (plugins ?? []).some((p) => p.enabled && !p.broken && p.themes.length > 0);
 

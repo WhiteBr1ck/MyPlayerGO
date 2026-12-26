@@ -32,6 +32,10 @@ type EnhanceCaps struct {
 	AmdFRC bool `json:"amdFrc"`
 	// NvidiaInterp: NVIDIA AI 插帧 is installed and runs on this card.
 	NvidiaInterp bool `json:"nvidiaInterp"`
+	// XessInterp: XeSS 插帧 is installed and runs on this card; XessNoCard:
+	// it is installed and the card can't.
+	XessInterp bool `json:"xessInterp"`
+	XessNoCard bool `json:"xessNoCard"`
 	// HwNote says why the hardware features are off, when they are.
 	HwNote string `json:"hwNote"`
 	// Current is the setup in use.
@@ -100,6 +104,8 @@ func (a *AppAPI) EnhanceCaps() EnhanceCaps {
 		c.Current = a.mpv.EnhanceState()
 	}
 	c.NvidiaInterp = a.nvidiaInterpOn()
+	c.XessInterp = a.xessInterpOn()
+	c.XessNoCard = a.store != nil && mpv.XessInterpReady(a.store.DataDir) && !xessCard()
 	return c
 }
 
@@ -128,7 +134,7 @@ func (a *AppAPI) gatedEnhance(e mpv.Enhance) mpv.Enhance {
 	if !c.AmdFRC && e.Interp == "amd" {
 		e.Interp = "motion"
 	}
-	if e.Interp == "nvidia" && !a.nvidiaInterpOn() {
+	if e.Interp == "nvidia" && !a.nvidiaInterpOn() || e.Interp == "xess" && !a.xessInterpOn() {
 		e.Interp = ""
 	}
 	return gateEnhance(e, a.store.Snapshot().Extensions, a.store.DataDir)

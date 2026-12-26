@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MIT
-// What vsvfx.dll (the VapourSynth plugin, inside mpv) and vfg-worker.exe
-// (which alone loads NVIDIA's libraries) share: one section of memory, holding
-// this header and three frames, and two auto-reset events. All of them are
-// unnamed and reach the worker by inheritance, so no other process can open
-// them or take their names first.
+// What vsvfx.dll (the VapourSynth plugin, inside mpv) and its worker
+// (vfg-worker.exe with NVIDIA's libraries, xefg-worker.exe with Intel's)
+// share: one section of memory, holding this header and three frames, and two
+// auto-reset events. All of them are unnamed and reach the worker by
+// inheritance, so no other process can open them or take their names first.
 #pragma once
 
 #include <cstdint>
@@ -46,6 +46,10 @@ struct Header {
   uint32_t fullRange;
 
   char error[256];
+
+  // The card mpv draws on, as a LUID; 0 when it isn't known.
+  uint32_t adapterLow;
+  int32_t adapterHigh;
 };
 static_assert(sizeof(Header) <= kHeaderBytes, "the header outgrew its page");
 
@@ -83,6 +87,45 @@ inline bool lumaWeights(uint32_t matrix, float& kr, float& kb) {
     case 9: kr = 0.2627f; kb = 0.0593f; return true; // BT.2020
   }
   return false;
+}
+
+// The numbers of a conversion between YUV and RGB, in code values.
+struct ColorParams {
+  float yOff, yGain, yInv;
+  float cOff, cGain, cInv;
+  float maxVal;
+  float kr, kg, kb;
+  float mRV, mGU, mGV, mBU;
+  float uDenInv, vDenInv;
+};
+
+inline ColorParams makeColorParams(uint32_t bits, uint32_t matrix, bool fullRange) {
+  ColorParams p{};
+  const float scaleBits = static_cast<float>(1u << (bits > 8 ? (bits - 8) : 0));
+  p.maxVal = static_cast<float>((1u << bits) - 1u);
+  if (fullRange) {
+    p.yOff = 0.0f;
+    p.yGain = p.maxVal;
+    p.cOff = static_cast<float>(1u << (bits - 1));
+    p.cGain = p.maxVal;
+  } else {
+    p.yOff = 16.0f * scaleBits;
+    p.yGain = 219.0f * scaleBits;
+    p.cOff = 128.0f * scaleBits;
+    p.cGain = 224.0f * scaleBits;
+  }
+  p.yInv = 1.0f / p.yGain;
+  p.cInv = 1.0f / p.cGain;
+
+  lumaWeights(matrix, p.kr, p.kb);
+  p.kg = 1.0f - p.kr - p.kb;
+  p.mRV = 2.0f * (1.0f - p.kr);
+  p.mBU = 2.0f * (1.0f - p.kb);
+  p.mGU = -2.0f * p.kb * (1.0f - p.kb) / p.kg;
+  p.mGV = -2.0f * p.kr * (1.0f - p.kr) / p.kg;
+  p.uDenInv = 1.0f / (2.0f * (1.0f - p.kb));
+  p.vDenInv = 1.0f / (2.0f * (1.0f - p.kr));
+  return p;
 }
 
 } // namespace vfg

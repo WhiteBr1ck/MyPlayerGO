@@ -1239,6 +1239,8 @@ export interface MpvLiveSnapshot {
   discNotice?: string;
   /** A line to show once (seq tells two apart). */
   notice?: { seq: number; text: string };
+  /** Why the 插帧 chosen isn't at work: the card can't keep up with this film, too little memory is free, or it didn't start. */
+  interpOff?: 'slow' | 'memory' | 'failed';
   discPlaylist?: string;
   discTitles?: DiscTitleItem[];
   analysisMode: AnalysisMode;
@@ -1383,8 +1385,8 @@ export interface EnhanceSettings {
   nvidiaVsr: boolean;
   nvidiaHdr: boolean;
   intelVsr: boolean;
-  /** 插帧: off, mpv's own in step with the display, AMD's driver (twice the film's rate), or NVIDIA AI 插帧. */
-  interp: '' | 'motion' | 'amd' | 'nvidia';
+  /** 插帧: off, mpv's own in step with the display, AMD's driver or XeSS (twice the film's rate), or NVIDIA AI 插帧. */
+  interp: '' | 'motion' | 'amd' | 'xess' | 'nvidia';
   /** How many times the film's rate NVIDIA AI 插帧 makes (4: up to 1080p), and the least mpv's own does. */
   interpRate?: 2 | 4;
 }
@@ -1409,6 +1411,9 @@ export interface EnhanceCaps {
   amdFrc?: boolean;
   /** NVIDIA AI 插帧 is installed and runs on this card. */
   nvidiaInterp?: boolean;
+  /** XeSS 插帧 is installed and runs on this card; or it is installed and the card can't. */
+  xessInterp?: boolean;
+  xessNoCard?: boolean;
   intelVsr: boolean;
   /** Why the hardware features are off, when they are. */
   hwNote: string;

@@ -57,17 +57,28 @@ func NvidiaWorker(dataDir string) string {
 	return filepath.Join(NvidiaInterpDir(dataDir), nvidiaWorker)
 }
 
+var vapourDir = filepath.Join("Lib", "site-packages", "vapoursynth")
+
+// vapourFiles are what each of the two extensions brings to run the filter.
+var vapourFiles = []string{
+	"python.exe", "python3.dll", "vsvfx.dll",
+	filepath.Join(vapourDir, "vsscript.dll"), filepath.Join(vapourDir, "libvapoursynth.dll"), filepath.Join(vapourDir, "vapoursynth.pyd"),
+}
+
+// vsscriptPath is the VapourSynth mpv is given: it can have one only, and
+// either extension's runs both scripts. "" while neither is there.
 func vsscriptPath(dataDir string) string {
-	return filepath.Join(NvidiaInterpDir(dataDir), "Lib", "site-packages", "vapoursynth", "vsscript.dll")
+	for _, dir := range []string{NvidiaInterpDir(dataDir), XessInterpDir(dataDir)} {
+		if filesPresent(dir, vapourFiles) {
+			return filepath.Join(dir, vapourDir, "vsscript.dll")
+		}
+	}
+	return ""
 }
 
 // NvidiaInterpValid checks the extension's files.
 func NvidiaInterpValid(dir string) bool {
-	vs := filepath.Join("Lib", "site-packages", "vapoursynth")
-	return runtime.GOOS == "windows" && filesPresent(dir, []string{
-		"python.exe", "python3.dll", "vsvfx.dll", nvidiaWorker, "vfg.vpy",
-		filepath.Join(vs, "vsscript.dll"), filepath.Join(vs, "libvapoursynth.dll"), filepath.Join(vs, "vapoursynth.pyd"),
-	})
+	return runtime.GOOS == "windows" && filesPresent(dir, append([]string{nvidiaWorker, "vfg.vpy"}, vapourFiles...))
 }
 
 // CheckNvidiaVfx checks an unpacked package: its licences are there, and
@@ -131,9 +142,9 @@ func NvidiaInterpReady(dataDir string) bool {
 	return NvidiaInterpValid(NvidiaInterpDir(dataDir)) && NvidiaVfxReady(dataDir)
 }
 
-// nvidiaInterpEnv tells mpv where VapourSynth is. The extension may arrive
-// while mpv runs, so it is set whether or not it is there yet.
-func nvidiaInterpEnv(dataDir string, env []string) []string {
+// vapourEnv tells mpv where VapourSynth is. An extension may arrive while mpv
+// runs: without one yet, mpv is to look for it by name where it will be.
+func vapourEnv(dataDir string, env []string) []string {
 	vs := vsscriptPath(dataDir)
 	cur := os.Getenv("PATH")
 	for _, kv := range env {
@@ -141,8 +152,12 @@ func nvidiaInterpEnv(dataDir string, env []string) []string {
 			cur = v
 		}
 	}
+	cur = strings.TrimSuffix(cur, ";")
+	if vs == "" {
+		return []string{"VSSCRIPT_PATH=vsscript.dll", "PATH=" + filepath.Join(NvidiaInterpDir(dataDir), vapourDir) + ";" + filepath.Join(XessInterpDir(dataDir), vapourDir) + ";" + cur}
+	}
 	// Last in PATH: the C++ runtime beside it, for a Windows without one.
-	return []string{"VSSCRIPT_PATH=" + vs, "PATH=" + strings.TrimSuffix(cur, ";") + ";" + filepath.Dir(vs)}
+	return []string{"VSSCRIPT_PATH=" + vs, "PATH=" + cur + ";" + filepath.Dir(vs)}
 }
 
 // Sizes in pixels: 4x is for films up to 1080p, and above 4K there is none.
@@ -171,11 +186,19 @@ func nvidiaInterpRate(want, w, h int, fps, displayFps float64, dovi bool) int {
 	return 0
 }
 
-// nvidiaFilter is the filter for a rate. It is given frames in memory: the
-// one worker shares them with is not mpv's Direct3D device.
-func nvidiaFilter(dataDir string, rate int) string {
-	script := filepath.ToSlash(filepath.Join(NvidiaInterpDir(dataDir), "vfg.vpy"))
-	return fmt.Sprintf("@mpgnvfg:vapoursynth=file=%%%d%%%s:buffered-frames=4:concurrent-frames=2:user-data=%d", len(script), script, rate)
+// workerFilter is the filter for a mode ("nvidia:4", "xess:2"). It is given
+// frames in memory: the one worker shares them with is not mpv's Direct3D
+// device. attempt tells XeSS's that the user has chosen it anew: the filter
+// gives up on a worker that keeps failing.
+func workerFilter(dataDir, mode string, attempt int) string {
+	script, arg := filepath.Join(NvidiaInterpDir(dataDir), "vfg.vpy"), 2
+	if isXess(mode) {
+		script, arg = filepath.Join(XessInterpDir(dataDir), "xefg.vpy"), attempt
+	} else if mode == "nvidia:4" {
+		arg = 4
+	}
+	script = filepath.ToSlash(script)
+	return fmt.Sprintf("@mpgnvfg:vapoursynth=file=%%%d%%%s:buffered-frames=4:concurrent-frames=2:user-data=%d", len(script), script, arg)
 }
 
 func (c *Controller) hwdecSetting() string {
@@ -192,16 +215,4 @@ func copyHwdec(mode string) string {
 		return mode
 	}
 	return "d3d11va-copy"
-}
-
-// nvidiaInterpRuns says the worker is up. The filter shows the film's own
-// frames again without it, at the same doubled rate.
-func (c *Controller) nvidiaInterpRuns() bool {
-	c.mu.Lock()
-	pid := 0
-	if c.cmd != nil && c.cmd.Process != nil {
-		pid = c.cmd.Process.Pid
-	}
-	c.mu.Unlock()
-	return pid != 0 && winx.HasChild(pid, nvidiaWorker)
 }

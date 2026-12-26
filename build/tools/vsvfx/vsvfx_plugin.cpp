@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: MIT
-// vsvfx.dll: a VapourSynth filter that puts frames made by NVIDIA Video Frame
-// Generation between the clip's own. NVIDIA's libraries are never loaded here
-// (mpv's process): vfg-worker.exe has them, and frames travel through shared
-// memory. Whenever the worker isn't there (still loading, crashed, stuck) the
-// earlier frame is shown again instead, so playback never depends on it.
+// vsvfx.dll: a VapourSynth filter that puts frames made by a worker between
+// the clip's own: NVIDIA Video Frame Generation (vfg-worker.exe) or Intel XeSS
+// Frame Generation (xefg-worker.exe). Neither vendor's libraries are ever
+// loaded here (mpv's process); frames travel through shared memory. Whenever
+// the worker isn't there (still loading, crashed, stuck) the earlier frame is
+// shown again instead, so playback never depends on it.
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -19,18 +20,30 @@
 
 #include "include/vapoursynth/VSHelper4.h"
 #include "include/vapoursynth/VapourSynth4.h"
-#include "vfg_ipc.h"
+#include "vfg_client.h"
 
 namespace {
 
+using vfg::Worker;
+
 HMODULE gModule = nullptr;
 
-constexpr DWORD kStartLimitMs = 20000; // loading the model, first use
-constexpr DWORD kFrameLimitMs = 1000;  // one frame: past this the worker is stuck
-constexpr DWORD kKeepMs = 3000;        // how long an unused worker is kept
-constexpr int kMaxFailures = 3;        // per process; then no more are started
+constexpr DWORD kKeepMs = 3000; // how long an unused worker is kept
+constexpr int kMaxFailures = 3; // for one size of frames; then no more are started
 
 std::atomic<int> gFailures{0};
+
+// What was too much for one film may be fine for a smaller one, or once the
+// user asks for it again (attempt, a number the script passes on).
+void newAttempt(const vfg::Format& f, int64_t attempt) {
+  static std::mutex lock;
+  static vfg::Format last{};
+  static int64_t lastAttempt = 0;
+  const std::lock_guard<std::mutex> hold(lock);
+  if (!(last == f) || lastAttempt != attempt) gFailures = 0;
+  last = f;
+  lastAttempt = attempt;
+}
 
 std::wstring wide(const char* s) {
   const int n = MultiByteToWideChar(CP_UTF8, 0, s, -1, nullptr, 0);
@@ -39,150 +52,6 @@ std::wstring wide(const char* s) {
   MultiByteToWideChar(CP_UTF8, 0, s, -1, out.data(), n);
   return out;
 }
-
-void closeHandle(HANDLE& h) {
-  if (h) CloseHandle(h);
-  h = nullptr;
-}
-
-/* ---------- The worker ---------- */
-
-// Worker is one vfg-worker.exe, for one frame format. Its job ends it with
-// this object, and with mpv however mpv ends.
-class Worker {
- public:
-  enum State { kStarting, kReady, kFailed };
-
-  const std::wstring exe, vfxDir;
-  const vfg::Format format;
-  const vfg::Layout layout;
-
-  Worker(std::wstring e, std::wstring v, const vfg::Format& f)
-      : exe(std::move(e)), vfxDir(std::move(v)), format(f), layout(f) {
-    if (!start()) state_ = kFailed;
-  }
-
-  ~Worker() {
-    if (process_) {
-      TerminateJobObject(job_, 0);
-      WaitForSingleObject(process_, 1000);
-    }
-    if (base_) UnmapViewOfFile(base_);
-    closeHandle(process_);
-    closeHandle(job_);
-    closeHandle(section_);
-    closeHandle(request_);
-    closeHandle(reply_);
-  }
-
-  Worker(const Worker&) = delete;
-  Worker& operator=(const Worker&) = delete;
-
-  uint8_t* base() const { return base_; }
-  vfg::Header& header() const { return *reinterpret_cast<vfg::Header*>(base_); }
-
-  // Asks without waiting whether the start is through.
-  State state() {
-    if (state_ == kStarting) {
-      if (finished(0)) {
-        state_ = kReady;
-      } else if (exited() || header().status != 0 || GetTickCount64() - began_ > kStartLimitMs) {
-        state_ = kFailed;
-      }
-    } else if (state_ == kReady && exited()) {
-      state_ = kFailed;
-    }
-    return state_;
-  }
-
-  bool generate() {
-    header().command = vfg::kGenerate;
-    header().status = -1;
-    SetEvent(request_);
-    if (finished(kFrameLimitMs)) return true;
-    state_ = kFailed;
-    return false;
-  }
-
-  std::string error() const {
-    if (!base_) return "could not start";
-    const char* e = header().error;
-    return std::string(e, strnlen(e, sizeof(header().error)));
-  }
-
- private:
-  State state_ = kStarting;
-  HANDLE job_ = nullptr, process_ = nullptr, section_ = nullptr, request_ = nullptr, reply_ = nullptr;
-  uint8_t* base_ = nullptr;
-  ULONGLONG began_ = 0;
-
-  bool exited() const { return WaitForSingleObject(process_, 0) == WAIT_OBJECT_0; }
-
-  bool finished(DWORD wait) {
-    HANDLE both[] = {reply_, process_};
-    return WaitForMultipleObjects(2, both, FALSE, wait) == WAIT_OBJECT_0 && header().status == 0;
-  }
-
-  bool start() {
-    job_ = CreateJobObjectW(nullptr, nullptr);
-    request_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    reply_ = CreateEventW(nullptr, FALSE, FALSE, nullptr);
-    section_ = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE,
-                                  static_cast<DWORD>(layout.total >> 32), static_cast<DWORD>(layout.total), nullptr);
-    if (!job_ || !request_ || !reply_ || !section_) return false;
-    base_ = static_cast<uint8_t*>(MapViewOfFile(section_, FILE_MAP_ALL_ACCESS, 0, 0, 0));
-    if (!base_) return false;
-
-    JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
-    limits.BasicLimitInformation.LimitFlags =
-        JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_DIE_ON_UNHANDLED_EXCEPTION;
-    if (!SetInformationJobObject(job_, JobObjectExtendedLimitInformation, &limits, sizeof(limits))) return false;
-
-    header().magic = vfg::kMagic;
-    header().format = format;
-    header().command = vfg::kInit;
-    if (!spawn()) return false;
-    began_ = GetTickCount64();
-    SetEvent(request_);
-    return true;
-  }
-
-  // Starts the process with just these three handles, in the job before it
-  // runs its first instruction.
-  bool spawn() {
-    HANDLE give[] = {section_, request_, reply_};
-    SIZE_T size = 0;
-    InitializeProcThreadAttributeList(nullptr, 1, 0, &size);
-    std::vector<uint8_t> room(size);
-    auto* list = reinterpret_cast<LPPROC_THREAD_ATTRIBUTE_LIST>(room.data());
-    if (!InitializeProcThreadAttributeList(list, 1, 0, &size)) return false;
-
-    std::wstring line = L"\"" + exe + L"\"";
-    for (HANDLE h : give) {
-      SetHandleInformation(h, HANDLE_FLAG_INHERIT, HANDLE_FLAG_INHERIT);
-      line += L" " + std::to_wstring(reinterpret_cast<uintptr_t>(h));
-    }
-    line += L" \"" + vfxDir + L"\"";
-
-    STARTUPINFOEXW si{};
-    si.StartupInfo.cb = sizeof(si);
-    si.lpAttributeList = list;
-    PROCESS_INFORMATION pi{};
-    const bool ok =
-        UpdateProcThreadAttribute(list, 0, PROC_THREAD_ATTRIBUTE_HANDLE_LIST, give, sizeof(give), nullptr, nullptr) &&
-        CreateProcessW(exe.c_str(), line.data(), nullptr, nullptr, TRUE,
-                       CREATE_SUSPENDED | EXTENDED_STARTUPINFO_PRESENT, nullptr, nullptr, &si.StartupInfo, &pi);
-    for (HANDLE h : give) SetHandleInformation(h, HANDLE_FLAG_INHERIT, 0);
-    DeleteProcThreadAttributeList(list);
-    if (!ok) return false;
-
-    process_ = pi.hProcess;
-    const bool runs = AssignProcessToJobObject(job_, process_) && ResumeThread(pi.hThread) != DWORD(-1);
-    if (!runs) TerminateProcess(process_, 1);
-    CloseHandle(pi.hThread);
-    return runs;
-  }
-};
 
 /* ---------- Keeping it over a seek ---------- */
 
@@ -407,6 +276,8 @@ void VS_CC createFilter(const VSMap* in, VSMap* out, void*, VSCore* core, const 
   d->vi.numFrames = d->sourceFrames > INT_MAX / d->multi ? INT_MAX : d->sourceFrames * d->multi;
   if (d->vi.fpsNum > 0 && d->vi.fpsDen > 0) vsh::muldivRational(&d->vi.fpsNum, &d->vi.fpsDen, d->multi, 1);
 
+  int noAttempt = 0;
+  newAttempt(d->format, vs->mapGetInt(in, "attempt", 0, &noAttempt));
   if (gFailures < kMaxFailures) d->worker = takeWorker(d->exe, d->vfxDir, d->format);
 
   VSFilterDependency deps[] = {{d->node, rpGeneral}};
@@ -430,8 +301,8 @@ VS_EXTERNAL_API(void) VapourSynthPluginInit2(VSPlugin* plugin, const VSPLUGINAPI
   HMODULE pinned;
   GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
                      reinterpret_cast<LPCWSTR>(gModule), &pinned);
-  api->configPlugin("com.myplayergo.vsvfx", "vsvfx", "NVIDIA Video Frame Generation in a process of its own",
+  api->configPlugin("com.myplayergo.vsvfx", "vsvfx", "AI frame generation in a process of its own",
                     VS_MAKE_VERSION(1, 0), VAPOURSYNTH_API_VERSION, 0, plugin);
-  api->registerFunction("Interpolate", "clip:vnode;multi:int;worker:data;vfx_dir:data;fps:float:opt;", "clip:vnode;",
+  api->registerFunction("Interpolate", "clip:vnode;multi:int;worker:data;vfx_dir:data;fps:float:opt;attempt:int:opt;", "clip:vnode;",
                         createFilter, nullptr, plugin);
 }

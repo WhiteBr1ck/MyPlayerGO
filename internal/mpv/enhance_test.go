@@ -215,7 +215,7 @@ func TestInterp(t *testing.T) {
 	step := func(in string, pass bool) string {
 		sent = nil
 		if interpChanges(r, in, pass) {
-			if ctl.applyInterp(call, r.interp, in, pass, func() float64 { return 239.76 }) {
+			if ctl.applyInterp(call, r.interp, in, 0, pass, func() float64 { return 239.76 }) {
 				r.interp, r.passed = in, pass
 			} else {
 				r.interp, r.interpBad = "", in
@@ -312,18 +312,34 @@ func TestNvidiaInterpRate(t *testing.T) {
 	}
 }
 
-func TestNvidiaInterpEnv(t *testing.T) {
-	env := mergeEnv([]string{"Path=C:\\java", "A=1"}, nvidiaInterpEnv("D:\\data", []string{"Path=C:\\java", "A=1"}))
-	n := 0
-	for _, kv := range env {
-		if k, v, _ := strings.Cut(kv, "="); strings.EqualFold(k, "PATH") {
-			n++
-			if !strings.HasPrefix(v, "C:\\java;") || !strings.HasSuffix(v, "vapoursynth") {
+// One PATH, with what was in it; VapourSynth by its place once an extension
+// is there, by name until then.
+func TestVapourEnv(t *testing.T) {
+	root := t.TempDir()
+	check := func(vs, path string) {
+		t.Helper()
+		was := []string{"Path=C:\\java", "A=1"}
+		n := 0
+		for _, kv := range mergeEnv(was, vapourEnv(root, was)) {
+			k, v, _ := strings.Cut(kv, "=")
+			if strings.EqualFold(k, "PATH") {
+				if n++; v != path {
+					t.Error(kv)
+				}
+			} else if k == "VSSCRIPT_PATH" && v != vs {
 				t.Error(kv)
 			}
 		}
+		if n != 1 {
+			t.Error(n, "PATHs")
+		}
 	}
-	if n != 1 {
-		t.Error(env)
+	nv, xe := filepath.Join(NvidiaInterpDir(root), vapourDir), filepath.Join(XessInterpDir(root), vapourDir)
+	check("vsscript.dll", nv+";"+xe+";C:\\java")
+	for _, n := range vapourFiles {
+		p := filepath.Join(XessInterpDir(root), n)
+		_ = os.MkdirAll(filepath.Dir(p), 0o755)
+		_ = os.WriteFile(p, []byte("x"), 0o644)
 	}
+	check(filepath.Join(xe, "vsscript.dll"), "C:\\java;"+xe)
 }

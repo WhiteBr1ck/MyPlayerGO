@@ -161,43 +161,8 @@ struct VfxApi {
   }
 };
 
-struct ColorParams {
-  float yOff, yGain, yInv;
-  float cOff, cGain, cInv;
-  float maxVal;
-  float kr, kg, kb;
-  float mRV, mGU, mGV, mBU;
-  float uDenInv, vDenInv;
-};
-
-ColorParams makeColorParams(uint32_t bits, uint32_t matrix, bool fullRange) {
-  ColorParams p{};
-  const float scaleBits = static_cast<float>(1u << (bits > 8 ? (bits - 8) : 0));
-  p.maxVal = static_cast<float>((1u << bits) - 1u);
-  if (fullRange) {
-    p.yOff = 0.0f;
-    p.yGain = p.maxVal;
-    p.cOff = static_cast<float>(1u << (bits - 1));
-    p.cGain = p.maxVal;
-  } else {
-    p.yOff = 16.0f * scaleBits;
-    p.yGain = 219.0f * scaleBits;
-    p.cOff = 128.0f * scaleBits;
-    p.cGain = 224.0f * scaleBits;
-  }
-  p.yInv = 1.0f / p.yGain;
-  p.cInv = 1.0f / p.cGain;
-
-  vfg::lumaWeights(matrix, p.kr, p.kb);
-  p.kg = 1.0f - p.kr - p.kb;
-  p.mRV = 2.0f * (1.0f - p.kr);
-  p.mBU = 2.0f * (1.0f - p.kb);
-  p.mGU = -2.0f * p.kb * (1.0f - p.kb) / p.kg;
-  p.mGV = -2.0f * p.kr * (1.0f - p.kr) / p.kg;
-  p.uDenInv = 1.0f / (2.0f * (1.0f - p.kb));
-  p.vDenInv = 1.0f / (2.0f * (1.0f - p.kr));
-  return p;
-}
+using vfg::ColorParams;
+using vfg::makeColorParams;
 
 // The class's own constructor and destructor call into NVIDIA's library,
 // which isn't linked: plain memory for NvCVImage_Init to fill.

@@ -18,7 +18,7 @@ foreach ($dir in $Headers.Keys) {
     $from, $names = $Headers[$dir]
     foreach ($n in $names) {
         if (Test-Path -LiteralPath "$to\$n") { continue }
-        curl.exe -fsSL "$from/$n" -o "$to\$n"
+        curl.exe -fsSL --retry 5 "$from/$n" -o "$to\$n"
         if ($LASTEXITCODE -ne 0) { throw "download failed: $from/$n" }
     }
 }

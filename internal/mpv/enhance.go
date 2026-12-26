@@ -60,8 +60,9 @@ type Enhance struct {
 	IntelVSR  bool `json:"intelVsr"`
 	// Interp makes frames between the film's own: "" (off), "motion"
 	// (mpv's motion-compensated interpolation in step with the display, any
-	// GPU), "amd" (AMD's driver, twice the film's rate) or "nvidia" (NVIDIA
-	// Video Frame Generation, RTX 40 and 50; nvidia_vfg.go).
+	// GPU), "amd" (AMD's driver, twice the film's rate), "nvidia" (NVIDIA
+	// Video Frame Generation, RTX 40 and 50; nvidia_vfg.go) or "xess"
+	// (Intel's, twice the film's rate, most cards; xess_fg.go).
 	Interp string `json:"interp"`
 	// InterpRate is how many times the film's rate "nvidia" makes, and the
 	// least "motion" does (motionMode): 2 or 4.
@@ -104,7 +105,7 @@ func (e Enhance) Normalized() Enhance {
 	if e.NvidiaVSR {
 		e.IntelVSR = false
 	}
-	if e.Interp != "motion" && e.Interp != "amd" && e.Interp != "nvidia" {
+	if e.Interp != "motion" && e.Interp != "amd" && e.Interp != "nvidia" && e.Interp != "xess" {
 		e.Interp = ""
 	}
 	if e.Interp != "nvidia" && e.Interp != "motion" {
@@ -406,7 +407,7 @@ func vppFilter(e Enhance, scale float64, sdrOnHDR bool) string {
 
 // interpMode is the interpolation for a film: AMD's drops Dolby Vision's
 // metadata, and doubles a rate that is high already for nothing. NVIDIA's
-// comes with its rate ("nvidia:2").
+// comes with its rate ("nvidia:2"), XeSS keeps to the same limits.
 func interpMode(e Enhance, dovi bool, fps, displayFps float64, hz, videoW, videoH int) string {
 	switch e.Interp {
 	case "motion":
@@ -421,6 +422,11 @@ func interpMode(e Enhance, dovi bool, fps, displayFps float64, hz, videoW, video
 			return fmt.Sprintf("nvidia:%d", r)
 		}
 		return ""
+	case "xess":
+		if nvidiaInterpRate(2, videoW, videoH, fps, displayFps, dovi) == 0 {
+			return ""
+		}
+		return "xess:2"
 	}
 	return e.Interp
 }
@@ -468,9 +474,8 @@ const frcFilter = "@mpgfrc:amf_frc=mv-search=performance"
 // display needs mpv's display-synced timing, which nudges the audio's
 // speed; bitstreamed audio can't be, so the video gives way then.
 // displayHz is the display's exact rate, asked once no override hides it.
-func (c *Controller) applyInterp(call func(...any) error, from, to string, passthrough bool, displayHz func() float64) bool {
-	fromNv := strings.HasPrefix(from, "nvidia:")
-	toNv := strings.HasPrefix(to, "nvidia:")
+func (c *Controller) applyInterp(call func(...any) error, from, to string, attempt int, passthrough bool, displayHz func() float64) bool {
+	fromWorker, toWorker := madeByWorker(from), madeByWorker(to)
 	switch {
 	case isMotion(from):
 		if motionEvery(from) > 1 {
@@ -483,9 +488,9 @@ func (c *Controller) applyInterp(call func(...any) error, from, to string, passt
 		}
 	case from == "amd":
 		_ = call("vf", "remove", "@mpgfrc")
-	case fromNv:
+	case fromWorker:
 		_ = call("vf", "remove", "@mpgnvfg")
-		if !toNv {
+		if !toWorker {
 			_ = call("set_property", "hwdec", c.hwdecSetting())
 		}
 	}
@@ -510,17 +515,13 @@ func (c *Controller) applyInterp(call func(...any) error, from, to string, passt
 		}
 	case to == "amd":
 		return call("vf", "add", frcFilter) == nil
-	case toNv:
-		rate := 2
-		if to == "nvidia:4" {
-			rate = 4
-		}
-		if !fromNv {
+	case toWorker:
+		if !fromWorker {
 			_ = call("set_property", "hwdec", copyHwdec(c.hwdecSetting()))
 		}
 		// First in the chain: RTX VSR and RTX HDR get its frames, at the
 		// film's own size.
-		if call("vf", "pre", nvidiaFilter(c.dataDir(), rate)) != nil {
+		if call("vf", "pre", workerFilter(c.dataDir(), to, attempt)) != nil {
 			_ = call("set_property", "hwdec", c.hwdecSetting())
 			return false
 		}
@@ -554,7 +555,12 @@ type enhRun struct {
 	interp    string
 	passed    bool
 	interpBad string
-	watching  bool
+	// late watches XeSS in place, off is why it isn't although chosen;
+	// attempt counts the choices.
+	late     lateWatch
+	off      xessOff
+	attempt  int
+	watching bool
 }
 
 var enhRuns sync.Map // *Controller → *enhRun
@@ -565,7 +571,7 @@ func (c *Controller) enhRun() *enhRun {
 }
 
 // interpNow is the interpolation mpv has now ("motion", "motion:4@240", "amd",
-// "nvidia:2", "").
+// "nvidia:2", "xess:2", "").
 func (c *Controller) interpNow() string {
 	v, ok := enhRuns.Load(c)
 	if !ok {
@@ -591,6 +597,9 @@ func (c *Controller) ApplyEnhance(e Enhance) error {
 	e = e.Normalized()
 	r := c.enhRun()
 	r.mu.Lock()
+	if e.Interp != r.want.Interp {
+		r.off, r.attempt = xessOff{}, r.attempt+1 // chosen anew: tried again
+	}
 	r.want = e
 	r.mu.Unlock()
 	var err error
@@ -725,28 +734,34 @@ func (c *Controller) syncEnhance(r *enhRun, force bool) bool {
 		}
 		hz := 0
 		switch r.want.Interp {
-		case "nvidia":
+		case "nvidia", "xess":
 			displayFps = displayHz()
 		case "motion":
 			hz = winx.WindowRefresh(wid)
 		}
-		if r.want.Interp == "nvidia" || r.want.Interp == "motion" {
+		if r.want.Interp != "" && r.want.Interp != "amd" {
 			// Played faster, more frames a second come out.
 			if raw, err := cc.call(time.Second, "get_property", "speed"); err == nil {
 				fps *= max(1, rawFloat(raw))
 			}
 		}
-		if r.want.Interp != "nvidia" || (videoW > 0 && videoH > 0) {
+		if r.want.Interp != "nvidia" && r.want.Interp != "xess" || (videoW > 0 && videoH > 0) {
 			in := interpMode(r.want, dovi, fps, displayFps, hz, videoW, int(videoH))
-			if strings.HasPrefix(in, "nvidia:") && !NvidiaInterpReady(c.dataDir()) {
+			if madeByWorker(in) && !workerReady(c.dataDir(), in) {
 				in = ""
 			}
+			why := ""
+			if isXess(in) {
+				in, why = c.watchXess(r, cc, in, float64(videoW)*videoH, fps)
+			}
+			c.setInterpOff(why)
 			if force {
 				r.interpBad = ""
 			}
 			if interpChanges(r, in, passthrough) {
-				if c.applyInterp(call, r.interp, in, passthrough, displayHz) {
+				if c.applyInterp(call, r.interp, in, r.attempt, passthrough, displayHz) {
 					r.interp, r.passed = in, passthrough
+					r.late = lateWatch{}
 				} else {
 					r.interp, r.interpBad = "", in
 				}

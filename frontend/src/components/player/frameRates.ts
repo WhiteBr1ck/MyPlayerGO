@@ -1,6 +1,6 @@
 /**
  * Frame rates around interpolation, from mpv's statistics (MpvStats): what
- * the film gives, and what reaches the display. "amd" and "nvidia" make
+ * the film gives, and what reaches the display. "amd", "xess" and "nvidia" make
  * frames in the filter chain, "motion" draws them in step with the display
  * (one every mpg-interp-every refreshes, and display-fps is then the rate
  * they are made at).
@@ -9,12 +9,12 @@ export type Stats = Record<string, unknown>;
 
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 
-export type Interp = '' | 'motion' | 'amd' | 'nvidia';
+export type Interp = '' | 'motion' | 'amd' | 'xess' | 'nvidia';
 
 /** The interpolation mpv has in place now. */
 export function interpOf(s: Stats): Interp {
   const v = s['mpg-interp'];
-  return v === 'motion' || v === 'amd' || v === 'nvidia' ? v : '';
+  return v === 'motion' || v === 'amd' || v === 'xess' || v === 'nvidia' ? v : '';
 }
 
 export function sourceFps(s: Stats): number {
@@ -31,6 +31,7 @@ export function interpolatedFps(s: Stats): number {
   switch (interpOf(s)) {
     case 'amd':
       return filtered(s, speed);
+    case 'xess':
     case 'nvidia':
       // Without its worker the filter only repeats the film's frames.
       return s['mpg-interp-runs'] === true ? filtered(s, speed) : 0;

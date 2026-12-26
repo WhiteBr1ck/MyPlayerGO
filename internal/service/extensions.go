@@ -185,6 +185,14 @@ var extSources = map[string]extSource{
 		More:      []func(root string) string{mpv.NvidiaVfxDir},
 		Program:   mpv.NvidiaWorker,
 	},
+	extXessInterp: {
+		ID:        extXessInterp,
+		Version:   "1.0",
+		Dir:       mpv.XessInterpDir,
+		Installed: mpv.XessInterpReady,
+		Valid:     mpv.XessInterpValid,
+		Program:   mpv.XessWorker,
+	},
 	extDrives: {
 		ID:        extDrives,
 		Version:   "1.0",
@@ -720,8 +728,15 @@ func gateEnhance(e mpv.Enhance, exts []store.ExtensionItem, root string) mpv.Enh
 	if !f.HdrToSdr {
 		e.HdrCurve, e.HdrContrast, e.HdrHighlights, e.HdrSaturation = "", 0, "", 0
 	}
-	// NVIDIA AI 插帧 is an extension of its own.
-	if e.Interp == "nvidia" && !extOn(exts, extNvidiaInterp) || e.Interp != "nvidia" && !f.Interp {
+	// NVIDIA AI 插帧 and XeSS 插帧 are extensions of their own.
+	allowed := f.Interp
+	switch e.Interp {
+	case "nvidia":
+		allowed = extOn(exts, extNvidiaInterp)
+	case "xess":
+		allowed = extOn(exts, extXessInterp)
+	}
+	if !allowed {
 		e.Interp = ""
 		e.InterpRate = 0
 	}

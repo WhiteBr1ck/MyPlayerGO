@@ -173,3 +173,27 @@ func TestNvidiaVfxInstall(t *testing.T) {
 		t.Error("launch left", f)
 	}
 }
+
+// XeSS 插帧 goes by its own entry and needs a card that can run it.
+func TestXessGate(t *testing.T) {
+	a := newTestAPI(t)
+	old := xessCard
+	defer func() { xessCard = old }()
+	xessCard = func() bool { t.Error("the card was asked without the extension"); return true }
+	if a.xessInterpOn() || a.EnhanceCaps().XessInterp {
+		t.Fatal("on without the extension")
+	}
+	exts := a.store.Snapshot().Extensions
+	want := mpv.Enhance{Interp: "xess"}
+	if g := gateEnhance(want, exts, a.store.DataDir); g.Interp != "" {
+		t.Fatalf("%+v", g)
+	}
+	for i := range exts {
+		if exts[i].ID == extXessInterp {
+			exts[i].Installed, exts[i].Enabled = true, true
+		}
+	}
+	if g := gateEnhance(want, exts, a.store.DataDir); g.Interp != "xess" {
+		t.Fatalf("%+v", g)
+	}
+}

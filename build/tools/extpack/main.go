@@ -2,7 +2,7 @@
 // extensions.json, the assets of the "extensions" release
 // (scripts/build-extensions.ps1 runs it; see scripts/README.md).
 //
-//	go run ./build/tools/extpack -out dist/extensions -bdj <runtime folder> -nvidia <folder> -cloud <folder> [-anime4k <folder>|download] [-only ext-bdj-menu] [-v ext-bdj-menu=1.5.2] [-min-app 0.0.1]
+//	go run ./build/tools/extpack -out dist/extensions -bdj <runtime folder> -nvidia <folder> -xess <folder> -cloud <folder> [-anime4k <folder>|download] [-only ext-bdj-menu] [-v ext-bdj-menu=1.5.2] [-min-app 0.0.1]
 //
 // A zip holds what goes into <data>\extensions\<dir>: the BD-J runtime
 // folder as it is (libbluray's jars and jre\); 画面增强's Anime4K shaders
@@ -48,6 +48,7 @@ func (m *multi) Set(v string) error { *m = append(*m, v); return nil }
 func main() {
 	out := flag.String("out", filepath.Join("dist", "extensions"), "output folder")
 	bdj := flag.String("bdj", "", "the BD-J runtime folder (libbluray-j2se-*.jar and jre\\)")
+	xess := flag.String("xess", "", "XeSS 插帧's folder (scripts/build-xess-interp.ps1)")
 	nvidia := flag.String("nvidia", "", "NVIDIA AI 插帧's folder (scripts/build-nvidia-interp.ps1)")
 	cloud := flag.String("cloud", "", "网盘's folder, with one for each platform in it (scripts/build-cloud-drives.ps1)")
 	lapse := flag.String("lapse", "", "字幕自动对轴's folder, with one for each platform in it (scripts/build-subtitle-sync.ps1)")
@@ -60,13 +61,13 @@ func main() {
 	flag.Var(&versions, "v", "id=version, to publish a package version other than the app's (repeatable)")
 	flag.Parse()
 
-	if err := run(*out, *bdj, *nvidia, *cloud, *lapse, *voice, *a4k, *only, *minApp, strings.TrimSpace(*platform), versions); err != nil {
+	if err := run(*out, *bdj, *nvidia, *xess, *cloud, *lapse, *voice, *a4k, *only, *minApp, strings.TrimSpace(*platform), versions); err != nil {
 		fmt.Fprintln(os.Stderr, "extpack:", err)
 		os.Exit(1)
 	}
 }
 
-func run(out, bdj, nvidia, cloud, lapse, voice, a4k, only, minApp, platform string, versions []string) error {
+func run(out, bdj, nvidia, xess, cloud, lapse, voice, a4k, only, minApp, platform string, versions []string) error {
 	ver := map[string]string{}
 	for _, v := range versions {
 		id, n, ok := strings.Cut(v, "=")
@@ -111,10 +112,10 @@ func run(out, bdj, nvidia, cloud, lapse, voice, a4k, only, minApp, platform stri
 				plat = extcat.CurrentPlatform()
 			}
 		}
-		if p.ID == "ext-nvidia-interp" && plat != "" && plat != extcat.DefaultWindowsPlatform {
+		if (p.ID == "ext-nvidia-interp" || p.ID == "ext-xess-interp") && plat != "" && plat != extcat.DefaultWindowsPlatform {
 			continue // Windows only
 		}
-		files, err := sources(p, bdj, nvidia, cloud, lapse, voice, a4k, plat)
+		files, err := sources(p, bdj, nvidia, xess, cloud, lapse, voice, a4k, plat)
 		if err != nil {
 			return fmt.Errorf("%s: %w", p.ID, err)
 		}
@@ -161,7 +162,7 @@ type file struct {
 	data []byte
 }
 
-func sources(p extcat.Package, bdj, nvidia, cloud, lapse, voice, a4k, platform string) ([]file, error) {
+func sources(p extcat.Package, bdj, nvidia, xess, cloud, lapse, voice, a4k, platform string) ([]file, error) {
 	switch p.ID {
 	case subsync.ID:
 		if platform == "" {
@@ -217,6 +218,12 @@ func sources(p extcat.Package, bdj, nvidia, cloud, lapse, voice, a4k, platform s
 			return nil, errors.New("-nvidia: run scripts/build-nvidia-interp.ps1 first")
 		}
 		return walk(nvidia)
+	}
+	if p.ID == "ext-xess-interp" {
+		if !mpv.XessInterpValid(xess) {
+			return nil, errors.New("-xess: run scripts/build-xess-interp.ps1 first")
+		}
+		return walk(xess)
 	}
 	if p.ID == "ext-cloud-drives" {
 		if platform == "" {

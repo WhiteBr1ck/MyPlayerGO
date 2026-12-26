@@ -757,6 +757,7 @@ func DefaultState() State {
 			},
 			EnhanceExtension(),
 			NvidiaInterpExtension(),
+			XessInterpExtension(),
 			CloudDrivesExtension(),
 			SubSyncExtension(),
 			SpeechExtension(),
@@ -866,7 +867,13 @@ func DefaultState() State {
 //	18: 网盘 joins them; HDR 分析 has a switch, on for everybody.
 //	19: 字幕自动对轴 joins them.
 //	20: 实时生成字幕 joins them.
-const currentSchema = 20
+//	21: XeSS 插帧 joins them.
+const currentSchema = 21
+
+// XessInterpExtension is XeSS 插帧's entry.
+func XessInterpExtension() ExtensionItem {
+	return ExtensionItem{ID: "ext-xess-interp", Name: "XeSS 插帧", Category: "quality", Version: "1.0", Author: "Intel XeSS / VapourSynth", Enabled: true, Kind: "download"}
+}
 
 // SpeechExtension is 实时生成字幕's entry.
 func SpeechExtension() ExtensionItem {
@@ -1122,6 +1129,9 @@ func migrateState(st *State) {
 	}
 	if st.SchemaVersion < 20 && !slices.ContainsFunc(st.Extensions, func(e ExtensionItem) bool { return e.ID == "ext-speech-subtitles" }) {
 		st.Extensions = append(st.Extensions, SpeechExtension())
+	}
+	if st.SchemaVersion < 21 && !slices.ContainsFunc(st.Extensions, func(e ExtensionItem) bool { return e.ID == "ext-xess-interp" }) {
+		st.Extensions = append(st.Extensions, XessInterpExtension())
 	}
 	st.SchemaVersion = currentSchema
 }
