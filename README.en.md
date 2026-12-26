@@ -320,6 +320,7 @@ The full guides are in the **[documentation](https://myplayergo.whitebr1ck.com/e
 **Improvements & Fixes**
 - **Thunder / PikPak** When signing in asks for verification, a window opens to complete it
 - **Playback** Fixed PCs without vulkan-1.dll that could not play any video (Windows)
+- **NVIDIA AI interpolation** Fixed flicker on overexposed whites (extension 1.1)
 - **Stability** Fixed a possible cause of a stuck window; a window that stops answering leaves hang.log in the data folder
 
 ---
