@@ -1239,8 +1239,8 @@ export interface MpvLiveSnapshot {
   discNotice?: string;
   /** A line to show once (seq tells two apart). */
   notice?: { seq: number; text: string };
-  /** Why the 插帧 chosen isn't at work: the card can't keep up with this film, too little memory is free, or it didn't start. */
-  interpOff?: 'slow' | 'memory' | 'failed';
+  /** Why the 插帧 chosen isn't at work: its program gave up, too little memory is free, or it didn't start. */
+  interpOff?: 'stopped' | 'memory' | 'failed';
   discPlaylist?: string;
   discTitles?: DiscTitleItem[];
   analysisMode: AnalysisMode;

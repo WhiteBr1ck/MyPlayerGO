@@ -88,7 +88,7 @@ var zhTW = map[string]string{
 	"mpv.err.noPreview":       "沒有可預覽的畫面",
 	"mpv.err.notRunning":      "播放器未執行",
 	"mpv.err.badDiscNav":      "不支援的藍光導覽操作：%s",
-	"mpv.interp.xessSlow":     "顯示卡跟不上，已關閉 XeSS 影格插補",
+	"mpv.interp.xessStopped":  "XeSS 影格插補停止運作，已關閉",
 	"mpv.interp.xessMemory":   "剩餘記憶體不足，沒有開啟 XeSS 影格插補",
 	"mpv.interp.xessFailed":   "XeSS 影格插補無法啟動，已關閉",
 	"mpv.err.anime4kMissing":  "Anime4K 未安裝",

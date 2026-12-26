@@ -88,7 +88,7 @@ var enUS = map[string]string{
 	"mpv.err.noPreview":       "No preview frame available",
 	"mpv.err.notRunning":      "Player is not running",
 	"mpv.err.badDiscNav":      "Unsupported Blu-ray navigation action: %s",
-	"mpv.interp.xessSlow":     "The GPU can't keep up: XeSS interpolation is off",
+	"mpv.interp.xessStopped":  "XeSS interpolation stopped working and is off",
 	"mpv.interp.xessMemory":   "Too little free memory: XeSS interpolation is off",
 	"mpv.interp.xessFailed":   "XeSS interpolation couldn't start and is off",
 	"mpv.err.anime4kMissing":  "Anime4K is not installed",

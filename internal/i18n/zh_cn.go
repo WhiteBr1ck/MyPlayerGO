@@ -88,7 +88,7 @@ var zhCN = map[string]string{
 	"mpv.err.noPreview":       "没有可预览的画面",
 	"mpv.err.notRunning":      "播放器未运行",
 	"mpv.err.badDiscNav":      "不支持的蓝光导航操作：%s",
-	"mpv.interp.xessSlow":     "显卡跟不上，已关闭 XeSS 插帧",
+	"mpv.interp.xessStopped":  "XeSS 插帧停止工作，已关闭",
 	"mpv.interp.xessMemory":   "剩余内存不够，没有开启 XeSS 插帧",
 	"mpv.interp.xessFailed":   "XeSS 插帧没能启动，已关闭",
 	"mpv.err.anime4kMissing":  "Anime4K 未安装",

@@ -1788,7 +1788,7 @@ export const enUS = {
       interpXessHint: 'AI makes the in-between frames: twice the film\'s rate, up to the display\'s; 4K needs a strong GPU',
       interpXessNoDovi: 'XeSS can\'t interpolate Dolby Vision films; choose Any GPU',
       interpXessNoDoviOnly: 'XeSS can\'t interpolate Dolby Vision films',
-      interpXessSlow: 'The GPU can\'t keep up with this film, so XeSS is off; choose it again to retry',
+      interpXessStopped: 'XeSS stopped working; choose it again to retry',
       interpXessMemory: 'Too little memory is free, so XeSS is off; close some programs and choose it again',
       interpXessFailed: 'XeSS couldn\'t start; choose it again to retry',
       sdrExpand: 'Expand SDR to HDR',

@@ -187,7 +187,7 @@
 | Live Subtitles | Interaction | ~200 MB | Writes subtitles from the dialogue in Mandarin, Cantonese, English, Japanese and Korean, on this computer (powered by SenseVoice); translates them together with Subtitle Translation |
 | Subtitle Translation | Interaction | ~1 KB | Translates text subtitles into another language, with the original alongside if you like; uses Microsoft Translator or your own AI API |
 | NVIDIA AI Interpolation | Quality | ~8 MB | Frame interpolation on RTX 40 / 50 cards, Windows only; about 179 MB more comes from NVIDIA after accepting its license |
-| XeSS Interpolation | Quality | ~22 MB | Doubles the frame rate on most graphics cards, Windows only; turns itself off when the card or the memory isn't enough (powered by Intel XeSS) |
+| XeSS Interpolation | Quality | ~22 MB | Doubles the frame rate on most graphics cards, Windows only; 4K films need a fast one (powered by Intel XeSS) |
 
 > Extensions install on demand from **Settings › Extensions**. Installed extensions update automatically in the background when a new version is out (waiting until playback ends if a video is playing), and auto-updates can be turned off in Settings. If a download fails, fetch the zip in your browser and choose **Install from File**.
 
@@ -312,7 +312,7 @@ The full guides are in the **[documentation](https://myplayergo.whitebr1ck.com/e
 
 **Features**
 - **Plugins** Install third-party plugins from a file: shaders, HDR presets and theme colours, with documentation for developers
-- **XeSS interpolation** A new extension that doubles the frame rate on most graphics cards, and turns itself off when the card or the memory isn't enough (Windows)
+- **XeSS interpolation** A new extension that doubles the frame rate on most graphics cards (Windows)
 - **Subtitles** The subtitle picked in the player is remembered, for a show as a whole, and so is Off
 - **Emby / Jellyfin** A server can have several addresses: switch on its page, which shows how fast each answers
 - **Music** Give songs a heart in the player and in folders; see and play them on the favourites page

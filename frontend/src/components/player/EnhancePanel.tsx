@@ -351,7 +351,7 @@ export const EnhancePanel: React.FC<{ ctl: Pick<PlayerController, 'snap'>; maxH:
           dovi
             ? { of: 'xess' as const, text: tr(otherInterp ? 'player.enhance.interpXessNoDovi' : 'player.enhance.interpXessNoDoviOnly'), tone: 'warn' as const }
             : s.interpOff
-              ? { of: 'xess' as const, text: tr(s.interpOff === 'slow' ? 'player.enhance.interpXessSlow' : s.interpOff === 'memory' ? 'player.enhance.interpXessMemory' : 'player.enhance.interpXessFailed'), tone: 'warn' as const }
+              ? { of: 'xess' as const, text: tr(s.interpOff === 'stopped' ? 'player.enhance.interpXessStopped' : s.interpOff === 'memory' ? 'player.enhance.interpXessMemory' : 'player.enhance.interpXessFailed'), tone: 'warn' as const }
               : { of: 'xess' as const, text: tr('player.enhance.interpXessHint') },
         ]
       : []),

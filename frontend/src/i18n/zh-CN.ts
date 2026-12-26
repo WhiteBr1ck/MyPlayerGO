@@ -1787,7 +1787,7 @@ export const zhCN = {
       interpXessHint: '用 AI 补出中间帧，帧率翻倍，不超过屏幕刷新率；4K 需要较强的显卡',
       interpXessNoDovi: '杜比视界影片不能用 XeSS 插帧，请选「通用」',
       interpXessNoDoviOnly: '杜比视界影片不能用 XeSS 插帧',
-      interpXessSlow: '显卡跟不上这部影片，没有插帧；重新选一次可以再试',
+      interpXessStopped: '中途停止工作；重新选一次可以再试',
       interpXessMemory: '电脑剩余内存不够，没有插帧；关掉一些程序后重新选一次',
       interpXessFailed: '没能启动；重新选一次可以再试',
       sdrExpand: 'SDR 影片扩展为 HDR',

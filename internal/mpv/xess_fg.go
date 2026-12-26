@@ -56,63 +56,44 @@ func workerReady(dataDir, mode string) bool {
 
 /* ---------- A card that can't keep up ---------- */
 
-// Nothing says so when the worker is too slow or gives up: mpv drops frames,
-// or the filter goes on repeating the film's own. The watch looks for both.
+// The filter goes on repeating the film's own frames when the worker doesn't
+// start or gives up, and nothing says so: the watch looks for that. A card
+// that is merely slow is left to the user, who sees it and can turn XeSS off.
 const (
-	watchWindow  = time.Second
-	watchWarmup  = 5 * time.Second  // the first frames after a start or a seek
-	watchSlow    = 5                // windows in a row
-	watchDropped = 0.1              // of the frames shown
-	watchStart   = 25 * time.Second // the worker's own limit is 20
+	watchWindow = time.Second
+	watchWarmup = 5 * time.Second  // the first frames after a start or a seek
+	watchGone   = 5                // windows in a row
+	watchStart  = 25 * time.Second // the worker's own limit is 20
 )
 
-// lateWatch follows one interpolation while it is in place.
-type lateWatch struct {
+// workerWatch follows one interpolation while it is in place.
+type workerWatch struct {
 	placed time.Time // when it was put in place, or went on after a pause
-	at     time.Time // the window's start, with the frames dropped by then
-	drops  float64
-	bad    int
+	at     time.Time // the window's start
 	// ran: the worker was up; gone: windows in a row without it since.
 	ran  bool
 	gone int
 }
 
-// see takes mpv's count of dropped frames. steady: the film plays, no seek
-// and no wait for data. shown is how many frames a second there should be,
-// runs whether the worker is up. It returns "slow", "failed", or "".
-func (w *lateWatch) see(now time.Time, drops, shown float64, steady bool, runs func() bool) string {
+// see looks once a window. steady: the film plays, no seek and no wait for
+// data. runs is whether the worker is up. It returns "stopped", "failed"
+// (never started), or "".
+func (w *workerWatch) see(now time.Time, steady bool, runs func() bool) string {
 	if !steady || w.placed.IsZero() {
-		*w = lateWatch{placed: now}
+		*w = workerWatch{placed: now}
 		return ""
 	}
-	if now.Sub(w.placed) < watchWarmup {
+	if now.Sub(w.placed) < watchWarmup || now.Sub(w.at) < watchWindow {
 		return ""
 	}
-	if w.at.IsZero() || drops < w.drops {
-		w.at, w.drops = now, drops
-		return ""
-	}
-	took := now.Sub(w.at)
-	if took < watchWindow {
-		return ""
-	}
-	if shown > 0 && (drops-w.drops)/took.Seconds() > shown*watchDropped {
-		w.bad++
-	} else {
-		w.bad = 0
-	}
-	w.at, w.drops = now, drops
-	if w.bad >= watchSlow {
-		return "slow"
-	}
+	w.at = now
 	switch {
 	case runs():
 		w.ran, w.gone = true, 0
 	case w.ran:
-		// It is started again after a failure, but not for ever: taking too
-		// long for a frame counts as one.
-		if w.gone++; w.gone >= watchSlow {
-			return "slow"
+		// It is started again after a failure, but not for ever.
+		if w.gone++; w.gone >= watchGone {
+			return "stopped"
 		}
 	case now.Sub(w.placed) > watchStart:
 		return "failed"
@@ -123,8 +104,8 @@ func (w *lateWatch) see(now time.Time, drops, shown float64, steady bool, runs f
 // xessOff is why XeSS isn't used although it is chosen.
 type xessOff struct {
 	failed bool
-	// load is the least a film asked of the card (pixels a second) that was
-	// too much for it; 0: none yet.
+	// load is the least a film asked of the card (pixels a second) when the
+	// worker gave up; 0: it hasn't.
 	load float64
 	// film is the one there wasn't the memory for.
 	film string
@@ -148,21 +129,21 @@ func xessMore(was, pixels float64) uint64 {
 // drivers fail, and the player with them.
 func xessMemory(pixels float64) uint64 { return uint64(1.5e9 + 400*pixels) }
 
-// why is "failed", "slow" or "" for a film that asks this much.
+// why is "failed", "stopped" or "" for a film that asks this much.
 func (x xessOff) why(load float64) string {
 	switch {
 	case x.failed:
 		return "failed"
 	case x.load > 0 && load > x.load*0.9:
-		return "slow"
+		return "stopped"
 	}
 	return ""
 }
 
 // watchXess says whether XeSS goes on for a film of so many pixels and frames
 // a second (its own, as played): its mode, or "" and why not. r.mu is held.
-func (c *Controller) watchXess(r *enhRun, cc *cmdConn, mode string, pixels, fps float64) (string, string) {
-	load, shown := pixels*fps, fps*2
+func (c *Controller) watchXess(r *enhRun, mode string, pixels, fps float64) (string, string) {
+	load := pixels * fps
 	if why := r.off.why(load); why != "" {
 		return "", why
 	}
@@ -188,18 +169,14 @@ func (c *Controller) watchXess(r *enhRun, cc *cmdConn, mode string, pixels, fps 
 	if !isXess(r.interp) {
 		return mode, ""
 	}
-	raw, err := cc.call(time.Second, "get_property", "frame-drop-count")
-	if err != nil {
-		return mode, ""
-	}
 	c.mu.Lock()
 	s := &c.snap
 	steady := s.Playing && !s.Seeking && !s.Loading && !s.Buffering
 	c.mu.Unlock()
-	switch why := r.late.see(time.Now(), rawFloat(raw), shown, steady, func() bool { return c.workerRuns(mode) }); why {
-	case "slow":
+	switch why := r.watch.see(time.Now(), steady, func() bool { return c.workerRuns(mode) }); why {
+	case "stopped":
 		r.off.load = load
-		c.Notify(i18n.T("mpv.interp.xessSlow"))
+		c.Notify(i18n.T("mpv.interp.xessStopped"))
 		return "", why
 	case "failed":
 		r.off.failed = true

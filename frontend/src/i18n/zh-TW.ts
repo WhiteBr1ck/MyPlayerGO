@@ -1789,7 +1789,7 @@ export const zhTW = {
       interpXessHint: '用 AI 補出中間影格，影格率加倍，不超過螢幕更新率；4K 需要效能較強的顯示卡',
       interpXessNoDovi: '杜比視界影片無法使用 XeSS 影格插補，請選「通用」',
       interpXessNoDoviOnly: '杜比視界影片無法使用 XeSS 影格插補',
-      interpXessSlow: '顯示卡跟不上這部影片，沒有插補影格；重新選一次可以再試',
+      interpXessStopped: '中途停止運作；重新選一次可以再試',
       interpXessMemory: '電腦剩餘記憶體不足，沒有插補影格；關閉一些程式後重新選一次',
       interpXessFailed: '無法啟動；重新選一次可以再試',
       sdrExpand: 'SDR 影片擴展為 HDR',

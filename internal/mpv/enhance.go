@@ -579,10 +579,10 @@ type enhRun struct {
 	interp    string
 	passed    bool
 	interpBad string
-	// late watches XeSS in place, off is why it isn't although chosen;
+	// watch follows XeSS in place, off is why it isn't although chosen;
 	// attempt counts the choices.
 	// xessPixels is the size it was found to have the memory for.
-	late       lateWatch
+	watch      workerWatch
 	xessPixels float64
 	off        xessOff
 	attempt    int
@@ -781,7 +781,7 @@ func (c *Controller) syncEnhance(r *enhRun, force bool) bool {
 			}
 			why := ""
 			if isXess(in) {
-				in, why = c.watchXess(r, cc, in, float64(videoW)*videoH, fps)
+				in, why = c.watchXess(r, in, float64(videoW)*videoH, fps)
 			}
 			c.setInterpOff(why)
 			if force {
@@ -790,7 +790,7 @@ func (c *Controller) syncEnhance(r *enhRun, force bool) bool {
 			if interpChanges(r, in, passthrough) {
 				if c.applyInterp(call, r.interp, in, r.attempt, passthrough, displayHz) {
 					r.interp, r.passed = in, passthrough
-					r.late = lateWatch{}
+					r.watch = workerWatch{}
 				} else {
 					r.interp, r.interpBad = "", in
 				}

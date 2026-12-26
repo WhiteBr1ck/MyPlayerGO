@@ -1631,7 +1631,7 @@
 "player.enhance.interpXessHint":["用 AI 补出中间帧，帧率翻倍，不超过屏幕刷新率；4K 需要较强的显卡","AI makes the in-between frames: twice the film's rate, up to the display's; 4K needs a strong GPU","用 AI 補出中間影格，影格率加倍，不超過螢幕更新率；4K 需要效能較強的顯示卡"],
 "player.enhance.interpXessNoDovi":["杜比视界影片不能用 XeSS 插帧，请选「通用」","XeSS can't interpolate Dolby Vision films; choose Any GPU","杜比視界影片無法使用 XeSS 影格插補，請選「通用」"],
 "player.enhance.interpXessNoDoviOnly":["杜比视界影片不能用 XeSS 插帧","XeSS can't interpolate Dolby Vision films","杜比視界影片無法使用 XeSS 影格插補"],
-"player.enhance.interpXessSlow":["显卡跟不上这部影片，没有插帧；重新选一次可以再试","The GPU can't keep up with this film, so XeSS is off; choose it again to retry","顯示卡跟不上這部影片，沒有插補影格；重新選一次可以再試"],
+"player.enhance.interpXessStopped":["中途停止工作；重新选一次可以再试","XeSS stopped working; choose it again to retry","中途停止運作；重新選一次可以再試"],
 "player.enhance.interpXessMemory":["电脑剩余内存不够，没有插帧；关掉一些程序后重新选一次","Too little memory is free, so XeSS is off; close some programs and choose it again","電腦剩餘記憶體不足，沒有插補影格；關閉一些程式後重新選一次"],
 "player.enhance.interpXessFailed":["没能启动；重新选一次可以再试","XeSS couldn't start; choose it again to retry","無法啟動；重新選一次可以再試"],
 "player.enhance.sdrExpand":["SDR 影片扩展为 HDR","Expand SDR to HDR","SDR 影片擴展為 HDR"],

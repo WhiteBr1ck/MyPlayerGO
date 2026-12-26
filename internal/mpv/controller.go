@@ -157,8 +157,8 @@ type LiveSnapshot struct {
 	DiscNotice string `json:"discNotice,omitempty"`
 	// Notice is a line to show once.
 	Notice       *PlayerNotice `json:"notice,omitempty"`
-	// InterpOff is why the 插帧 chosen isn't at work: "slow" (the card can't
-	// keep up with this film), "memory" (too little is free), "failed" or "".
+	// InterpOff is why the 插帧 chosen isn't at work: "stopped" (its program
+	// gave up), "memory" (too little is free), "failed" (it didn't start).
 	InterpOff string `json:"interpOff,omitempty"`
 	AnalysisMode string        `json:"analysisMode"`
 	// AnalysisOverlays are HDR 分析's measuring overlays.

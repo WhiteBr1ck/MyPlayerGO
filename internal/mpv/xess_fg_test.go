@@ -9,64 +9,50 @@ import (
 	"time"
 )
 
-func TestLateWatch(t *testing.T) {
-	// play runs ticks of half a second; dropped is the frames lost a second.
-	play := func(w *lateWatch, at *time.Time, drops *float64, sec int, dropped float64, steady, runs bool) (string, int) {
+func TestWorkerWatch(t *testing.T) {
+	at := time.Unix(1700000000, 0)
+	// play runs ticks of half a second.
+	play := func(w *workerWatch, sec int, steady, runs bool) (string, int) {
 		for i := 1; i <= sec*2; i++ {
-			*at = at.Add(500 * time.Millisecond)
-			*drops += dropped / 2
-			if why := w.see(*at, *drops, 48, steady, func() bool { return runs }); why != "" {
+			at = at.Add(500 * time.Millisecond)
+			if why := w.see(at, steady, func() bool { return runs }); why != "" {
 				return why, i / 2
 			}
 		}
 		return "", sec
 	}
-	at, drops := time.Unix(1700000000, 0), 100.0
-	var w lateWatch
-	if why, _ := play(&w, &at, &drops, 60, 2, true, true); why != "" {
-		t.Fatalf("a few lost frames: %q", why)
+	var w workerWatch
+	if why, _ := play(&w, 60, true, true); why != "" {
+		t.Fatalf("while it runs: %q", why)
 	}
-	// A hiccup of three seconds, then well again, over and over.
+	// Started again after a failure, over and over.
 	for range 5 {
-		if why, _ := play(&w, &at, &drops, 3, 30, true, true); why != "" {
-			t.Fatalf("a hiccup: %q", why)
+		if why, _ := play(&w, 3, true, false); why != "" {
+			t.Fatalf("a short stop: %q", why)
 		}
-		play(&w, &at, &drops, 3, 0, true, true)
+		play(&w, 3, true, true)
 	}
-	if why, sec := play(&w, &at, &drops, 30, 35, true, true); why != "slow" || sec > 7 {
-		t.Fatalf("too slow: %q after %d s", why, sec)
+	if why, sec := play(&w, 30, true, false); why != "stopped" || sec > 7 {
+		t.Fatalf("gave up: %q after %d s", why, sec)
 	}
 	// Seeks and pauses begin anew.
-	w = lateWatch{}
+	w = workerWatch{}
 	for range 10 {
-		play(&w, &at, &drops, 1, 40, false, true)
-		if why, _ := play(&w, &at, &drops, 4, 40, true, true); why != "" {
+		play(&w, 1, false, false)
+		if why, _ := play(&w, 20, true, false); why != "" {
 			t.Fatalf("while seeking: %q", why)
 		}
 	}
-	w = lateWatch{}
-	if why, sec := play(&w, &at, &drops, 60, 0, true, false); why != "failed" || sec < 20 {
+	w = workerWatch{}
+	if why, sec := play(&w, 60, true, false); why != "failed" || sec < 20 {
 		t.Fatalf("no worker: %q after %d s", why, sec)
-	}
-	// It ran, and gave up.
-	w = lateWatch{}
-	play(&w, &at, &drops, 10, 0, true, true)
-	if why, sec := play(&w, &at, &drops, 30, 0, true, false); why != "slow" || sec > 7 {
-		t.Fatalf("gave up: %q after %d s", why, sec)
-	}
-	// mpv counts from nothing again.
-	w = lateWatch{}
-	play(&w, &at, &drops, 10, 0, true, true)
-	drops = 0
-	if why, _ := play(&w, &at, &drops, 10, 0, true, true); why != "" {
-		t.Fatalf("a new count: %q", why)
 	}
 }
 
 func TestXessOff(t *testing.T) {
 	k4, hd := 3840.0*2160*24, 1920.0*1080*24
 	x := xessOff{load: k4}
-	if x.why(k4) != "slow" || x.why(hd) != "" || (xessOff{}).why(k4) != "" || (xessOff{failed: true}).why(hd) != "failed" {
+	if x.why(k4) != "stopped" || x.why(hd) != "" || (xessOff{}).why(k4) != "" || (xessOff{failed: true}).why(hd) != "failed" {
 		t.Fatal(x.why(k4), x.why(hd))
 	}
 }

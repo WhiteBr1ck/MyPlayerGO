@@ -185,7 +185,7 @@ NVIDIA 的组件不能随扩展分发：用户在扩展的设置里同意 NVIDIA
 
 第一个脚本编译滤镜和 worker，从 Intel 的官方 Release 下载 XeSS SDK（校验 SHA-256），取出两个库和许可证，再加上和 NVIDIA AI 插帧相同的 Python 与 VapourSynth（`scripts/vapoursynth-runtime.ps1`），放进 `dist\xess-interp`。Intel 的许可允许原样分发，不允许修改，所以只能用官方文件。库只由 `xefg-worker.exe` 加载，mpv 不加载。
 
-两个扩展都装上时，mpv 只用其中一份 VapourSynth。应用会检查丢帧：显卡跟不上或 worker 起不来时关掉 XeSS 并提示（`internal/mpv/xess_fg.go`）。`dist\xefg\xefg-bench.exe` 可以单独测速。
+两个扩展都装上时，mpv 只用其中一份 VapourSynth。worker 起不来、中途退出或内存不够时，应用会关掉 XeSS 并提示；只是掉帧时不会关（`internal/mpv/xess_fg.go`）。`dist\xefg\xefg-bench.exe` 可以单独测速。
 
 ### 网盘
 
