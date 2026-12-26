@@ -192,6 +192,11 @@ func TestSMBCreditsBlind(t *testing.T) {
 	if n := blindLimit("k"); n != smbBlindMax {
 		t.Fatalf("one loss, which any network has, left %d", n)
 	}
+	l.lost("k") // the previews' file on the same connection
+	if n := blindLimit("k"); n != smbBlindMax {
+		t.Fatalf("one loss told twice left %d", n)
+	}
+	l.mourned = false // the next connection goes the same way
 	l.lost("k")
 	if n := blindLimit("k"); n != 16 {
 		t.Fatalf("the next session starts with %d", n)

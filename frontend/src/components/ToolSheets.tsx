@@ -388,7 +388,7 @@ export const SpeedTestSheet: React.FC = () => {
   const [p, setP] = useState<SpeedTestProgress | null>(null);
   const [samples, setSamples] = useState<number[]>([]);
   const [run, setRun] = useState(0);
-  const testId = useRef(0);
+  const latest = useRef(0);
   const shown = useRef(speedTarget);
   if (speedTarget) shown.current = speedTarget;
   const t = shown.current;
@@ -411,15 +411,33 @@ export const SpeedTestSheet: React.FC = () => {
       }, 250);
       return () => window.clearInterval(id);
     }
-    const off = onDesktopEvent<SpeedTestProgress>('myplayergo:speedtest', (e) => {
-      if (e.id !== testId.current) return;
+    const my = ++latest.current;
+    let id = 0;
+    // The test's first words may come before its id does.
+    let early: SpeedTestProgress[] = [];
+    const take = (e: SpeedTestProgress) => {
+      if (e.id !== id) return;
       setP(e);
       if (e.phase === 'reading' && e.elapsedMs > 0) setSamples((s) => [...s.slice(-47), e.mbps]);
+    };
+    const off = onDesktopEvent<SpeedTestProgress>('myplayergo:speedtest', (e) => {
+      if (id) take(e);
+      else early.push(e);
     });
-    void desktopBridge.speedTestStart(speedTarget.serverId, speedTarget.path, speedTarget.isFile).then((id) => (testId.current = id));
+    const started = desktopBridge
+      .speedTestStart(speedTarget.serverId, speedTarget.path, speedTarget.isFile)
+      .then((n) => {
+        id = n;
+        if (my === latest.current) early.forEach(take);
+        early = [];
+      })
+      .catch(() => {});
     return () => {
       off();
-      void desktopBridge.speedTestCancel().catch(() => {});
+      // A new test ends this one by itself; a cancel sent now could end that one instead.
+      void started.then(() => {
+        if (my === latest.current) void desktopBridge.speedTestCancel().catch(() => {});
+      });
     };
   }, [speedTarget, isDesktop, run]);
 

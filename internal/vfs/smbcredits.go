@@ -54,6 +54,7 @@ type smbCredits struct {
 	readSize int
 	signs    bool // it wants everything signed
 	forged   bool // an answer wasn't
+	mourned  bool // lost was told: two files on it are one loss
 }
 
 type creditWait struct {
@@ -318,9 +319,10 @@ func blindLimit(key string) int {
 // lost notes that the session ended while it was in use.
 func (s *smbCredits) lost(key string) {
 	s.mu.Lock()
-	n, blind := s.held-chunkSize/smbCredit, s.blind
+	n, blind, again := s.held-chunkSize/smbCredit, s.blind, s.mourned
+	s.mourned = true
 	s.mu.Unlock()
-	if !blind {
+	if !blind || again {
 		return
 	}
 	blindLimits.Lock()
