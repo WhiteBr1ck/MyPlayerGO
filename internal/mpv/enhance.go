@@ -275,17 +275,18 @@ func (c *Controller) anime4kPaths(e Enhance) []string {
 	return out
 }
 
-// isAnime4KPath tells the Anime4K entries of a glsl-shaders list.
-func isAnime4KPath(p string) bool {
-	return strings.HasPrefix(strings.ToLower(filepath.Base(p)), "anime4k_")
+// isAnime4KPath tells the Anime4K entries of a glsl-shaders list: those in
+// the extension's folder dir (a plugin's file may have the same name).
+func isAnime4KPath(dir, p string) bool {
+	return strings.EqualFold(filepath.Dir(filepath.Clean(p)), filepath.Clean(dir))
 }
 
-// withAnime4K is list with its Anime4K entries replaced by want (put in
-// front); same says list already holds exactly want, in order.
-func withAnime4K(list, want []string) (out []string, same bool) {
+// withAnime4K is list with its Anime4K entries (those in dir) replaced by
+// want (put in front); same says list already holds exactly want, in order.
+func withAnime4K(dir string, list, want []string) (out []string, same bool) {
 	var have, rest []string
 	for _, p := range list {
-		if isAnime4KPath(p) {
+		if isAnime4KPath(dir, p) {
 			have = append(have, p)
 		} else {
 			rest = append(rest, p)
@@ -652,13 +653,15 @@ func (c *Controller) syncEnhance(r *enhRun, force bool) bool {
 	wantKey := strings.Join(want, "|")
 	if force || wantKey != r.a4k || shaderKey != r.shaderSeen {
 		var cur []string
+		c.shMu.Lock()
 		if raw, err := cc.call(time.Second, "get_property", "glsl-shaders"); err == nil {
 			_ = json.Unmarshal(raw, &cur)
-			if list, same := withAnime4K(cur, want); same || call("set_property", "glsl-shaders", list) == nil {
+			if list, same := withAnime4K(c.anime4kDir(), cur, want); same || call("set_property", "glsl-shaders", list) == nil {
 				r.a4k = wantKey
 				r.shaderSeen = shaderKey
 			}
 		}
+		c.shMu.Unlock()
 	}
 
 	// The tone properties wait until the film and the output are known.

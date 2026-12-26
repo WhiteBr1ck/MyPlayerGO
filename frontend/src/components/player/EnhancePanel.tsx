@@ -3,7 +3,9 @@ import { Segmented, Switch } from '../ui/Primitives';
 import { PanelHead } from './PlayerPanels';
 import type { PlayerController } from './usePlayer';
 import { desktopBridge, isMacOS, isMyGoDesktop, noHdrOutput, notWindows } from '../../lib/bridge';
-import { t, useT, type MessageKey } from '../../i18n';
+import { t, useLocale, useT, type MessageKey } from '../../i18n';
+import { pluginText } from '../../lib/pluginLook';
+import { pluginShaders, setPlugins, usePlugins } from '../../lib/plugins';
 import type { Anime4KMode, EnhanceCaps, EnhanceFeatureKey, EnhanceSettings, ExtensionItem } from '../../types/app';
 import { ENHANCE_ID, ExtDownload, enhanceCapsOnce, extList, extState, useExtensions } from './playerExt';
 
@@ -198,11 +200,15 @@ const HintOf: React.FC<{ hints: { text: string; tone?: 'dim' | 'warn' }[]; at: n
   </div>
 );
 
-const ToggleRow: React.FC<{ label: string; hint?: string; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }> = ({ label, hint, checked, disabled, onChange }) => (
+const ToggleRow: React.FC<{ label: string; hint?: string; warn?: boolean; checked: boolean; disabled?: boolean; onChange: (v: boolean) => void }> = ({ label, hint, warn, checked, disabled, onChange }) => (
   <div className="flex items-center justify-between gap-3" style={disabled ? { opacity: 0.45, pointerEvents: 'none' } : undefined} aria-disabled={disabled || undefined}>
     <div className="min-w-0">
       <div className="t-base text-white">{label}</div>
-      {hint && <div className="t-xs text-white/45">{hint}</div>}
+      {hint && (
+        <div className="t-xs" style={{ color: warn ? 'rgba(255,200,120,0.85)' : 'rgba(255,255,255,0.45)', transition: 'color var(--dur-2) var(--ease-out)' }}>
+          {hint}
+        </div>
+      )}
     </div>
     <Switch darkSurface checked={checked && !disabled} onChange={onChange} ariaLabel={label} />
   </div>
@@ -272,6 +278,34 @@ const HIGHLIGHTS: { value: EnhanceSettings['hdrHighlights']; labelKey: MessageKe
 const SATURATIONS = [0, 5, 10, 20];
 
 /* ---------- The panel ---------- */
+
+/** 插件: a switch for each shader of the plugins that are on (they need no extension of ours). */
+const PluginShaders: React.FC<{ known: boolean; hdrFilm: boolean }> = ({ known, hdrFilm }) => {
+  const tr = useT();
+  const locale = useLocale();
+  const list = pluginShaders(usePlugins());
+  if (list.length === 0) return null;
+  return (
+    <Group title={tr('player.enhance.groupPlugins')}>
+      <Plate>
+        {list.map(({ plugin, shader: s }) => {
+          const other = known && ((s.for === 'hdr' && !hdrFilm) || (s.for === 'sdr' && hdrFilm));
+          const label = pluginText(s.name, locale);
+          return (
+            <ToggleRow
+              key={`${plugin.id}/${s.id}`}
+              label={label}
+              hint={s.failed ? tr('player.enhance.pluginFailed') : other ? tr(s.for === 'hdr' ? 'player.enhance.pluginHdrOnly' : 'player.enhance.pluginSdrOnly') : pluginText(s.description, locale) || pluginText(plugin.name, locale)}
+              warn={s.failed}
+              checked={s.on}
+              onChange={(on) => void desktopBridge.pluginSetShader(plugin.id, s.id, on).then(setPlugins).catch(() => {})}
+            />
+          );
+        })}
+      </Plate>
+    </Group>
+  );
+};
 
 /** 画质增强: a player card (same frame as 画面与 HDR). */
 export const EnhancePanel: React.FC<{ ctl: Pick<PlayerController, 'snap'>; maxH: number }> = ({ ctl, maxH }) => {
@@ -474,6 +508,8 @@ export const EnhancePanel: React.FC<{ ctl: Pick<PlayerController, 'snap'>; maxH:
             </Plate>
           </Group>
         )}
+
+        <PluginShaders known={known} hdrFilm={hdrFilm} />
       </div>
     </div>
   );

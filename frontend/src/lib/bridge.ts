@@ -43,6 +43,8 @@ import type {
   PlexAccount,
   PlexPin,
   PlexServer,
+  PluginInfo,
+  PluginPick,
   ProbeResult,
   SidebarPin,
   ServerTestResult,
@@ -540,8 +542,14 @@ export const desktopBridge = {
   saveExtensions: (exts: ExtensionItem[]) => rpc<void>('SaveExtensions', exts),
   /** Downloads an extension (progress: myplayergo:extension-progress); returns the updated list. */
   extensionInstall: (id: string) => rpc<ExtensionItem[]>('ExtensionInstall', id),
-  /** Picks an extension's zip and installs it; returns its id ('' when nothing was picked). */
-  extensionInstallFile: () => rpc<string>('ExtensionInstallFile'),
+  /** Third-party plugins. 从文件安装 picks a zip: an extension's is installed at once, a plugin's is offered (pluginInstall or pluginDrop with its token). */
+  pluginList: () => rpc<PluginInfo[]>('PluginList'),
+  pluginPickFile: () => rpc<PluginPick>('PluginPickFile'),
+  pluginInstall: (token: string) => rpc<PluginInfo[]>('PluginInstall', token),
+  pluginDrop: (token: string) => rpc<void>('PluginDrop', token),
+  pluginUninstall: (id: string) => rpc<PluginInfo[]>('PluginUninstall', id),
+  pluginSetEnabled: (id: string, on: boolean) => rpc<PluginInfo[]>('PluginSetEnabled', id, on),
+  pluginSetShader: (id: string, shader: string, on: boolean) => rpc<PluginInfo[]>('PluginSetShader', id, shader, on),
   extensionUninstall: (id: string) => rpc<ExtensionItem[]>('ExtensionUninstall', id),
   subTransGet: () => rpc<SubTransState>('SubTransGet'),
   subTransStart: () => rpc<SubTransState>('SubTransStart'),
@@ -604,7 +612,7 @@ export const desktopBridge = {
   nvidiaInterpStatus: () => rpc<NvidiaInterpStatus>('NvidiaInterpStatus'),
   nvidiaVfxInstall: (accepted: boolean) => rpc<void>('NvidiaVfxInstall', accepted),
   nvidiaVfxCancel: () => rpc<void>('NvidiaVfxCancel'),
-  /** The installed HDR mapping presets (extensions). */
+  /** The HDR mapping presets of the plugins that are on. */
   hdrPresets: () => rpc<HdrPreset[]>('HdrPresets'),
   mpvToggleOsdStats: () => rpc<void>('MpvToggleOsdStats'),
   mpvOpenBlurayMenu: () => rpc<void>('MpvOpenBlurayMenu'),

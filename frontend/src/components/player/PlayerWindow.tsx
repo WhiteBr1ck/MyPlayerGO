@@ -4,6 +4,8 @@ import { HdrVideoCanvas, type LiveHdrTelemetry } from './HdrVideoCanvas';
 import { PlayerChrome } from './PlayerChrome';
 import { useSimPlayer } from './usePlayer';
 import { accentVars } from '../../lib/accent';
+import { accentInUse } from '../../lib/pluginLook';
+import { usePlugins } from '../../lib/plugins';
 import { isAudioPath } from './MusicStage';
 
 /** The player in the browser preview, simulating mpv with a canvas. */
@@ -18,6 +20,7 @@ export const PlayerWindow: React.FC = () => {
 
 const SimPlayer: React.FC<{ onTelemetry: (t: LiveHdrTelemetry) => void }> = ({ onTelemetry }) => {
   const app = useApp();
+  const plugins = usePlugins();
   const player = app.player!;
   const media = app.activeMedia!;
   const ctl = useSimPlayer({
@@ -72,7 +75,7 @@ const SimPlayer: React.FC<{ onTelemetry: (t: LiveHdrTelemetry) => void }> = ({ o
   );
 
   return (
-    <div className="h-full w-full" style={accentVars(app.settings.accent || 'graphite', 'dark') as React.CSSProperties}>
+    <div className="h-full w-full" style={accentVars(accentInUse(app.settings, plugins ?? [], 'dark'), 'dark') as React.CSSProperties}>
       <PlayerChrome ctl={ctl} surface="sim" video={video} />
     </div>
   );

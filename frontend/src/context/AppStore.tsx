@@ -17,6 +17,8 @@ import {
 import { isCloudAccount, syncLocationLabel } from '../lib/syncLocation';
 import { desktopBridge, errorMessage, isMyGoDesktop, onDesktopEvent, type BackendStatePayload, type RemoteAccount, type SettingsResetScope } from '../lib/bridge';
 import { applyAccent } from '../lib/accent';
+import { accentInUse, LOOK_VARS, lookVars, themeInUse } from '../lib/pluginLook';
+import { loadPlugins, usePlugins } from '../lib/plugins';
 import { applyBlurOff } from '../lib/blurPref';
 import { driveKind } from '../lib/drives';
 import { listFor } from '../lib/queue';
@@ -405,7 +407,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     };
     (async () => {
       try {
-        const st = await desktopBridge.getState();
+        // The plugins with it: a theme of theirs is there from the first page.
+        const [st] = await Promise.all([desktopBridge.getState(), loadPlugins()]);
         if (cancelled) return;
         apply(st);
       } catch (err) {
@@ -497,16 +500,22 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return () => mq.removeEventListener('change', handler);
   }, []);
 
+  const plugins = usePlugins();
   const resolvedTheme: ResolvedTheme = settings.theme === 'system' ? (systemDark ? 'dark' : 'light') : settings.theme;
 
   useEffect(() => {
     const root = document.documentElement;
     root.setAttribute('data-theme', resolvedTheme);
-    applyAccent(settings.accent || 'graphite', resolvedTheme);
+    applyAccent(accentInUse(settings, plugins ?? [], resolvedTheme), resolvedTheme);
+    // A plugin's theme (until the settings and the plugins are known: what index.html set).
+    if (booted && plugins) {
+      const vars = lookVars(themeInUse(settings, plugins)?.[resolvedTheme], resolvedTheme);
+      for (const k of LOOK_VARS) root.style.setProperty(k, vars[k] ?? null);
+    }
     root.setAttribute('data-motion', settings.motion === 'reduced' ? 'reduced' : 'full');
     root.setAttribute('data-material', isDesktop ? settings.windowMaterial || 'solid' : 'solid');
     applyBlurOff(Boolean(settings.blurOff));
-  }, [resolvedTheme, settings.accent, settings.motion, settings.windowMaterial, settings.blurOff, isDesktop]);
+  }, [resolvedTheme, settings.accent, settings.themePack, settings.themeAccentOff, plugins, booted, settings.motion, settings.windowMaterial, settings.blurOff, isDesktop]);
 
   useEffect(() => {
     if (isDesktop) void desktopBridge.setTheme(settings.theme).catch(() => {});
@@ -521,6 +530,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (patch.language) setLocale(patch.language);
       setSettings((prev) => {
         const next = { ...prev, ...patch };
+        // An accent picked by hand goes over the theme's.
+        if (patch.accent !== undefined && prev.themePack) next.themeAccentOff = true;
         if (isDesktop) void desktopBridge.saveSettings(next).catch(() => {});
         return next;
       });

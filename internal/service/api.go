@@ -67,6 +67,8 @@ type AppAPI struct {
 	frames           *frameThumbs
 	pictures         *pictureStore
 
+	plugins pluginSet
+
 	// dl is the download queue (downloads.go), made on first use.
 	dlOnce sync.Once
 	dl     atomic.Pointer[downloads]
@@ -89,7 +91,9 @@ func NewAppAPI(st *store.Manager, fi *fonts.Indexer, gw *vfs.Gateway, mc *mpv.Co
 	api.syncExtensions()
 	api.startFrameThumbs()
 	api.startPictures()
-	if _, extra := ParseInstanceArgs(os.Args[1:]); !extra {
+	_, extra := ParseInstanceArgs(os.Args[1:])
+	api.startPlugins(!extra)
+	if !extra {
 		api.dropTempSubs()
 		go dropServerSubs()
 		api.dropExtLeftovers()
@@ -984,7 +988,7 @@ func (a *AppAPI) MpvSetVolume(vol float64, muted bool) error {
 	return a.mpv.SetVolume(vol, muted)
 }
 func (a *AppAPI) MpvSetSpeed(speed float64) error       { return a.mpv.SetSpeed(speed) }
-func (a *AppAPI) MpvFrameStep(back bool) error { return a.mpv.FrameStep(back) }
+func (a *AppAPI) MpvFrameStep(back bool) error          { return a.mpv.FrameStep(back) }
 func (a *AppAPI) MpvSetTrack(kind string, id int) error { return a.mpv.SetTrack(kind, id) }
 func (a *AppAPI) MpvAddSubtitle(path string) error      { return a.mpv.AddSubtitle(path) }
 func (a *AppAPI) MpvApplySubtitleStyle(s store.SubtitleStyleSettings) error {
@@ -1010,7 +1014,7 @@ func (a *AppAPI) MpvApplyHdrMap(h store.HdrToneMappingSettings) error {
 	return a.mpv.ApplyHdrMap(h)
 }
 
-// HdrPresets are the installed HDR mapping presets (extensions).
+// HdrPresets are the HDR mapping presets of the plugins that are on.
 func (a *AppAPI) HdrPresets() []mpv.HdrPreset       { return mpv.HdrPresets(a.store.DataDir) }
 func (a *AppAPI) MpvSetAnalysisMode(m string) error { return a.mpv.SetAnalysisMode(m) }
 func (a *AppAPI) MpvSetAnalysisOverlays(o mpv.AnalysisOverlays) error {

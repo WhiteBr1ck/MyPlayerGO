@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect } from 'react';
 import { desktopBridge } from '../../lib/bridge';
 import { applyAccent } from '../../lib/accent';
+import { accentInUse } from '../../lib/pluginLook';
 import { normalizeLocale, setLocale } from '../../i18n';
 import { PlayerChrome } from './PlayerChrome';
 import { PopupLayerView } from './PopupLayerView';
@@ -22,10 +23,9 @@ export const PlayerApp: React.FC<{ overlay: boolean; unified?: boolean }> = ({ o
     const langParam = new URLSearchParams(window.location.search).get('lang');
     if (langParam) setLocale(normalizeLocale(langParam));
     applyAccent('graphite', 'dark');
-    void desktopBridge
-      .getState()
-      .then((st) => {
-        applyAccent(st.settings?.accent || 'graphite', 'dark');
+    void Promise.all([desktopBridge.getState(), desktopBridge.pluginList().catch(() => [])])
+      .then(([st, plugins]) => {
+        if (st.settings) applyAccent(accentInUse(st.settings, plugins ?? [], 'dark'), 'dark');
         root.setAttribute('data-motion', st.settings?.motion === 'reduced' ? 'reduced' : 'full');
         if (!langParam && st.settings?.language) setLocale(normalizeLocale(st.settings.language));
       })

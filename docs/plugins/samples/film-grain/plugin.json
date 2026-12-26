@@ -1,0 +1,19 @@
+{
+  "schema": 1,
+  "id": "example.film-grain",
+  "version": "1.0",
+  "name": {"zh-CN": "胶片颗粒", "zh-TW": "底片顆粒", "en-US": "Film grain"},
+  "description": {"zh-CN": "示例插件：给画面加一层细颗粒", "zh-TW": "範例外掛：為畫面加上一層細顆粒", "en-US": "Sample plugin: fine grain over the picture"},
+  "author": "MyPlayerGO",
+  "homepage": "https://github.com/WhiteBr1ck/MyPlayerGO",
+  "license": "MIT",
+  "shaders": [
+    {
+      "id": "grain",
+      "name": {"zh-CN": "胶片颗粒", "zh-TW": "底片顆粒", "en-US": "Film grain"},
+      "description": {"zh-CN": "中间调最明显，黑白两端不加", "zh-TW": "中間調最明顯，黑白兩端不加", "en-US": "Strongest in the mid-tones, none in black and white"},
+      "files": ["shaders/grain.glsl"],
+      "for": "all"
+    }
+  ]
+}

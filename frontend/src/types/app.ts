@@ -825,12 +825,78 @@ export interface HdrToneMappingSettings {
   preset?: string;
 }
 
-/** An HDR mapping preset an extension brings (HdrPresets). */
+/** An HDR mapping preset a plugin brings (HdrPresets). */
 export interface HdrPreset {
   id: string;
   name: string;
   nameEn?: string;
+  /** A plugin's preset: its name by language. */
+  names?: PluginText;
   hdr: HdrToneMappingSettings;
+}
+
+/** A plugin's text: by language, or under '' for every one. */
+export type PluginText = Record<string, string>;
+
+/** #rrggbb each; one left out stays the app's own. */
+export interface PluginColors {
+  accent?: string;
+  window?: string;
+  canvas?: string;
+  raised?: string;
+  sunken?: string;
+}
+
+export interface PluginTheme {
+  /** "author.name/theme" */
+  id: string;
+  name: PluginText;
+  light: PluginColors;
+  dark: PluginColors;
+}
+
+export interface PluginShader {
+  id: string;
+  name: PluginText;
+  description: PluginText;
+  for: 'all' | 'sdr' | 'hdr';
+  on: boolean;
+  /** mpv couldn't use it, and it was switched off. */
+  failed: boolean;
+}
+
+/** A third-party plugin (Go: service.PluginInfo). */
+export interface PluginInfo {
+  id: string;
+  version: string;
+  name: PluginText;
+  description: PluginText;
+  author: string;
+  homepage: string;
+  license: string;
+  shaders: PluginShader[];
+  hdrPresets: { id: string; name: PluginText }[];
+  themes: PluginTheme[];
+  enabled: boolean;
+  /** Why the installed files can't be used ('' when they can). */
+  broken: string;
+}
+
+/** A checked plugin waiting for the user's yes. */
+export interface PluginOffer {
+  token: string;
+  plugin: PluginInfo;
+  /** The installed version it replaces ('' none, '?' unreadable). */
+  replaces: string;
+}
+
+/** What became of the file picked for 从文件安装 (all empty: nothing was picked). */
+export interface PluginPick {
+  /** One of the app's own extensions, installed at once. */
+  extension: string;
+  offer: PluginOffer | null;
+  /** Why a plugin was turned down. */
+  refused: string;
 }
 
 export type ToneMode = 'standard' | 'detail' | 'bright' | 'dynamic';
@@ -855,6 +921,10 @@ export interface SoftwareSettings {
   /** "graphite" (default), a preset id, or #rrggbb. */
   accent: string;
   /** "solid": drawn by the app (identical on every PC); "system": Windows material. */
+  /** The plugin's theme in use, "author.name/theme" ('' the app's own). */
+  themePack?: string;
+  /** The user picked an accent over the theme's. */
+  themeAccentOff?: boolean;
   windowMaterial: 'solid' | 'system';
   /** The app's own motion level, independent of Windows' animation setting. */
   motion: 'full' | 'reduced';
@@ -1143,6 +1213,8 @@ export interface MpvLiveSnapshot {
   discFromMenu?: boolean;
   /** Why a disc asked to open in its menu plays directly (蓝光菜单 missing or off). */
   discNotice?: string;
+  /** A line to show once (seq tells two apart). */
+  notice?: { seq: number; text: string };
   discPlaylist?: string;
   discTitles?: DiscTitleItem[];
   analysisMode: AnalysisMode;

@@ -30,7 +30,7 @@ func TestEnhanceIPC(t *testing.T) {
 	}
 	// Anime4K is a download now: stand-in shaders (pass-through hooks) in
 	// its folder, or the real ones from MPG_ANIME4K_DIR.
-	a4kDir := Anime4KDir(root)
+	a4kDir := Anime4KDir(filepath.Join(root, "data")) // where a controller without a store looks
 	if err := os.MkdirAll(a4kDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -93,7 +93,7 @@ func TestEnhanceIPC(t *testing.T) {
 	}
 	countA4K := func(l []string) (n int) {
 		for _, p := range l {
-			if isAnime4KPath(p) {
+			if isAnime4KPath(c.anime4kDir(), p) {
 				n++
 			}
 		}

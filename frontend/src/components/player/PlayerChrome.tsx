@@ -18,6 +18,7 @@ import { danmakuShows, useDanmaku } from './danmaku';
 import { HdrSplash, hdrKind } from './HdrSplash';
 import { analysisOn, setHdrAnalysis } from './hdrAnalysis';
 import { enhanceActive, useEnhance, useEnhanceSync } from './EnhancePanel';
+import { pluginShaders, usePlugins } from '../../lib/plugins';
 import { extList, extState, HDR_ID, useExtensions } from './playerExt';
 import { MusicStage } from './MusicStage';
 import { lyricsMissing } from './lyrics';
@@ -116,7 +117,8 @@ export const PlayerChrome: React.FC<{
   useEnhanceSync(desktopWin ? ctl : { kind: 'sim', snap: ctl.snap });
   // The extension list (HDR 分析 and 画面增强 depend on theirs), kept live.
   useExtensions();
-  const enhanceLit = enhanceActive(useEnhance());
+  const pluginLit = pluginShaders(usePlugins()).some((x) => x.shader.on);
+  const enhanceLit = enhanceActive(useEnhance()) || pluginLit;
   const [card, setCard] = useState<{ kind: CardKind; anchor: TipRect } | null>(() => {
     if (surface !== 'sim') return null;
     const k = new URLSearchParams(window.location.search).get('tab') as CardKind | null;
@@ -397,6 +399,20 @@ export const PlayerChrome: React.FC<{
     window.clearTimeout(fbTimer.current);
     fbTimer.current = window.setTimeout(() => setFeedback(null), 5200);
   }, [s.discNotice, s.running, s.loading, s.path, s.startSec]);
+
+  /* ---------- A line from Go (a plugin's shader that was switched off) ---------- */
+  const noticeSeq = useRef(0);
+  useEffect(() => {
+    const n = s.notice;
+    if (!n || noticeSeq.current >= n.seq) return;
+    noticeSeq.current = n.seq;
+    // Not an old one, when the full-screen page mounts later.
+    if (Date.now() - n.seq > 6000) return;
+    fbSeq.current += 1;
+    setFeedback({ text: n.text, icon: 'circle-alert', seq: fbSeq.current });
+    window.clearTimeout(fbTimer.current);
+    fbTimer.current = window.setTimeout(() => setFeedback(null), 5200);
+  }, [s.notice]);
 
   /* ---------- A disc's feature handed from its menu to direct playback ---------- */
   useEffect(() => {
