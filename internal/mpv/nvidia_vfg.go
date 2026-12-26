@@ -189,16 +189,17 @@ func nvidiaInterpRate(want, w, h int, fps, displayFps float64, dovi bool) int {
 // workerFilter is the filter for a mode ("nvidia:4", "xess:2"). It is given
 // frames in memory: the one worker shares them with is not mpv's Direct3D
 // device. attempt tells XeSS's that the user has chosen it anew: the filter
-// gives up on a worker that keeps failing.
+// gives up on a worker that keeps failing. XeSS takes longer for a frame: mpv
+// asks for four at once, so the next is read while the worker is at one.
 func workerFilter(dataDir, mode string, attempt int) string {
-	script, arg := filepath.Join(NvidiaInterpDir(dataDir), "vfg.vpy"), 2
+	script, arg, ahead := filepath.Join(NvidiaInterpDir(dataDir), "vfg.vpy"), 2, 2
 	if isXess(mode) {
-		script, arg = filepath.Join(XessInterpDir(dataDir), "xefg.vpy"), attempt
+		script, arg, ahead = filepath.Join(XessInterpDir(dataDir), "xefg.vpy"), attempt, 4
 	} else if mode == "nvidia:4" {
 		arg = 4
 	}
 	script = filepath.ToSlash(script)
-	return fmt.Sprintf("@mpgnvfg:vapoursynth=file=%%%d%%%s:buffered-frames=4:concurrent-frames=2:user-data=%d", len(script), script, arg)
+	return fmt.Sprintf("@mpgnvfg:vapoursynth=file=%%%d%%%s:buffered-frames=4:concurrent-frames=%d:user-data=%d", len(script), script, ahead, arg)
 }
 
 func (c *Controller) hwdecSetting() string {
