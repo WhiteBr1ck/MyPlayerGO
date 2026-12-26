@@ -277,7 +277,7 @@ var zhTW = map[string]string{
 	"plugin.err.long":        "%s 超過 %d 個字元",
 	"plugin.err.chars":       "%s 裡有無法顯示的字元",
 	"plugin.err.homepage":    "homepage 應為 https:// 開頭的網址",
-	"plugin.err.empty":       "至少要有一個著色器、HDR 預設或主題",
+	"plugin.err.empty":       "至少要有一個著色器、HDR 預設集或主題",
 	"plugin.err.count":       "%s 超過 %d 項",
 	"plugin.err.choice":      "%s 不支援「%s」，可用：%s",
 	"plugin.err.range":       "%s 應在 %d 到 %d 之間",

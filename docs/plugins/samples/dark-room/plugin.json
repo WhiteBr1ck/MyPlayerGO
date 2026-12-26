@@ -3,7 +3,7 @@
   "id": "example.dark-room",
   "version": "1.0",
   "name": {"zh-CN": "暗室", "zh-TW": "暗室", "en-US": "Dark room"},
-  "description": {"zh-CN": "示例插件：关灯看 HDR 影片的映射预设", "zh-TW": "範例外掛：關燈看 HDR 影片的對應預設", "en-US": "Sample plugin: an HDR mapping preset for watching in the dark"},
+  "description": {"zh-CN": "示例插件：关灯看 HDR 影片的映射预设", "zh-TW": "範例外掛：關燈看 HDR 影片的映射預設集", "en-US": "Sample plugin: an HDR mapping preset for watching in the dark"},
   "author": "MyPlayerGO",
   "homepage": "https://github.com/WhiteBr1ck/MyPlayerGO",
   "license": "MIT",

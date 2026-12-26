@@ -5,6 +5,7 @@ import { resolveAccent } from '../lib/accent';
 import { ownColors, pluginText, themeInUse } from '../lib/pluginLook';
 import { usePlugins } from '../lib/plugins';
 import type { PluginColors, ResolvedTheme } from '../types/app';
+import { Icon } from './icons/Icon';
 import { GlidePill, useGlideActive } from './ui/Glide';
 
 /** A theme in small: its window, a page on it and the accent. */
@@ -40,7 +41,12 @@ export const ThemePicker: React.FC = () => {
   );
   return (
     <div className="flex min-h-[56px] items-center justify-between gap-4 px-4 py-3" data-setting={tr('settings.appearance.lookLabel')} data-setting-icon="palette">
-      <span className="t-base shrink-0 font-medium">{tr('settings.appearance.lookLabel')}</span>
+      <span className="flex shrink-0 items-center gap-3">
+        <span className="flex h-8 w-8 items-center justify-center rounded-full" style={{ background: 'var(--ctl-base)', color: 'var(--ink-2)' }}>
+          <Icon name="palette" size={16} still />
+        </span>
+        <span className="t-base font-medium">{tr('settings.appearance.lookLabel')}</span>
+      </span>
       <div ref={ref} role="radiogroup" aria-label={tr('settings.appearance.lookLabel')} className="relative flex flex-wrap justify-end gap-1">
         <GlidePill {...glide} className="rounded-full" style={{ background: 'var(--accent-soft-strong)', borderRadius: 9999 }} />
         {items.map((x) => (

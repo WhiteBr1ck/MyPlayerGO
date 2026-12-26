@@ -252,7 +252,7 @@ func (a *AppAPI) PluginSetEnabled(id string, on bool) ([]PluginInfo, error) {
 
 // PluginSetShader switches one of a plugin's shaders on or off.
 func (a *AppAPI) PluginSetShader(id, shader string, on bool) ([]PluginInfo, error) {
-	err := a.switchPluginShader("", pluginSwitch{Plugin: id, Shader: shader, On: on})
+	err := a.switchPluginShaders("", []pluginSwitch{{Plugin: id, Shader: shader, On: on}})
 	return a.PluginList(), err
 }
 
@@ -266,33 +266,36 @@ type pluginSwitch struct {
 	Failed bool   `json:"failed"`
 }
 
-// switchPluginShader takes a change made here or (origin) in an extra
-// player.
-func (a *AppAPI) switchPluginShader(origin string, w pluginSwitch) error {
-	i := slices.IndexFunc(a.plugins.installed(), func(in plugin.Installed) bool { return in.ID == w.Plugin })
-	if i < 0 {
-		return errors.New(i18n.T("plugin.err.gone"))
-	}
-	m := a.plugins.installed()[i].Manifest
-	if m == nil || !slices.ContainsFunc(m.Shaders, func(s plugin.Shader) bool { return s.ID == w.Shader }) {
-		return errors.New(i18n.T("plugin.err.gone"))
+// switchPluginShaders takes changes made here or (origin) in an extra
+// player: all of them, then mpv is told once (one of several broken shaders
+// would go in again otherwise).
+func (a *AppAPI) switchPluginShaders(origin string, ws []pluginSwitch) error {
+	list := a.plugins.installed()
+	for _, w := range ws {
+		if !slices.ContainsFunc(list, func(in plugin.Installed) bool {
+			return in.ID == w.Plugin && in.Manifest != nil && slices.ContainsFunc(in.Manifest.Shaders, func(s plugin.Shader) bool { return s.ID == w.Shader })
+		}) {
+			return errors.New(i18n.T("plugin.err.gone"))
+		}
 	}
 	err := a.store.Update(func(st *store.State) {
-		s := st.Plugins[w.Plugin]
-		drop := func(l []string) []string {
-			return slices.DeleteFunc(slices.Clone(l), func(id string) bool { return id == w.Shader })
+		for _, w := range ws {
+			s := st.Plugins[w.Plugin]
+			drop := func(l []string) []string {
+				return slices.DeleteFunc(slices.Clone(l), func(id string) bool { return id == w.Shader })
+			}
+			s.Shaders, s.Failed = drop(s.Shaders), drop(s.Failed)
+			if w.Failed {
+				s.Failed = append(s.Failed, w.Shader)
+			} else if w.On {
+				s.Shaders = append(s.Shaders, w.Shader)
+			}
+			st.SetPlugin(w.Plugin, &s)
 		}
-		s.Shaders, s.Failed = drop(s.Shaders), drop(s.Failed)
-		if w.Failed {
-			s.Failed = append(s.Failed, w.Shader)
-		} else if w.On {
-			s.Shaders = append(s.Shaders, w.Shader)
-		}
-		st.SetPlugin(w.Plugin, &s)
 	})
 	if a.isInstance() {
 		if l := childLink.Load(); l != nil {
-			_ = l.post("/instance/plugin-shader", map[string]any{"id": l.info.ID, "switch": w})
+			_ = l.post("/instance/plugin-shaders", map[string]any{"id": l.info.ID, "switches": ws})
 		}
 	}
 	a.applyPlugins(origin)
@@ -304,6 +307,7 @@ func (a *AppAPI) switchPluginShader(origin string, w pluginSwitch) error {
 func (a *AppAPI) pluginShadersFailed(list []mpv.PluginShader) {
 	lang := i18n.Lang()
 	var names []string
+	var ws []pluginSwitch
 	for _, f := range list {
 		for _, in := range a.plugins.installed() {
 			if in.ID != f.Plugin || in.Manifest == nil {
@@ -311,6 +315,7 @@ func (a *AppAPI) pluginShadersFailed(list []mpv.PluginShader) {
 			}
 			for _, s := range in.Manifest.Shaders {
 				if s.ID == f.ID {
+					ws = append(ws, pluginSwitch{Plugin: f.Plugin, Shader: f.ID, Failed: true})
 					names = append(names, i18n.T("plugin.shaderOf", s.Name.In(lang), in.Manifest.Name.In(lang)))
 				}
 			}
@@ -319,9 +324,7 @@ func (a *AppAPI) pluginShadersFailed(list []mpv.PluginShader) {
 	if len(names) > 0 {
 		a.mpv.Notify(i18n.T("plugin.shaderFailed", strings.Join(names, i18n.T("plugin.listSep"))))
 	}
-	for _, f := range list {
-		_ = a.switchPluginShader("", pluginSwitch{Plugin: f.Plugin, Shader: f.ID, Failed: true})
-	}
+	_ = a.switchPluginShaders("", ws)
 }
 
 /* ---------- Reading and applying ---------- */

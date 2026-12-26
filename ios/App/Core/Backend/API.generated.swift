@@ -973,6 +973,7 @@ nonisolated extension API {
         var discHandoff: Bool = false
         var discFromMenu: Bool = false
         var discNotice: String = ""
+        var notice: API.PlayerNotice? = nil
         var analysisMode: String = ""
         var analysisOverlays: API.AnalysisOverlays = API.AnalysisOverlays()
         var splitCompare: Bool = false
@@ -1055,6 +1056,7 @@ nonisolated extension API {
             self.discHandoff = try from.decodeIfPresent(Bool.self, forKey: .discHandoff) ?? false
             self.discFromMenu = try from.decodeIfPresent(Bool.self, forKey: .discFromMenu) ?? false
             self.discNotice = try from.decodeIfPresent(String.self, forKey: .discNotice) ?? ""
+            self.notice = try from.decodeIfPresent(API.PlayerNotice.self, forKey: .notice)
             self.analysisMode = try from.decodeIfPresent(String.self, forKey: .analysisMode) ?? ""
             self.analysisOverlays = try from.decodeIfPresent(API.AnalysisOverlays.self, forKey: .analysisOverlays) ?? API.AnalysisOverlays()
             self.splitCompare = try from.decodeIfPresent(Bool.self, forKey: .splitCompare) ?? false
@@ -2351,6 +2353,8 @@ nonisolated extension API {
         var writeNfo: Bool = false
         var javaHomePath: String = ""
         var accent: String = ""
+        var themePack: String = ""
+        var themeAccentOff: Bool = false
         var windowMaterial: String = ""
         var motion: String = ""
         var blurOff: Bool = false
@@ -2467,6 +2471,8 @@ nonisolated extension API {
             self.writeNfo = try from.decodeIfPresent(Bool.self, forKey: .writeNfo) ?? false
             self.javaHomePath = try from.decodeIfPresent(String.self, forKey: .javaHomePath) ?? ""
             self.accent = try from.decodeIfPresent(String.self, forKey: .accent) ?? ""
+            self.themePack = try from.decodeIfPresent(String.self, forKey: .themePack) ?? ""
+            self.themeAccentOff = try from.decodeIfPresent(Bool.self, forKey: .themeAccentOff) ?? false
             self.windowMaterial = try from.decodeIfPresent(String.self, forKey: .windowMaterial) ?? ""
             self.motion = try from.decodeIfPresent(String.self, forKey: .motion) ?? ""
             self.blurOff = try from.decodeIfPresent(Bool.self, forKey: .blurOff) ?? false
@@ -3170,6 +3176,40 @@ nonisolated extension API {
         }
     }
 
+    /// service.PluginInfo
+    struct PluginInfo: Codable, Hashable, Sendable, Identifiable {
+        var id: String = ""
+        var version: String = ""
+        var name: [String: String] = [:]
+        var description: [String: String] = [:]
+        var author: String = ""
+        var homepage: String = ""
+        var license: String = ""
+        var shaders: [API.PluginShaderInfo] = []
+        var hdrPresets: [API.PluginItem] = []
+        var themes: [API.PluginTheme] = []
+        var enabled: Bool = false
+        var broken: String = ""
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let from = try decoder.container(keyedBy: CodingKeys.self)
+            self.id = try from.decodeIfPresent(String.self, forKey: .id) ?? ""
+            self.version = try from.decodeIfPresent(String.self, forKey: .version) ?? ""
+            self.name = try from.decodeIfPresent([String: String].self, forKey: .name) ?? [:]
+            self.description = try from.decodeIfPresent([String: String].self, forKey: .description) ?? [:]
+            self.author = try from.decodeIfPresent(String.self, forKey: .author) ?? ""
+            self.homepage = try from.decodeIfPresent(String.self, forKey: .homepage) ?? ""
+            self.license = try from.decodeIfPresent(String.self, forKey: .license) ?? ""
+            self.shaders = try from.decodeIfPresent([API.PluginShaderInfo].self, forKey: .shaders) ?? []
+            self.hdrPresets = try from.decodeIfPresent([API.PluginItem].self, forKey: .hdrPresets) ?? []
+            self.themes = try from.decodeIfPresent([API.PluginTheme].self, forKey: .themes) ?? []
+            self.enabled = try from.decodeIfPresent(Bool.self, forKey: .enabled) ?? false
+            self.broken = try from.decodeIfPresent(String.self, forKey: .broken) ?? ""
+        }
+    }
+
     /// service.ServerStatus
     struct ServerStatus: Codable, Hashable, Sendable, Identifiable {
         var id: String = ""
@@ -3572,6 +3612,20 @@ nonisolated extension API {
         }
     }
 
+    /// mpv.PlayerNotice
+    struct PlayerNotice: Codable, Hashable, Sendable {
+        var seq: Int = 0
+        var text: String = ""
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let from = try decoder.container(keyedBy: CodingKeys.self)
+            self.seq = try from.decodeIfPresent(Int.self, forKey: .seq) ?? 0
+            self.text = try from.decodeIfPresent(String.self, forKey: .text) ?? ""
+        }
+    }
+
     /// mpv.AnalysisOverlays
     struct AnalysisOverlays: Codable, Hashable, Sendable {
         var markers: Bool = false
@@ -3820,6 +3874,60 @@ nonisolated extension API {
         }
     }
 
+    /// service.PluginShaderInfo
+    struct PluginShaderInfo: Codable, Hashable, Sendable, Identifiable {
+        var id: String = ""
+        var name: [String: String] = [:]
+        var description: [String: String] = [:]
+        var `for`: String = ""
+        var on: Bool = false
+        var failed: Bool = false
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let from = try decoder.container(keyedBy: CodingKeys.self)
+            self.id = try from.decodeIfPresent(String.self, forKey: .id) ?? ""
+            self.name = try from.decodeIfPresent([String: String].self, forKey: .name) ?? [:]
+            self.description = try from.decodeIfPresent([String: String].self, forKey: .description) ?? [:]
+            self.`for` = try from.decodeIfPresent(String.self, forKey: .`for`) ?? ""
+            self.on = try from.decodeIfPresent(Bool.self, forKey: .on) ?? false
+            self.failed = try from.decodeIfPresent(Bool.self, forKey: .failed) ?? false
+        }
+    }
+
+    /// service.PluginItem
+    struct PluginItem: Codable, Hashable, Sendable, Identifiable {
+        var id: String = ""
+        var name: [String: String] = [:]
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let from = try decoder.container(keyedBy: CodingKeys.self)
+            self.id = try from.decodeIfPresent(String.self, forKey: .id) ?? ""
+            self.name = try from.decodeIfPresent([String: String].self, forKey: .name) ?? [:]
+        }
+    }
+
+    /// service.PluginTheme
+    struct PluginTheme: Codable, Hashable, Sendable, Identifiable {
+        var id: String = ""
+        var name: [String: String] = [:]
+        var light: API.Colors = API.Colors()
+        var dark: API.Colors = API.Colors()
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let from = try decoder.container(keyedBy: CodingKeys.self)
+            self.id = try from.decodeIfPresent(String.self, forKey: .id) ?? ""
+            self.name = try from.decodeIfPresent([String: String].self, forKey: .name) ?? [:]
+            self.light = try from.decodeIfPresent(API.Colors.self, forKey: .light) ?? API.Colors()
+            self.dark = try from.decodeIfPresent(API.Colors.self, forKey: .dark) ?? API.Colors()
+        }
+    }
+
     /// vfs.MSStream
     struct MSStream: Codable, Hashable, Sendable {
         var type: String = ""
@@ -3880,6 +3988,26 @@ nonisolated extension API {
         }
     }
 
+    /// plugin.Colors
+    struct Colors: Codable, Hashable, Sendable {
+        var accent: String = ""
+        var window: String = ""
+        var canvas: String = ""
+        var raised: String = ""
+        var sunken: String = ""
+
+        init() {}
+
+        init(from decoder: Decoder) throws {
+            let from = try decoder.container(keyedBy: CodingKeys.self)
+            self.accent = try from.decodeIfPresent(String.self, forKey: .accent) ?? ""
+            self.window = try from.decodeIfPresent(String.self, forKey: .window) ?? ""
+            self.canvas = try from.decodeIfPresent(String.self, forKey: .canvas) ?? ""
+            self.raised = try from.decodeIfPresent(String.self, forKey: .raised) ?? ""
+            self.sunken = try from.decodeIfPresent(String.self, forKey: .sunken) ?? ""
+        }
+    }
+
 }
 
 nonisolated extension API {
@@ -3908,6 +4036,7 @@ nonisolated extension API.Events {
     static let playerPrefs = BackendEvent<API.PlayerPrefsState>("myplayergo:player-prefs")
     static let players = BackendEvent<[API.InstancePlayer]>("myplayergo:players")
     static let playlist = BackendEvent<API.PlaylistState>("myplayergo:playlist")
+    static let plugins = BackendEvent<[API.PluginInfo]>("myplayergo:plugins")
     static let scrape = BackendEvent<API.Status>("myplayergo:scrape")
     static let searchIndex = BackendEvent<Int>("myplayergo:search-index")
     static let serverStatus = BackendEvent<[API.ServerStatus]>("myplayergo:server-status")
@@ -4101,11 +4230,6 @@ nonisolated extension Backend {
     /// and puts it in place; it returns the updated list. Progress arrives as
     /// ExtensionProgressEvent.
     @discardableResult func extensionInstall(_ id: String) async throws -> [API.ExtensionItem] { try await call("ExtensionInstall", [id]) }
-
-    /// ExtensionInstallFile has the user pick an extension's zip, fetched some
-    /// other way, and installs it; it returns the extension's id ("" when nothing
-    /// was picked).
-    @discardableResult func extensionInstallFile() async throws -> String { try await call("ExtensionInstallFile", []) }
 
     /// ExtensionStatus is the download of id in flight (Phase "" for none).
     @discardableResult func extensionStatus(_ id: String) async throws -> API.ExtensionProgress { try await call("ExtensionStatus", [id]) }

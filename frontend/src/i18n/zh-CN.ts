@@ -1601,6 +1601,7 @@ export const zhCN = {
       presetTitle: '映射预设',
       presetNone: '不使用',
       presetHint: '{curve} 曲线，显示器峰值 {peak} nits',
+      presetHintAuto: '{curve} 曲线，跟随显示器峰值',
       presetNoneHint: '按上面的色调映射',
       presetActive: '按映射预设「{name}」映射',
       clipPresetHint: '自动：按预设的曲线把高光压进显示器的峰值',

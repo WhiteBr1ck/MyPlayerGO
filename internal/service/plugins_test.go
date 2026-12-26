@@ -244,9 +244,9 @@ func TestBootColors(t *testing.T) {
 // An extra player's switch goes to the main process, which tells the others.
 func TestPluginSwitchFromInstance(t *testing.T) {
 	h, _, _ := newTestHub(t)
-	var got pluginSwitch
-	h.onPluginShader = func(origin string, w pluginSwitch) error {
-		got = w
+	var got []pluginSwitch
+	h.onPluginShaders = func(origin string, ws []pluginSwitch) error {
+		got = ws
 		h.broadcast("plugins", origin)
 		return nil
 	}
@@ -256,11 +256,11 @@ func TestPluginSwitchFromInstance(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	want := pluginSwitch{Plugin: "t.pack", Shader: "b", Failed: true}
-	if err := maker.post("/instance/plugin-shader", map[string]any{"id": "a", "switch": want}); err != nil {
+	want := []pluginSwitch{{Plugin: "t.pack", Shader: "b", Failed: true}, {Plugin: "t.pack", Shader: "a", On: true}}
+	if err := maker.post("/instance/plugin-shaders", map[string]any{"id": "a", "switches": want}); err != nil {
 		t.Fatal(err)
 	}
-	if got != want || <-h.commands("b") != "plugins" {
+	if !slices.Equal(got, want) || <-h.commands("b") != "plugins" {
 		t.Fatalf("%+v", got)
 	}
 }

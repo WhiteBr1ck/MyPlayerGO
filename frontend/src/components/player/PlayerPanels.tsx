@@ -549,22 +549,41 @@ const HdrPresetGroup: React.FC<{ ctl: PlayerController; hdrFilm: boolean; preset
   if (presets.length === 0) return null;
   const h = ctl.hdrMap;
   const cur = presets.find((p) => p.id === h.preset);
+  const options = [{ value: '', label: tr('player.hdr.presetNone') }, ...presets.map((p) => ({ value: p.id, label: presetName(p) }))];
+  const choose = (id: string) => {
+    const p = presets.find((x) => x.id === id);
+    ctl.patchHdr(p ? { ...p.hdr, preset: p.id, splitCompare: h.splitCompare, splitPosition: h.splitPosition } : NO_PRESET);
+  };
   return (
     <Group title={tr('player.hdr.presetTitle')}>
       <Plate className={hdrFilm ? undefined : 'pointer-events-none opacity-40'}>
-        <Segmented<string>
-          darkSurface
-          stretch
-          size="sm"
-          value={cur?.id ?? ''}
-          onChange={(id) => {
-            const p = presets.find((x) => x.id === id);
-            ctl.patchHdr(p ? { ...p.hdr, preset: p.id, splitCompare: h.splitCompare, splitPosition: h.splitPosition } : NO_PRESET);
-          }}
-          options={[{ value: '', label: tr('player.hdr.presetNone') }, ...presets.map((p) => ({ value: p.id, label: presetName(p) }))]}
-        />
+        {options.length <= 4 ? (
+          <Segmented<string> darkSurface stretch size="sm" value={cur?.id ?? ''} onChange={choose} options={options} />
+        ) : (
+          <div className="grid grid-cols-2 gap-1.5">
+            {options.map((o) => {
+              const sel = o.value === (cur?.id ?? '');
+              return (
+                <button
+                  key={o.value}
+                  type="button"
+                  aria-pressed={sel}
+                  onClick={() => choose(o.value)}
+                  className="ease-ui h-8 truncate rounded-[9px] px-2 text-[12px] font-semibold"
+                  style={{ background: sel ? 'var(--accent)' : 'rgba(255,255,255,0.07)', color: sel ? 'var(--accent-fg)' : 'rgba(255,255,255,0.85)' }}
+                >
+                  {o.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="t-xs -mt-1 leading-[1.6] text-white/50">
-          {cur ? tr('player.hdr.presetHint', { curve: cur.hdr.algorithm.toUpperCase(), peak: cur.hdr.targetPeak || tr('player.hdr.clipAuto') }) : tr('player.hdr.presetNoneHint')}
+          {!cur
+            ? tr('player.hdr.presetNoneHint')
+            : cur.hdr.targetPeak
+              ? tr('player.hdr.presetHint', { curve: cur.hdr.algorithm.toUpperCase(), peak: cur.hdr.targetPeak })
+              : tr('player.hdr.presetHintAuto', { curve: cur.hdr.algorithm.toUpperCase() })}
         </div>
       </Plate>
     </Group>

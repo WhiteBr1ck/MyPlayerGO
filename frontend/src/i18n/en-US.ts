@@ -1602,6 +1602,7 @@ export const enUS = {
       presetTitle: 'Mapping Preset',
       presetNone: 'None',
       presetHint: '{curve} curve, display peak {peak} nits',
+      presetHintAuto: "{curve} curve, the display's own peak",
       presetNoneHint: 'Follows the tone mapping above',
       presetActive: 'Mapped by the preset "{name}"',
       clipPresetHint: 'Auto: the preset\'s curve rolls highlights off into the display\'s peak',

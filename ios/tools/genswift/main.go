@@ -26,7 +26,7 @@ const (
 
 // skip are methods the iOS app has no use for: windows, the desktop's
 // updater and tray, mpv's own functions, the debugging aids.
-var skip = regexp.MustCompile(`^(SetMainWindow|SetInstance|ShowMainWindow|ShowPlayer|CloseFrameThumbs|PlayerPopup.*|PlayerWindow.*|PlayerSetInsets|PlayerGetWindowState|PlayerCaptionTheme|SetCaptionDark|SetTheme|NotifyThemeUpdated|Nvidia.*|Enhance.*|Mpv.*|Hdr.*|BDJ.*|Update(Download|Install|Apply)|DataDir.*|GetPlayers|PlayerCommand|Agent.*|DownloadReveal|DownloadsOpenDir|TidyDrives|HostInit|HostOpen|StartAccountSync|StartServerChecks|ResetServerStatus|TicketCopyPNG|RevealInExplorer|PlayerThumbnail.*|PlayMedia|StopMpv|GetMpvSnapshot|PlayerScreenshot.*|Drive.*|ProbeMedia)$`)
+var skip = regexp.MustCompile(`^(SetMainWindow|SetInstance|ShowMainWindow|ShowPlayer|CloseFrameThumbs|PlayerPopup.*|PlayerWindow.*|PlayerSetInsets|PlayerGetWindowState|PlayerCaptionTheme|SetCaptionDark|SetTheme|NotifyThemeUpdated|Nvidia.*|Enhance.*|Mpv.*|Hdr.*|BDJ.*|Update(Download|Install|Apply)|DataDir.*|GetPlayers|PlayerCommand|Agent.*|DownloadReveal|DownloadsOpenDir|TidyDrives|HostInit|HostOpen|StartAccountSync|StartServerChecks|ResetServerStatus|TicketCopyPNG|RevealInExplorer|PlayerThumbnail.*|PlayMedia|StopMpv|GetMpvSnapshot|PlayerScreenshot.*|Drive.*|Plugin.*|ProbeMedia)$`)
 
 var (
 	named = map[*types.TypeName]string{}
