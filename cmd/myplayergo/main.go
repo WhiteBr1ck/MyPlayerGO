@@ -250,6 +250,7 @@ func main() {
 		api.SetInstance()
 	}
 	mygo.App.WhenReady(func() {
+		service.StartHangWatch(api)
 		if instanceMode {
 			go func() { _, _ = api.PlayMedia(instanceReq) }()
 			return

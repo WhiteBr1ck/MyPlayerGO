@@ -25,7 +25,6 @@ import (
 
 var media struct {
 	mu      sync.Mutex
-	wired   bool
 	showing bool
 	key     string // what is shown
 	playing bool
@@ -34,7 +33,50 @@ var media struct {
 	at      time.Time
 	art     string // whose picture is wanted, or there
 	image   []byte
+	// next is what the system is to be told, by one goroutine at a time
+	// (busy): mygo waits for the UI thread, which may itself be in
+	// mediaObserve (full screen coming or going). Waited for with mu held,
+	// both stood still for good.
+	next func()
+	busy bool
 }
+
+// mediaTell has the system told by fn, or by what comes after it if that is
+// sooner. media.mu is held.
+func mediaTell(fn func()) {
+	m := &media
+	m.next = fn
+	if m.busy {
+		return
+	}
+	m.busy = true
+	go func() {
+		for {
+			m.mu.Lock()
+			fn := m.next
+			m.next = nil
+			if fn == nil {
+				m.busy = false
+				m.mu.Unlock()
+				return
+			}
+			m.mu.Unlock()
+			fn()
+		}
+	}()
+}
+
+var mediaWired sync.Once
+
+// What the system is told with (tests replace them).
+var (
+	mediaSet   = func(info mygo.NowPlayingInfo) { mygo.NowPlaying.Set(info) }
+	mediaClear = func() { mygo.NowPlaying.Clear() }
+	mediaWire  = func(command func(mygo.MediaCommand, time.Duration)) {
+		mygo.RunOnMain(winx.NameMediaControls)
+		mygo.NowPlaying.OnCommand(command)
+	}
+)
 
 // mediaObserve keeps the controls with the player.
 func (a *AppAPI) mediaObserve(s mpv.LiveSnapshot) {
@@ -49,17 +91,12 @@ func (a *AppAPI) mediaObserve(s mpv.LiveSnapshot) {
 	if !s.Running || s.Path == "" || s.Error != "" || s.Image {
 		if m.showing {
 			m.showing, m.key, m.art, m.image = false, "", "", nil
-			mygo.NowPlaying.Clear()
+			mediaTell(mediaClear)
 		}
 		return
 	}
 	if s.Loading && !m.showing {
 		return
-	}
-	if !m.wired {
-		m.wired = true
-		mygo.RunOnMain(winx.NameMediaControls)
-		mygo.NowPlaying.OnCommand(a.mediaCommand)
 	}
 	thumbs.mu.Lock()
 	prev, next := thumbs.hasPrev || len(s.Chapters) > 1, thumbs.hasNext || len(s.Chapters) > 1
@@ -108,7 +145,10 @@ func (a *AppAPI) mediaObserve(s mpv.LiveSnapshot) {
 	if next {
 		info.Commands |= mygo.MediaNext
 	}
-	mygo.NowPlaying.Set(info)
+	mediaTell(func() {
+		mediaWired.Do(func() { mediaWire(a.mediaCommand) })
+		mediaSet(info)
+	})
 }
 
 func boolKey(b bool) string {
