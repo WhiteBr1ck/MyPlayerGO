@@ -164,7 +164,10 @@ export const InstallFileRow: React.FC<{ last?: boolean }> = ({ last }) => {
     setInstalling(true);
     try {
       setPlugins(await desktopBridge.pluginInstall(offer.token));
-      showToast(tr('toast.extInstalled', { name: pluginText(offer.plugin.name, locale) }));
+      // Where to find what it brought: nothing changes by itself. After an update the user knows.
+      const { shaders, hdrPresets, name } = offer.plugin;
+      const where = offer.replaces ? 'toast.extInstalled' : shaders.length ? 'settings.plugins.gotShader' : hdrPresets.length ? 'settings.plugins.gotPreset' : 'settings.plugins.gotTheme';
+      showToast(tr(where, { name: pluginText(name, locale) }));
     } catch (e) {
       setRefused(errorMessage(e));
     } finally {
