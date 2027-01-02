@@ -10,6 +10,7 @@ export type MainNavId = 'home'
   | 'calendar'
   | 'search'
   | 'settings'
+  | `library:${string}`
   | `server:${string}`
   | `shortcut:${string}`
   | `pin:${string}`
@@ -801,6 +802,177 @@ export interface FolderShortcut {
   itemCount: number;
 }
 
+export type LocalLibraryType = 'movie' | 'tv' | 'anime' | 'vr' | 'mixed';
+export type LocalLibraryScrapeMode = '' | 'local_only' | 'local_first' | 'online' | 'off';
+export type LocalLibrarySaveNfo = '' | 'on' | 'off';
+export type LocalLibraryViewMode = '' | 'poster' | 'backdrop' | 'folder' | 'list';
+export type LocalLibrarySortBy = 'added' | 'release' | 'name' | 'year' | 'rating' | 'random';
+export type LocalLibraryFilter = 'all' | 'unplayed' | 'played' | 'favorite' | 'resumable' | 'unmatched';
+export type LocalLibraryRescan = '' | 'start' | '12h' | '24h' | 'manual';
+export type LocalLibraryMediaInfoMode = '' | 'persist' | 'restore' | 'off';
+
+export interface LocalLibraryScanPolicy {
+  maxDepth?: number;
+  maxItems?: number;
+  excludeDirs?: string[];
+  rescan?: LocalLibraryRescan;
+  includeExtra?: boolean;
+  mediaInfoMode?: LocalLibraryMediaInfoMode;
+  mediaInfoDir?: string;
+}
+
+export interface LocalLibraryScrapePolicy {
+  mode?: LocalLibraryScrapeMode;
+  nfoOnline?: boolean | null;
+  providers?: string[];
+  ownSources?: string[];
+  language?: string;
+  saveNfo?: LocalLibrarySaveNfo;
+  autoScrape?: boolean | null;
+}
+
+export interface LocalLibrary {
+  id: string;
+  name: string;
+  type: LocalLibraryType;
+  folders: string[];
+  pinned: boolean;
+  showOnHome: boolean;
+  viewMode?: LocalLibraryViewMode;
+  sortBy?: LocalLibrarySortBy | '';
+  sortOrder?: 'asc' | 'desc' | '';
+  scan: LocalLibraryScanPolicy;
+  scrape: LocalLibraryScrapePolicy;
+  createdAt: number;
+}
+
+export interface LibraryScanStatus {
+  libraryId: string;
+  running: boolean;
+  phase: '' | 'walking' | 'local-meta' | 'done' | 'cancelled' | 'error';
+  scannedDirs: number;
+  scannedFiles: number;
+  totalItems: number;
+  unitCount: number;
+  added: number;
+  removed: number;
+  offlineRoots?: string[];
+  lastScanned?: number;
+  error?: string;
+}
+
+export interface LocalLibraryQuery {
+  filter?: LocalLibraryFilter;
+  kind?: 'all' | 'movie' | 'show';
+  genre?: string;
+  actor?: string;
+  year?: number;
+  folder?: string;
+  search?: string;
+  sortBy?: LocalLibrarySortBy;
+  sortOrder?: 'asc' | 'desc';
+  seed?: number;
+  start?: number;
+  limit?: number;
+}
+
+export interface LocalLibraryMoviePart {
+  label: string;
+  order: number;
+  item: MediaItem;
+  watched: boolean;
+  progress?: number;
+  playedAt?: number;
+}
+
+export interface LocalLibraryCard {
+  kind: 'movie' | 'show';
+  key: string;
+  title: string;
+  originalTitle?: string;
+  year?: number;
+  releaseDate?: string;
+  rating?: number;
+  posterUrl?: string;
+  backdropUrl?: string;
+  genres?: string[];
+  tags?: string[];
+  actors?: string[];
+  partLabel?: string;
+  partCount?: number;
+  parts?: LocalLibraryMoviePart[];
+  resumePart?: number;
+  addedAt?: number;
+  matched: boolean;
+  watched: boolean;
+  favorite: boolean;
+  progress?: number;
+  item?: MediaItem;
+  showPath?: string;
+  episodeCount?: number;
+  specialCount?: number;
+  extraCount?: number;
+  watchedCount?: number;
+  seasonCount?: number;
+  sample?: MediaItem;
+  episodeIds?: string[];
+  rootFolders?: string[];
+}
+
+export interface LocalLibraryActorFacet {
+  name: string;
+  count: number;
+}
+
+export interface LocalLibraryFacets {
+  genres: string[];
+  actors?: LocalLibraryActorFacet[];
+  years: number[];
+  folders: string[];
+}
+
+export interface LocalLibraryPage {
+  items: LocalLibraryCard[];
+  total: number;
+  totalFiles: number;
+  facets: LocalLibraryFacets;
+  offlineRoots?: string[];
+}
+
+export interface LocalLibraryShowEpisode {
+  item: MediaItem;
+  season: number;
+  episode: number;
+  category?: 'main' | 'special' | 'bonus';
+  conflict?: boolean;
+}
+
+export interface LocalLibraryShowDetail {
+  key: string;
+  title: string;
+  posterUrl?: string;
+  backdropUrl?: string;
+  episodes: LocalLibraryShowEpisode[];
+  extras?: LocalLibraryShowEpisode[];
+  conflictCount?: number;
+  rootFolders?: string[];
+}
+
+export interface LocalLibraryHomeEntry {
+  library: LocalLibrary;
+  total: number;
+  totalFiles: number;
+  coverUrl?: string;
+  coverPosterUrl?: string;
+  offlineRoots?: string[];
+  items: LocalLibraryCard[];
+}
+
+export interface LocalLibraryHomePayload {
+  libraries: LocalLibraryHomeEntry[];
+  hero: MediaItem[];
+}
+
 export interface FontFolder {
   id: string;
   path: string;
@@ -1515,9 +1687,11 @@ export interface MetaView {
   title: string;
   originalTitle: string;
   year: number;
+  releaseDate?: string;
   overview: string;
   tagline: string;
   genres: string[];
+  tags?: string[];
   rating: number;
   runtimeMin: number;
   posterUrl?: string;
@@ -1525,6 +1699,7 @@ export interface MetaView {
   logoUrl?: string;
   cast: MetaPerson[];
   season?: number;
+  seasonZero?: boolean;
   episode?: number;
   episodeTitle?: string;
   episodeOverview?: string;

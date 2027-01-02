@@ -29,6 +29,9 @@ import (
 // can't read it. path is what the library stores (smb://, a WebDAV or
 // media-server URL, or a local path). Report carries the 媒体信息 sheet.
 func (a *AppAPI) ProbeMedia(serverID, path string) (mpv.ProbeResult, error) {
+	if res, ok := a.lookupRememberedMediaInfo(serverID, path); ok {
+		return res, nil
+	}
 	req, err := a.resolvePlayable(mpv.PlayRequest{Path: path, ServerID: serverID, ForceDirect: true, HasBlurayMenu: strings.HasSuffix(strings.ToLower(path), ".iso") || strings.Contains(strings.ToLower(path), "bdmv")})
 	if err != nil {
 		return mpv.ProbeResult{}, err
@@ -62,6 +65,7 @@ func (a *AppAPI) ProbeMedia(serverID, path string) (mpv.ProbeResult, error) {
 		return ""
 	})
 	if res, ok := a.probeWithMediaInfo(req, target, name); ok {
+		a.rememberMediaInfo(serverID, path, res)
 		return res, nil
 	}
 	res, err := a.mpv.ProbeRequest(target, req)
@@ -78,6 +82,7 @@ func (a *AppAPI) ProbeMedia(serverID, path string) (mpv.ProbeResult, error) {
 		}
 	}
 	res.Report = reportFromProbe(res, name, req)
+	a.rememberMediaInfo(serverID, path, res)
 	return res, nil
 }
 

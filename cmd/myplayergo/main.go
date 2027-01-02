@@ -243,6 +243,7 @@ func main() {
 			stopAndQuit()
 			return
 		}
+		api.StopLocalLibraries()
 		api.CloseFrameThumbs()
 		service.MarkQuitting()
 		service.AccountSyncOnQuit(api)

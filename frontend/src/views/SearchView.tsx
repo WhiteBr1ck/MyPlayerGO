@@ -50,7 +50,7 @@ const FILTERS: { key: FilterKey; label: 'search.filter.uhd' | 'search.filter.hdr
 
 const SearchResults: React.FC<{ onSeries: (g: LocalSeriesGroup) => void }> = ({ onSeries }) => {
   const t = useT();
-  const { searchQuery, setSearchQuery, servers, shortcuts, history, isDesktop } = useApp();
+  const { searchQuery, setSearchQuery, servers, shortcuts, libraries, history, isDesktop } = useApp();
   const ui = useSearchUi();
   const offered = useOfferedScopes();
   const scope = offered.includes(ui.scope) ? ui.scope : 'all';
@@ -114,10 +114,11 @@ const SearchResults: React.FC<{ onSeries: (g: LocalSeriesGroup) => void }> = ({ 
     const seen = new Set<string>();
     for (const d of corpus.docs) if (d.facts?.source) seen.add(d.facts.source);
     const out = [{ value: '', label: t('search.filter.allSources') }];
+    for (const l of libraries) if (seen.has(`lib:${l.id}`)) out.push({ value: `lib:${l.id}`, label: l.name });
     for (const s of servers) if (seen.has(s.id)) out.push({ value: s.id, label: s.name });
     for (const s of shortcuts) if (seen.has(`sc:${s.id}`)) out.push({ value: `sc:${s.id}`, label: s.name });
     return out;
-  }, [corpus.docs, servers, shortcuts, t]);
+  }, [corpus.docs, libraries, servers, shortcuts, t]);
 
   const toggle = (k: FilterKey) =>
     setFilters((f) => {

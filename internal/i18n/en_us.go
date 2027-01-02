@@ -111,6 +111,10 @@ var enUS = map[string]string{
 	// API / Service errors
 	"svc.err.serverNotFound":        "Server not found",
 	"svc.err.folderNotFound":        "Folder not found",
+	"svc.err.libraryNotFound":       "Library not found",
+	"svc.err.libraryNameRequired":   "Enter a library name",
+	"svc.err.libraryShowNotFound":   "Series not found",
+	"svc.err.libraryRootInvalid":    "Folder does not exist or is not in this library",
 	"svc.err.notMediaServer":        "Not a Jellyfin, Emby, Plex or 飞牛影视 server",
 	"svc.err.webUrlOnly":            "Only web URLs can be opened",
 	"svc.err.syncHostRequired":      "Enter a sync server address",

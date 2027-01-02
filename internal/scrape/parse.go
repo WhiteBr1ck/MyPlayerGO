@@ -12,12 +12,13 @@ import (
 
 // Guess is what a file name (and the folders around it) says.
 type Guess struct {
-	Title    string `json:"title"`    // best search title (prefer the Latin/original title when present)
-	AltTitle string `json:"altTitle"` // the other one (e.g. the Chinese title from 【】), "" if none
-	Year     int    `json:"year"`
-	Season   int    `json:"season"` // 0 when not a series, or a special (Episode > 0)
-	Episode  int    `json:"episode"`
-	Kind     string `json:"kind"` // "movie" or "tv"
+	Title     string `json:"title"`    // best search title (prefer the Latin/original title when present)
+	AltTitle  string `json:"altTitle"` // the other one (e.g. the Chinese title from 【】), "" if none
+	Year      int    `json:"year"`
+	Season    int    `json:"season"` // 0 when not a series or when explicitly Specials (SeasonSet=true)
+	SeasonSet bool   `json:"seasonSet,omitempty"`
+	Episode   int    `json:"episode"`
+	Kind      string `json:"kind"` // "movie" or "tv"
 	// KindSure: the kind comes from a marker (剧场版, The Movie, S01E02, 第3集),
 	// not from the absence of episode numbers.
 	KindSure bool `json:"kindSure"`
@@ -32,9 +33,6 @@ type Guess struct {
 	tmdbDir string
 	// tmdbOwn: nothing but disc folders lie between the marked folder and the file.
 	tmdbOwn bool
-	// special: the name states season 0, "S00E01". Without it a missing
-	// season is the first.
-	special bool
 }
 
 // MinConfidence is the least Confidence a name needs to be matched automatically.
@@ -243,12 +241,12 @@ func ParseName(fileName string) Guess {
 			g.Season = 0
 		}
 	}
-	if g.Episode > 0 && g.Season == 0 && !g.special {
+	if g.Episode > 0 && g.Season == 0 && !g.SeasonSet {
 		g.Season = 1
 	}
 	g.Kind = "movie"
 	switch {
-	case g.Season > 0 || g.Episode > 0:
+	case g.Season > 0 || g.SeasonSet || g.Episode > 0:
 		g.Kind, g.KindSure = "tv", true
 	case movieMark:
 		g.KindSure = true
@@ -397,7 +395,8 @@ func cleanBracket(s string, g *Guess, explicitEp *bool) string {
 		s = reParenYear.ReplaceAllString(s, " ")
 	}
 	if m := reSxEAny.FindStringSubmatch(s); m != nil {
-		setCode(g, atoi(m[1]), atoi(m[2]))
+		setExplicitSeason(g, atoi(m[1]))
+		setSE(g, 0, atoi(m[2]))
 		*explicitEp = true
 		s = reSxEAny.ReplaceAllString(s, " ")
 	}
@@ -492,7 +491,7 @@ func titleFromText(s string, g *Guess, explicitEp *bool) (latin, cjk string) {
 			if (l == "season" || l == "episode" || l == "ep") && i+1 < len(toks) && reTokNum.MatchString(toks[i+1]) {
 				n := atoi(strings.SplitN(strings.ToLower(toks[i+1]), "v", 2)[0])
 				if l == "season" {
-					setSE(g, n, 0)
+					setExplicitSeason(g, n)
 					seasonAt = i + 1
 				} else {
 					setSE(g, 0, n)
@@ -644,11 +643,13 @@ func isStrongNoise(l string) bool {
 
 func applyMarker(g *Guess, t string) {
 	if m := reTokSxE.FindStringSubmatch(t); m != nil {
-		setCode(g, atoi(m[1]), atoi(m[2]))
+		setExplicitSeason(g, atoi(m[1]))
+		setSE(g, 0, atoi(m[2]))
 	} else if m := reTokS.FindStringSubmatch(t); m != nil {
-		setSE(g, atoi(m[1]), 0)
+		setExplicitSeason(g, atoi(m[1]))
 	} else if m := reTokXxY.FindStringSubmatch(t); m != nil {
-		setSE(g, atoi(m[1]), atoi(m[2]))
+		setExplicitSeason(g, atoi(m[1]))
+		setSE(g, 0, atoi(m[2]))
 	} else if m := reTokEp.FindStringSubmatch(t); m != nil {
 		setSE(g, 0, atoi(m[1]+m[2]))
 	} else if m := reTokCN.FindStringSubmatch(t); m != nil {
@@ -664,24 +665,24 @@ func applyCN(g *Guess, num, unit string) {
 		return
 	}
 	if unit == "季" {
-		setSE(g, n, 0)
+		setExplicitSeason(g, n)
 	} else {
 		setSE(g, 0, n)
 	}
 }
 
-// setCode records a full code, "S02E09"; season 0 is the specials.
-func setCode(g *Guess, season, episode int) {
-	if season == 0 && episode > 0 && g.Season == 0 && g.Episode == 0 {
-		g.special = true
+func setExplicitSeason(g *Guess, season int) {
+	if !g.SeasonSet && g.Season == 0 {
+		g.Season = season
+		g.SeasonSet = true
 	}
-	setSE(g, season, episode)
 }
 
 // setSE records numbering unless already known (【】 blocks are parsed first and win).
 func setSE(g *Guess, season, episode int) {
-	if season > 0 && g.Season == 0 && !g.special {
+	if season > 0 && !g.SeasonSet && g.Season == 0 {
 		g.Season = season
+		g.SeasonSet = true
 	}
 	if episode > 0 && g.Episode == 0 {
 		g.Episode = episode
@@ -799,21 +800,28 @@ func parseIn(file string, dirs []string) Guess {
 	}
 	i := 0
 	season, inSeason := seasonDir(dirs[0])
+	if !inSeason && g.Episode > 0 {
+		if sn, title, ok := SeasonFolder(dirs[0]); ok && sn == 0 && title == "" {
+			season, inSeason = 0, true
+		}
+	}
 	if inSeason {
 		i = 1
 	}
 	for i < len(dirs) && genericDir(dirs[i]) {
 		i++
 	}
-	coded := reSxEAny.MatchString(file)
-	specials := inSeason && season == 0 || strings.EqualFold(strings.TrimSpace(dirs[0]), "specials")
-	if specials && g.Episode > 0 && !coded {
-		g.Season, g.special = 0, true // "Season 0/01.mkv", "Specials/01.mkv"
-	}
-	if inSeason && season > 0 && !g.special && (g.Season == 0 || g.Season == 1 && season != 1 && !coded && !strings.Contains(file, "季")) {
-		g.Season = season
+	if strings.EqualFold(strings.TrimSpace(dirs[0]), "specials") && g.Episode > 0 && !reSxEAny.MatchString(file) {
+		g.Season, g.SeasonSet = 0, true
 	}
 	if inSeason {
+		if season > 0 && (!g.SeasonSet || g.Season == 1 && season != 1 && !reSxEAny.MatchString(file) && !strings.Contains(file, "季")) {
+			g.Season = season
+			g.SeasonSet = true
+		} else if season == 0 && !g.SeasonSet {
+			g.Season = 0
+			g.SeasonSet = true
+		}
 		g.Kind, g.KindSure = "tv", true
 	}
 	if i >= len(dirs) {
@@ -831,14 +839,15 @@ func parseIn(file string, dirs []string) Guess {
 		if g.Year == 0 || inSeason {
 			g.Year = fg.Year
 		}
-		if g.Season == 0 && fg.Season > 0 && !g.special {
+		if !g.SeasonSet && g.Season == 0 && fg.Season > 0 {
 			g.Season = fg.Season
+			g.SeasonSet = true
 		}
-		if g.Episode > 0 && g.Season == 0 && !g.special {
+		if g.Episode > 0 && g.Season == 0 && !g.SeasonSet {
 			g.Season = 1
 		}
 		switch {
-		case g.Season > 0 || g.Episode > 0:
+		case g.Season > 0 || g.SeasonSet || g.Episode > 0:
 			g.Kind, g.KindSure = "tv", true
 		default:
 			g.Kind, g.KindSure = fg.Kind, fg.KindSure
@@ -854,8 +863,9 @@ func parseIn(file string, dirs []string) Guess {
 				g.AltTitle = t
 			}
 		}
-		if g.Season == 0 && fg.Season > 0 && g.Episode > 0 && !g.special {
+		if !g.SeasonSet && g.Season == 0 && fg.Season > 0 && g.Episode > 0 {
 			g.Season = fg.Season
+			g.SeasonSet = true
 		}
 		if !g.KindSure && fg.KindSure {
 			g.Kind, g.KindSure = fg.Kind, true

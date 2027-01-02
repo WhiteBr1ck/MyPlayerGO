@@ -16,9 +16,10 @@ import { useImmersive } from './ms/msCore';
 import { useFullBackdrop } from '../lib/backdrop';
 import { useLogo } from '../lib/logo';
 import { metaKey, ownTitle, showsScrapedTitle, useMeta, withMeta } from '../lib/meta';
-import { bySeason, nextUp, WATCHED } from '../lib/nextUp';
+import { bySeason, WATCHED } from '../lib/nextUp';
 import { resumeSec } from '../lib/resume';
 import { openLocalDetail, useLocalDetail } from '../lib/detail';
+import { registerFolderItems } from '../lib/queue';
 import { workKey } from '../lib/workKey';
 import { DownloadButton, SeasonDownloads } from './DownloadControls';
 import { useWatchedMarks } from './watched';
@@ -37,8 +38,14 @@ export interface LocalSeriesGroup {
   key: string;
   /** The first episode's match: the show's title, artwork and story. */
   meta: MetaView;
-  /** In season and episode order. */
+  /** Main episodes and Season 0 specials in season and episode order. */
   episodes: { item: MediaItem; meta: MetaView }[];
+  /** Bonus/extra videos (NCOP, NCED, BD Menu, PV, CM, Commentary) kept apart from episode counts & mark-all. */
+  extras?: { item: MediaItem; meta: MetaView }[];
+  /** Episode file paths colliding on the same (Season, Episode) number. */
+  conflicts?: ReadonlySet<string>;
+  /** Number of duplicate episode number slots detected. */
+  conflictCount?: number;
 }
 
 /** The series a match is an episode of, or "" (a film, a show's page). */
@@ -76,9 +83,17 @@ export function groupEpisodes(files: MediaItem[], metas: (MetaView | null)[]): {
   return { groups, of };
 }
 
-/** "S01E03". */
+/** "S01E03" or "S00E01" (empty when unnumbered). */
 export function episodeCode(m: MetaView): string {
-  return `S${String(m.season ?? 0).padStart(2, '0')}E${String(m.episode ?? 0).padStart(2, '0')}`;
+  if (!m.episode) return '';
+  return `S${String(m.season ?? 0).padStart(2, '0')}E${String(m.episode).padStart(2, '0')}`;
+}
+
+/** Main numbered seasons drive counts, next-up, and mark-all; fall back to all
+ * non-bonus episodes when a show has only specials/unnumbered entries. */
+function primaryEpisodesOf(g: LocalSeriesGroup): { item: MediaItem; meta: MetaView }[] {
+  const numbered = g.episodes.filter((e) => (e.meta.season ?? 0) > 0);
+  return numbered.length > 0 ? numbered : g.episodes;
 }
 
 /** How far each file was watched (0..1): marked, else from the history. */
@@ -105,24 +120,48 @@ export function useWatched(): (item: MediaItem) => number {
 const DONE = WATCHED;
 
 /** The watched count, and the episode to go on with: the one left half way
- * (the latest played), else the one after the last finished, else the first. */
+ * (the latest played), else the one after the last finished, else the first.
+ * Bonus extras are excluded; numbered seasons take precedence over specials. */
 function useSeriesState(g: LocalSeriesGroup) {
   const { history } = useApp();
   const watched = useWatched();
   return useMemo(() => {
     const p = g.episodes.map((e) => watched(e.item));
-    const done = p.filter((x) => x >= DONE).length;
-    const next = nextUp(p, (i) => history.find((h) => h.path === g.episodes[i].item.path)?.playedAt ?? 0, (i) => !g.episodes[i].meta.season);
-    return { progress: p, done, next, resume: p[next] > 0.02 && p[next] < DONE ? p[next] : 0 };
+    const primary = primaryEpisodesOf(g);
+    const primaryIndices = primary.map((pe) => g.episodes.indexOf(pe)).filter((i) => i >= 0);
+    const done = primaryIndices.filter((i) => p[i] >= DONE).length;
+    const playedAt = (item: MediaItem) => history.find((h) => h.path === item.path)?.playedAt ?? 0;
+    let next = -1;
+    let latest = 0;
+    for (const i of primaryIndices) {
+      const x = p[i];
+      if (x > 0.02 && x < DONE) {
+        const t = playedAt(g.episodes[i].item);
+        if (next < 0 || t > latest) {
+          next = i;
+          latest = t;
+        }
+      }
+    }
+    if (next < 0 && primaryIndices.length > 0) {
+      let lastPos = -1;
+      primaryIndices.forEach((idx, pos) => {
+        if (p[idx] >= DONE) lastPos = pos;
+      });
+      next = lastPos >= 0 && lastPos + 1 < primaryIndices.length ? primaryIndices[lastPos + 1] : primaryIndices[0];
+    }
+    if (next < 0) next = 0;
+    return { progress: p, done, primaryTotal: primaryIndices.length, next, resume: p[next] > 0.02 && p[next] < DONE ? p[next] : 0 };
   }, [g, history, watched]);
 }
 
-/** 全部标记为已看 / 未看: every episode of the show here. */
+/** 全部标记为已看 / 未看: marks main episodes (never bonus extras). */
 function useMarkAll(g: LocalSeriesGroup, done: number) {
   const t = useT();
   const { setWatched } = useWatchedMarks();
-  const all = done >= g.episodes.length;
-  return { all, label: all ? t('detail.series.markAllUnwatched') : t('detail.series.markAllWatched'), run: () => setWatched(g.episodes.map((e) => e.item), !all) };
+  const targets = primaryEpisodesOf(g);
+  const all = targets.length > 0 && done >= targets.length;
+  return { all, label: all ? t('detail.series.markAllUnwatched') : t('detail.series.markAllWatched'), run: () => setWatched(targets.map((e) => e.item), !all) };
 }
 
 /** A show's own title, or the folder's files' when 显示刮削后的片名 is off. */
@@ -334,13 +373,30 @@ export const LocalSeriesPage: React.FC<{ group: LocalSeriesGroup; onBack: () => 
   const m = group.meta;
   const [heroLoaded, setHeroLoaded] = useState(false);
 
-  const seasons = useMemo(() => [...new Set(group.episodes.map((e) => e.meta.season ?? 0))].sort(bySeason), [group]);
-  const nextEp = group.episodes[st.next];
-  const [season, setSeason] = useState<number>(() => nextEp.meta.season ?? 0);
+  const seasons = useMemo(
+    () =>
+      [...new Set(group.episodes.map((e) => e.meta.season ?? 0))].sort((a, b) => {
+        if (a === b) return 0;
+        if (a === 0) return 1; // Specials (Season 0) appear after numbered seasons.
+        if (b === 0) return -1;
+        return a - b;
+      }),
+    [group],
+  );
+  const extras = group.extras ?? [];
+  const nextEp = group.episodes[st.next] ?? group.episodes[0] ?? extras[0];
+  const [tab, setTab] = useState<number | 'extras'>(() => (group.episodes.length > 0 ? nextEp.meta.season ?? seasons[0] : 'extras'));
   useEffect(() => {
-    if (!seasons.includes(season)) setSeason(seasons[0]);
-  }, [seasons, season]);
-  const shown = group.episodes.map((e, i) => ({ ...e, i })).filter((e) => (e.meta.season ?? 0) === season);
+    if (tab === 'extras') {
+      if (extras.length === 0 && seasons.length > 0) setTab(seasons[0]);
+    } else if (!seasons.includes(tab)) {
+      setTab(seasons.length > 0 ? seasons[0] : 'extras');
+    }
+  }, [seasons, extras.length, tab]);
+  const showingExtras = tab === 'extras';
+  const shown = showingExtras
+    ? extras.map((e, i) => ({ ...e, i, prog: 0 }))
+    : group.episodes.map((e, i) => ({ ...e, i, prog: st.progress[i] ?? 0 })).filter((e) => (e.meta.season ?? 0) === tab);
   const { servers } = useApp();
   const downloadable = shown.filter((e) => canDownload(e.item, servers));
 
@@ -349,12 +405,18 @@ export const LocalSeriesPage: React.FC<{ group: LocalSeriesGroup; onBack: () => 
   const title = show.title;
   const original = showsScrapedTitle() && m.originalTitle && m.originalTitle !== title ? m.originalTitle : '';
   // The match is the first episode's that has the show's details.
-  const backdrop = useFullBackdrop(m.backdropUrl, metaKey((group.episodes.find((e) => e.meta.backdropUrl === m.backdropUrl) ?? group.episodes[0]).item));
+  const anchorItem = (group.episodes.find((e) => e.meta.backdropUrl === m.backdropUrl) ?? group.episodes[0] ?? extras[0]).item;
+  const backdrop = useFullBackdrop(m.backdropUrl, metaKey(anchorItem));
   const [logo, logoFailed] = useLogo(m.logoUrl);
-  const n = group.episodes.length;
+  const numberedSeasonCount = seasons.filter((s) => s > 0).length;
+  const n = st.primaryTotal || group.episodes.length;
   const resumeAt = st.resume > 0 ? resumeSec({ ...nextEp.item, progress: st.resume }, history) : 0;
-  const playNext = () => playItem(withMeta(nextEp.item, nextEp.meta));
-  const playLabel = `${st.resume > 0 ? t('detail.series.continueEp', { code: episodeCode(nextEp.meta) }) : t('detail.series.playEp', { code: episodeCode(nextEp.meta) })}${resumeAt ? `\u3000${formatDuration(resumeAt)}` : ''}`;
+  const playNext = () => {
+    registerFolderItems(primaryEpisodesOf(group).map((e) => e.item));
+    playItem(withMeta(nextEp.item, nextEp.meta));
+  };
+  const nextCode = episodeCode(nextEp.meta) || nextEp.item.title;
+  const playLabel = `${st.resume > 0 ? t('detail.series.continueEp', { code: nextCode }) : t('detail.series.playEp', { code: nextCode })}${resumeAt ? `\u3000${formatDuration(resumeAt)}` : ''}`;
 
   return (
     <div className="ms-detail detail-page anim-fade relative min-h-full">
@@ -406,7 +468,7 @@ export const LocalSeriesPage: React.FC<{ group: LocalSeriesGroup; onBack: () => 
             )}
             {m.year ? <span>{m.year}</span> : null}
             {m.officialRating && <span className="ms-rating-frame">{m.officialRating}</span>}
-            <span>{[seasons.length > 1 ? t('detail.series.seasonsCount', { count: seasons.length }) : '', t('detail.series.episodesCount', { count: n })].filter(Boolean).join(' ')}</span>
+            <span>{[numberedSeasonCount > 1 ? t('detail.series.seasonsCount', { count: numberedSeasonCount }) : '', t('detail.series.episodesCount', { count: n })].filter(Boolean).join(' ')}</span>
             {m.genres.length > 0 && <span>{m.genres.slice(0, 3).join(t('common.listSep'))}</span>}
           </div>
           <div className="mt-6 flex items-center gap-2.5">
@@ -433,50 +495,84 @@ export const LocalSeriesPage: React.FC<{ group: LocalSeriesGroup; onBack: () => 
         )}
         <section>
           <div className="mb-4 flex flex-wrap items-center gap-2">
-            {seasons.length > 1 ? (
-              seasons.map((s) => {
-                const left = group.episodes.filter((e, i) => (e.meta.season ?? 0) === s && st.progress[i] < DONE).length;
-                return (
-                  <button key={s} type="button" className="season-pill" data-on={season === s || undefined} onClick={() => setSeason(s)}>
-                    {s > 0 ? t('detail.series.seasonN', { n: s }) : t('detail.series.specials')}
-                    {left > 0 && <span className="season-count">{left}</span>}
+            {seasons.length > 1 || extras.length > 0 ? (
+              <>
+                {seasons.map((s) => {
+                  const left = group.episodes.filter((e, i) => (e.meta.season ?? 0) === s && st.progress[i] < DONE).length;
+                  return (
+                    <button key={s} type="button" className="season-pill" data-on={tab === s || undefined} onClick={() => setTab(s)}>
+                      {s > 0 ? t('detail.series.seasonN', { n: s }) : t('detail.series.specials')}
+                      {left > 0 && <span className="season-count">{left}</span>}
+                    </button>
+                  );
+                })}
+                {extras.length > 0 && (
+                  <button type="button" className="season-pill" data-on={showingExtras || undefined} onClick={() => setTab('extras')}>
+                    {t('detail.series.extrasTab')}
+                    <span className="season-count">{extras.length}</span>
                   </button>
-                );
-              })
+                )}
+              </>
             ) : (
-              <h2 className="t-lg mr-1 font-semibold">{season > 0 ? t('detail.series.seasonN', { n: season }) : t('detail.series.specials')}</h2>
+              <h2 className="t-lg mr-1 font-semibold">{typeof tab === 'number' && tab > 0 ? t('detail.series.seasonN', { n: tab }) : t('detail.series.episodesHeading')}</h2>
             )}
             <span className="t-xs t-num ml-1" style={{ color: 'var(--ink-3)' }}>
-              {t('detail.series.watchedOf', { done: shown.filter((e) => st.progress[e.i] >= DONE).length, total: shown.length })}
+              {showingExtras
+                ? t('detail.series.extrasCount', { count: shown.length })
+                : t('detail.series.watchedOf', { done: shown.filter((e) => e.prog >= DONE).length, total: shown.length })}
             </span>
             {downloadable.length > 0 && (
               <div className="ml-auto">
-                <SeasonDownloads eps={downloadable.map((e) => ({ k: e.item, req: () => requestFromItem(withMeta(e.item, e.meta)), watched: st.progress[e.i] >= DONE }))} />
+                <SeasonDownloads eps={downloadable.map((e) => ({ k: e.item, req: () => requestFromItem(withMeta(e.item, e.meta)), watched: e.prog >= DONE }))} />
               </div>
             )}
           </div>
+          {!showingExtras && (group.conflictCount ?? 0) > 0 && (
+            <div className="mb-3 flex items-center gap-2 rounded-[12px] px-3.5 py-2" style={{ background: 'var(--warn-soft)', color: 'var(--warn)' }}>
+              <Icon name="circle-alert" size={15} still />
+              <span className="t-xs font-medium">{t('detail.series.conflictBanner', { count: group.conflictCount! })}</span>
+            </div>
+          )}
           <div className="space-y-1.5">
             {shown.map((e, k) => (
-              <EpisodeRow key={e.item.path} item={e.item} seed={e.meta} progress={st.progress[e.i]} index={k} downloadable={canDownload(e.item, servers)} />
+              <EpisodeRow
+                key={e.item.path}
+                item={e.item}
+                seed={e.meta}
+                progress={e.prog}
+                index={k}
+                downloadable={canDownload(e.item, servers)}
+                conflict={!showingExtras && Boolean(group.conflicts?.has(e.item.path))}
+                onBeforePlay={() => registerFolderItems(shown.map((x) => x.item))}
+              />
             ))}
           </div>
         </section>
-        <Stills bleed={PAD} of={{ serverId: group.episodes[0].item.serverId, path: group.episodes[0].item.path, key: metaKey(group.episodes[0].item), show: true }} />
+        <Stills bleed={PAD} of={{ serverId: anchorItem.serverId, path: anchorItem.path, key: metaKey(anchorItem), show: true }} />
       </div>
     </div>
   );
 };
 
-const EpisodeRow: React.FC<{ item: MediaItem; seed: MetaView; progress: number; index: number; downloadable?: boolean }> = ({ item: raw, seed, progress, index, downloadable }) => {
+const EpisodeRow: React.FC<{ item: MediaItem; seed: MetaView; progress: number; index: number; downloadable?: boolean; conflict?: boolean; onBeforePlay?: () => void }> = ({
+  item: raw,
+  seed,
+  progress,
+  index,
+  downloadable,
+  conflict,
+  onBeforePlay,
+}) => {
   const t = useT();
   const { playItem } = useApp();
   const menu = useContextMenu();
   const menus = useItemMenus();
-  // Follows later changes (a match corrected from this row's menu).
-  const m = useMeta(raw) ?? seed;
+  // Follows later changes (a match corrected from this row's menu), preserving
+  // authoritative Season 0 from seed when not overridden.
+  const live = useMeta(raw);
+  const m = live ? { ...live, season: seed.season ?? live.season, episode: seed.episode || live.episode } : seed;
   const scraped = showsScrapedTitle();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const item = useMemo(() => withMeta(raw, m), [raw, m, scraped]);
+  const item = withMeta(raw, m);
   const open = () => openLocalDetail(raw);
   const img = m.stillUrl || m.backdropUrl;
   const dur = item.durationSec || (m.runtimeMin ? m.runtimeMin * 60 : 0);
@@ -484,6 +580,7 @@ const EpisodeRow: React.FC<{ item: MediaItem; seed: MetaView; progress: number; 
   const partial = progress > 0.02 && !done;
   const name = (scraped && m.episodeTitle) || ownTitle(raw);
   const overview = scraped ? m.episodeOverview : '';
+  const code = episodeCode(m);
   return (
     <div
       role="button"
@@ -505,6 +602,7 @@ const EpisodeRow: React.FC<{ item: MediaItem; seed: MetaView; progress: number; 
             style={{ background: 'var(--accent)', color: 'var(--accent-fg)' }}
             onClick={(e) => {
               e.stopPropagation();
+              onBeforePlay?.();
               playItem(item);
             }}
           >
@@ -523,6 +621,11 @@ const EpisodeRow: React.FC<{ item: MediaItem; seed: MetaView; progress: number; 
             {scraped && m.episode ? `${m.episode}. ` : ''}
             {name}
           </span>
+          {conflict && (
+            <span className="inline-flex h-[18px] shrink-0 items-center rounded-[5px] px-1.5 text-[10px] font-semibold" style={{ background: 'var(--warn-soft)', color: 'var(--warn)' }}>
+              {t('detail.series.conflictTag')}
+            </span>
+          )}
           {done && (
             <span className="shrink-0" style={{ color: 'var(--ok)' }} data-tip={t('detail.series.watched')}>
               <Glyph name="check" size={14} strokeWidth={2.6} />
@@ -530,7 +633,7 @@ const EpisodeRow: React.FC<{ item: MediaItem; seed: MetaView; progress: number; 
           )}
         </div>
         <div className="t-xs t-num mt-0.5 flex gap-3" style={{ color: 'var(--ink-3)' }}>
-          <span>{episodeCode(m)}</span>
+          {code && <span>{code}</span>}
           {dur > 0 && <span>{formatDuration(dur)}</span>}
           {partial && dur > 0 && <span>{t('detail.remaining', { time: formatDuration(Math.max(0, dur * (1 - progress))) })}</span>}
         </div>

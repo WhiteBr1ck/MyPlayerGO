@@ -17,6 +17,7 @@ import (
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/mpv"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/scrape"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/vfs"
 )
@@ -155,6 +156,39 @@ func (p *playlist) continuesMovie() bool {
 		p.items[p.at].MovieID != "" && p.items[p.at].MovieID == p.items[i].MovieID
 }
 
+// hasContinuousDiscNext reports whether the next item in the playlist is the
+// next disc of the same multi-CD movie (same directory + same base stem before
+// explicit CD/Disc/Part suffix, higher numeric order). Multi-CD discs always
+// auto-continue seamlessly even when global AutoNext is off.
+func (p *playlist) hasContinuousDiscNext() bool {
+	if len(p.next) > 0 || p.audio || p.at < 0 || p.at >= len(p.items) {
+		return false
+	}
+	nxt := p.step(1)
+	if nxt < 0 || nxt >= len(p.items) {
+		return false
+	}
+	return sameMultiDiscNext(p.items[p.at].Path, p.items[nxt].Path)
+}
+
+func sameMultiDiscNext(curPath, nextPath string) bool {
+	if curPath == "" || nextPath == "" {
+		return false
+	}
+	cDir := strings.ToLower(filepath.Dir(strings.ReplaceAll(curPath, `\`, "/")))
+	nDir := strings.ToLower(filepath.Dir(strings.ReplaceAll(nextPath, `\`, "/")))
+	if cDir != nDir {
+		return false
+	}
+	cName := filepath.Base(strings.ReplaceAll(curPath, `\`, "/"))
+	nName := filepath.Base(strings.ReplaceAll(nextPath, `\`, "/"))
+	cBase := strings.TrimSuffix(cName, filepath.Ext(cName))
+	nBase := strings.TrimSuffix(nName, filepath.Ext(nName))
+	cStem, _, cOrder, cOK := scrape.ParseDiscPart(cBase)
+	nStem, _, nOrder, nOK := scrape.ParseDiscPart(nBase)
+	return cOK && nOK && nOrder > cOrder && strings.EqualFold(cStem, nStem)
+}
+
 func (a *AppAPI) playlistState() PlaylistState {
 	s := a.store.Snapshot().Settings
 	p := playing
@@ -236,7 +270,7 @@ func (a *AppAPI) applyLoop() {
 	}
 	s := a.store.Snapshot().Settings
 	playing.mu.Lock()
-	audio, more, nextDisc := playing.audio, playing.hasNext(), playing.continuesMovie()
+	audio, more, discNext := playing.audio, playing.hasNext(), playing.continuesMovie() || playing.hasContinuousDiscNext()
 	playing.mu.Unlock()
 	action := s.EndAction
 	if audio {
@@ -244,7 +278,7 @@ func (a *AppAPI) applyLoop() {
 		if s.MusicRepeat == "one" {
 			action = "loop"
 		}
-	} else if nextDisc || s.AutoNext && more {
+	} else if (s.AutoNext && more) || discNext {
 		action = "pause"
 	}
 	_ = a.mpv.SetEndAction(action)
@@ -569,9 +603,10 @@ func (a *AppAPI) playlistClosed() {
 func (a *AppAPI) playlistEnded(audio bool) bool {
 	s := a.store.Snapshot().Settings
 	playing.mu.Lock()
-	put := len(playing.next) > 0 || playing.continuesMovie()
+	put := len(playing.next) > 0
+	discNext := playing.continuesMovie() || playing.hasContinuousDiscNext()
 	playing.mu.Unlock()
-	if !put && (audio && s.MusicEnd == "stop" || !audio && !s.AutoNext) {
+	if !put && !discNext && (audio && s.MusicEnd == "stop" || !audio && !s.AutoNext) {
 		return false
 	}
 	return a.playStep(1)

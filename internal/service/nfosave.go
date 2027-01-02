@@ -144,6 +144,12 @@ func (q *nfoQueue) start() {
 		for _, k := range keys {
 			q.lineUpLocked(k)
 		}
+	} else {
+		for _, k := range keys {
+			if q.forceOnForKey(k) {
+				q.lineUpLocked(k)
+			}
+		}
 	}
 	q.mu.Unlock()
 	q.sync()
@@ -191,26 +197,39 @@ func (q *nfoQueue) sync() {
 }
 
 // takes says whether anything may be written next to key's file: films on
-// this PC and on plain servers, not on media servers and cloud drives.
+// this PC and on plain servers, not on media servers and cloud drives, and
+// respecting per-library SaveNfo overrides.
 func (q *nfoQueue) takes(key string) bool {
 	id, p, ok := strings.Cut(key, "|")
 	if !ok || p == "" || vfs.IsAudioFile(p) || vfs.IsImageFile(p) {
 		return false
 	}
 	if id == "local" {
+		if q.a.librarySaveNfo(p) == "off" {
+			return false
+		}
 		return true
 	}
 	srv, ok := q.a.serverByID(id)
 	return ok && !vfs.IsMediaServer(srv.Protocol) && !vfs.IsDrive(srv)
 }
 
+func (q *nfoQueue) forceOnForKey(key string) bool {
+	id, p, ok := strings.Cut(key, "|")
+	return ok && id == "local" && q.a.librarySaveNfo(p) == "on"
+}
+
 func (q *nfoQueue) add(key string, op scrape.BesideOp) {
-	if q.off || !q.on() || !q.takes(key) {
+	if q.off || !q.takes(key) {
+		return
+	}
+	forced := q.forceOnForKey(key)
+	if !forced && !q.on() {
 		return
 	}
 	q.mu.Lock()
 	defer q.mu.Unlock()
-	if !q.st.On {
+	if !forced && !q.st.On {
 		return // sync is about to queue everything
 	}
 	if old, there := q.st.Queue[key]; there && old == scrape.BesideFill {

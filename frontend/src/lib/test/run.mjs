@@ -16,5 +16,6 @@ export async function resolve(spec, ctx, next) {
 );
 
 const { run } = await import('./ui.test.ts');
-const failed = run();
+const { runLibraryStartupTests } = await import('./libraryStartup.test.ts');
+const failed = run() + (await runLibraryStartupTests());
 process.exitCode = failed ? 1 : 0;

@@ -21,6 +21,14 @@ import type {
   FontFolder,
   HdrToneMappingSettings,
   HistoryEntry,
+  LibraryScanStatus,
+  LocalLibrary,
+  LocalLibraryHomePayload,
+  LocalLibraryPage,
+  LocalLibraryQuery,
+  LocalLibraryScrapeMode,
+  LocalLibraryShowDetail,
+  LocalLibraryType,
   LocalProfile,
   MediaItem,
   MountServer,
@@ -167,7 +175,7 @@ export interface NowPlaying {
 
 /** Where the playing file lies (Go: service.PlayingPlace). */
 export interface PlayingPlace {
-  kind: '' | 'shortcut' | 'server' | 'item' | 'file';
+  kind: '' | 'shortcut' | 'library' | 'server' | 'item' | 'file';
   id: string;
   path: string;
   item: string;
@@ -184,6 +192,7 @@ export interface InstancePlayer extends NowPlaying {
 export interface BackendStatePayload {
   servers: MountServer[];
   shortcuts: FolderShortcut[];
+  libraries?: LocalLibrary[];
   fontFolders: FontFolder[];
   extensions: ExtensionItem[];
   profiles: LocalProfile[];
@@ -448,9 +457,23 @@ export const desktopBridge = {
   browseServer: (serverId: string, subPath: string) => rpc<MediaItem[]>('BrowseServer', serverId, subPath),
 
   saveShortcuts: (shortcuts: FolderShortcut[]) => rpc<void>('SaveShortcuts', shortcuts),
+  localLibrarySave: (lib: LocalLibrary) => rpc<LocalLibrary>('LocalLibrarySave', lib),
+  localLibraryDelete: (id: string) => rpc<void>('LocalLibraryDelete', id),
+  localLibraryScan: (id: string, full = false) => rpc<void>('LocalLibraryScan', id, full),
+  localLibraryScanCancel: (id: string) => rpc<void>('LocalLibraryScanCancel', id),
+  localLibraryScanStatus: () => rpc<LibraryScanStatus[]>('LocalLibraryScanStatus'),
+  localLibraryScanDue: () => rpc<void>('LocalLibraryScanDue'),
+  localLibraryScrape: (id: string, force = false) => rpc<{ videos: number; queued: number }>('LocalLibraryScrape', id, force),
+  localLibraryQuery: (id: string, q: LocalLibraryQuery) => rpc<LocalLibraryPage>('LocalLibraryQuery', id, q),
+  localLibraryHome: (limit = 24) => rpc<LocalLibraryHomePayload>('LocalLibraryHome', limit),
+  localLibraryShow: (id: string, showKey: string) => rpc<LocalLibraryShowDetail>('LocalLibraryShow', id, showKey),
+  localLibraryBrowseDir: (id: string, rootIdx: number, relPath: string) => rpc<DirListing>('LocalLibraryBrowseDir', id, rootIdx, relPath),
+  shortcutToLibrary: (shortcutId: string, libType: LocalLibraryType, scrapeMode: LocalLibraryScrapeMode) =>
+    rpc<LocalLibrary>('ShortcutToLibrary', shortcutId, libType, scrapeMode),
   savePins: (pins: SidebarPin[]) => rpc<void>('SavePins', pins),
   saveSidebarOrder: (keys: string[]) => rpc<void>('SaveSidebarOrder', keys),
   probeMedia: (serverId: string, path: string) => rpc<ProbeResult>('ProbeMedia', serverId, path),
+  probeMediaFast: (serverId: string, path: string) => rpc<ProbeResult>('ProbeMediaFast', serverId, path),
   /** What the containers of these files declare (Dolby Vision, transfer), by path. */
   mediaFacts: (serverId: string, paths: string[]) => rpc<Record<string, import('./facts').VideoFacts>>('MediaFacts', serverId, paths),
   revealInExplorer: (path: string) => rpc<void>('RevealInExplorer', path),

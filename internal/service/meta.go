@@ -50,9 +50,11 @@ type MetaView struct {
 	Title           string       `json:"title"`
 	OriginalTitle   string       `json:"originalTitle"`
 	Year            int          `json:"year"`
+	ReleaseDate     string       `json:"releaseDate,omitempty"`
 	Overview        string       `json:"overview"`
 	Tagline         string       `json:"tagline"`
 	Genres          []string     `json:"genres"`
+	Tags            []string     `json:"tags,omitempty"`
 	Rating          float64      `json:"rating"`
 	RuntimeMin      int          `json:"runtimeMin"`
 	PosterURL       string       `json:"posterUrl,omitempty"`
@@ -60,6 +62,7 @@ type MetaView struct {
 	LogoURL         string       `json:"logoUrl,omitempty"`
 	Cast            []MetaPerson `json:"cast"`
 	Season          int          `json:"season,omitempty"`
+	SeasonZero      bool         `json:"seasonZero,omitempty"`
 	Episode         int          `json:"episode,omitempty"`
 	EpisodeTitle    string       `json:"episodeTitle,omitempty"`
 	EpisodeOverview string       `json:"episodeOverview,omitempty"`
@@ -125,14 +128,17 @@ func (a *AppAPI) meta() *metaService {
 			if !m.Own && m.Source != "nfo" && m.Source != "local" {
 				ms.nfoMatched(key)
 			}
+			a.notifyLibraryMetaChanged(key)
 			a.calendarChanged()
 		}
 		sc.OnStatus = func(s scrape.Status) { ScrapeEvent.Broadcast(s) }
 		sc.OnDrop = func(key string) {
 			ms.nfoGone(key)
 			MetaEvent.Broadcast(MetaChange{Key: key})
+			a.notifyLibraryMetaChanged(key)
 		}
 		sc.Locate = a.locateMeta
+		sc.PolicyFor = a.scrapePolicyForKey
 		ms.nfo = a.newNfoQueue(sc)
 		a.gateway.HandleFunc("/meta/img/", func(w http.ResponseWriter, r *http.Request) {
 			name := strings.TrimPrefix(r.URL.Path, "/meta/img/")
@@ -181,9 +187,9 @@ func (ms *metaService) isAdult(key string, m scrape.Meta) bool {
 func (ms *metaService) view(a *AppAPI, key string, m scrape.Meta) MetaView {
 	v := MetaView{
 		Key: key, Source: m.Source, SourceName: a.sourceName(m.Source), ID: m.ID, Kind: m.Kind, Title: m.Title, OriginalTitle: m.OriginalTitle,
-		Year: m.Year, Overview: m.Overview, Tagline: m.Tagline, Genres: m.Genres, Rating: m.Rating,
+		Year: m.Year, ReleaseDate: m.ReleaseDate, Overview: m.Overview, Tagline: m.Tagline, Genres: m.Genres, Tags: m.Tags, Rating: m.Rating,
 		RuntimeMin: m.RuntimeMin, PosterURL: ms.img(a, m.Poster), BackdropURL: ms.img(a, m.Backdrop),
-		LogoURL: ms.img(a, m.Logo), Season: m.Season, Episode: m.Episode, EpisodeTitle: m.EpisodeTitle,
+		LogoURL: ms.img(a, m.Logo), Season: m.Season, SeasonZero: m.SeasonZero, Episode: m.Episode, EpisodeTitle: m.EpisodeTitle,
 		EpisodeOverview: m.EpisodeOverview, StillURL: ms.img(a, m.Still), Locked: m.Locked,
 		Cast: []MetaPerson{}, Studios: m.Studios, Directors: m.Directors, OfficialRating: m.OfficialRating,
 		Local: m.Local, Custom: m.Custom,
@@ -232,10 +238,28 @@ func (a *AppAPI) MetaLookup(reqs []MetaReq) map[string]MetaView {
 		if name == "" {
 			name = path.Base(strings.ReplaceAll(r.Key, `\`, "/"))
 		}
-		if auto {
-			ms.sc.Enqueue(r.Key, name)
-		} else if s.ScrapeEnabled {
+		pol := a.scrapePolicyForKey(r.Key)
+		switch pol.Mode {
+		case store.ScrapeModeOff:
+			continue
+		case store.ScrapeModeLocalOnly:
 			ms.sc.ReadLocal(r.Key, name)
+		case store.ScrapeModeLocalFirst, store.ScrapeModeOnline:
+			libAuto := auto
+			if lib, ok := a.libraryForMetaKey(r.Key); ok && lib.Scrape.AutoScrape != nil {
+				libAuto = *lib.Scrape.AutoScrape && ms.sc.Usable()
+			}
+			if libAuto {
+				ms.sc.Enqueue(r.Key, name)
+			} else {
+				ms.sc.ReadLocal(r.Key, name)
+			}
+		default:
+			if auto {
+				ms.sc.Enqueue(r.Key, name)
+			} else if s.ScrapeEnabled {
+				ms.sc.ReadLocal(r.Key, name)
+			}
 		}
 	}
 	return out
@@ -304,6 +328,7 @@ func (a *AppAPI) MetaApply(key, source, kind string, id, season, episode int) (M
 	ms.nfoMatched(key)
 	v := ms.view(a, key, m)
 	MetaEvent.Broadcast(MetaChange{Key: key, Meta: &v})
+	a.notifyLibraryMetaChanged(key)
 	return v, nil
 }
 
@@ -313,6 +338,7 @@ func (a *AppAPI) MetaForget(key string) error {
 	err := a.meta().store.Forget(key)
 	a.meta().nfoGone(key)
 	MetaEvent.Broadcast(MetaChange{Key: key})
+	a.notifyLibraryMetaChanged(key)
 	return err
 }
 
@@ -321,6 +347,7 @@ func (a *AppAPI) MetaCancel(key string) error {
 	err := a.meta().store.Block(key, time.Now().UnixMilli())
 	a.meta().nfoGone(key)
 	MetaEvent.Broadcast(MetaChange{Key: key})
+	a.notifyLibraryMetaChanged(key)
 	return err
 }
 
@@ -400,6 +427,7 @@ func (a *AppAPI) MetaCacheInfo() map[string]int64 {
 
 // MetaClear deletes every match and cached picture.
 func (a *AppAPI) MetaClear() error {
+	a.stopLocalArtWarm()
 	a.meta().sc.ClearPartial()
 	return a.meta().store.Clear()
 }

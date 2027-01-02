@@ -176,7 +176,7 @@ func (b *bangumi) details(ctx context.Context, kind string, id int) (Meta, error
 		return Meta{}, err
 	}
 	m := Meta{Source: "bangumi", ID: id, Kind: kind, Title: s.title(), OriginalTitle: s.Name,
-		Year: yearOf(s.Date), Overview: plainText(s.Summary), Rating: s.Rating.Score, Genres: s.genres()}
+		Year: yearOf(s.Date), ReleaseDate: normalizeDate(s.Date), Overview: plainText(s.Summary), Rating: s.Rating.Score, Genres: s.genres()}
 	if m.OriginalTitle == m.Title {
 		m.OriginalTitle = ""
 	}

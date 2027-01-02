@@ -175,6 +175,7 @@ func (a *AppAPI) AccountSwitch(id string) (BackendStatePayload, error) {
 	if ms := metaLoaded(); ms != nil {
 		ms.sc.Stop()
 	}
+	a.StopLocalLibraries()
 	err := a.store.SwitchAccount(id)
 	if err == nil {
 		s.retarget(a.store.AccountDir())
@@ -223,6 +224,7 @@ func (a *AppAPI) afterAccountChange() {
 // accountReload follows a switch made by the main process (an extra
 // player).
 func (a *AppAPI) accountReload() {
+	a.StopLocalLibraries()
 	a.store.Reload()
 	a.afterAccountChange()
 }

@@ -66,7 +66,7 @@ func (sc *Scraper) list(f Folder, since time.Time) ([]DirEntry, error) {
 	sc.mu.Lock()
 	c, ok := sc.dirs[id]
 	sc.mu.Unlock()
-	if ok && sc.now().Sub(c.at) < dirTTL && !c.at.Before(since) {
+	if ok && sc.now().Sub(c.at) < dirTTL && (since.IsZero() || c.at.After(since)) {
 		return c.entries, c.err
 	}
 	entries, err := f.List()
@@ -102,6 +102,7 @@ type nfoDoc struct {
 	Outline       string    `xml:"outline"`
 	Tagline       string    `xml:"tagline"`
 	Genre         []string  `xml:"genre"`
+	Tag           []string  `xml:"tag"`
 	Studio        []string  `xml:"studio"`
 	Director      []string  `xml:"director"`
 	Credits       []string  `xml:"credits"`
@@ -194,6 +195,35 @@ func (d *nfoDoc) year() int {
 		}
 	}
 	return 0
+}
+
+var reISODate = regexp.MustCompile(`((?:19|20)\d{2})[-/.](\d{1,2})[-/.](\d{1,2})`)
+
+func normalizeDate(s string) string {
+	s = strings.TrimSpace(s)
+	if m := reISODate.FindStringSubmatch(s); m != nil {
+		mo, dy := atoi(m[2]), atoi(m[3])
+		if mo >= 1 && mo <= 12 && dy >= 1 && dy <= 31 {
+			return m[1] + "-" + pad2(mo) + "-" + pad2(dy)
+		}
+	}
+	return ""
+}
+
+func pad2(n int) string {
+	if n < 10 {
+		return "0" + strconv.Itoa(n)
+	}
+	return strconv.Itoa(n)
+}
+
+func (d *nfoDoc) releaseDate() string {
+	for _, s := range []string{d.Premiered, d.ReleaseDate, d.Aired} {
+		if norm := normalizeDate(s); norm != "" {
+			return norm
+		}
+	}
+	return ""
 }
 
 // id returns the NFO's id of a kind ("tmdb", "imdb", "tvdb"), "" if none.
@@ -290,6 +320,9 @@ func (d *nfoDoc) overlay(sc *Scraper, ctx context.Context, m *Meta, photo func(n
 	if y := d.year(); y > 0 {
 		m.Year = y
 	}
+	if rd := d.releaseDate(); rd != "" {
+		m.ReleaseDate = rd
+	}
 	if p := firstNonEmpty(strings.TrimSpace(d.Plot), strings.TrimSpace(d.Outline)); p != "" {
 		m.Overview = p
 	}
@@ -298,6 +331,9 @@ func (d *nfoDoc) overlay(sc *Scraper, ctx context.Context, m *Meta, photo func(n
 	}
 	if g := cleanList(d.Genre); len(g) > 0 {
 		m.Genres = g
+	}
+	if tg := cleanList(d.Tag); len(tg) > 0 {
+		m.Tags = tg
 	}
 	if s := cleanList(d.Studio); len(s) > 0 {
 		m.Studios = s
@@ -475,6 +511,112 @@ func (n names) films() []string {
 
 var reExtra = regexp.MustCompile(`(?i)(?:^|[-._ ])(?:trailer|sample|teaser)\d?$|-(?:behindthescenes|deleted|deletedscene|featurette|interview|scene|short|clip|extra|other)\d?$|(?:^|[-._ (\[【（])(?:先导|正式|终极|定档)?预告片?\d{0,2}[)\]】）]?$|预告片\d{0,2}$`)
 
+var (
+	rePartSuffix    = regexp.MustCompile(`(?i)[-._ ]+((?:cd|disc|disk|dvd|part|pt)\s*(?:([0-9]{1,2})|([a-d])))$`)
+	reVersionSuffix = regexp.MustCompile(`(?i)\s+-\s+(original(?:[-._ ]?\d+)?|4k|2160p|1080p|720p|uhd|remux|uncensored|leaked|uc|chs|cht|sub|cut\d*)$`)
+	reDashPart      = regexp.MustCompile(`(?i)^(.+?)[-_]([1-9]|[a-d])$`)
+)
+
+// ParseDiscPart strictly parses explicit multi-disc/part movie suffixes
+// (e.g. "SAMPLEFILM-900-CD1" -> "SAMPLEFILM-900", "CD1", 1, true; "Film-CD10" -> "Film", "CD10", 10, true).
+// Multi-resolution/version labels ("- 4K", "- 1080p", "- Original-2") and ordinary
+// numbered titles ("Dune 2", "Kill Bill 1") return ok=false so they are never
+// erroneously merged into a sequential disc stack.
+func ParseDiscPart(base string) (stem, label string, order int, ok bool) {
+	m := rePartSuffix.FindStringSubmatchIndex(base)
+	if m == nil || m[0] <= 0 {
+		return base, "", 0, false
+	}
+	stem = strings.TrimSpace(base[:m[0]])
+	if stem == "" {
+		return base, "", 0, false
+	}
+	rawTag := strings.ToUpper(strings.ReplaceAll(base[m[2]:m[3]], " ", ""))
+	if m[4] >= 0 {
+		n, err := strconv.Atoi(base[m[4]:m[5]])
+		if err != nil || n <= 0 {
+			return base, "", 0, false
+		}
+		prefix := rawTag[:len(rawTag)-(m[5]-m[4])]
+		return stem, prefix + strconv.Itoa(n), n, true
+	}
+	if m[6] >= 0 {
+		ch := strings.ToUpper(base[m[6]:m[7]])
+		if len(ch) == 1 && ch[0] >= 'A' && ch[0] <= 'D' {
+			return stem, rawTag, int(ch[0]-'A') + 1, true
+		}
+	}
+	return base, "", 0, false
+}
+
+// StripPartSuffix splits a multi-part or multi-version movie base name into its
+// shared film stem and part/version label (e.g. "SAMPLEFILM-900-CD2" -> "SAMPLEFILM-900", "CD2";
+// "DEMO-401 - Original-2" -> "DEMO-401", "Original-2").
+func StripPartSuffix(base string) (stem, part string) {
+	if s, lbl, _, ok := ParseDiscPart(base); ok {
+		return s, lbl
+	}
+	if m := reVersionSuffix.FindStringSubmatchIndex(base); m != nil && m[0] > 0 {
+		return strings.TrimSpace(base[:m[0]]), strings.TrimSpace(base[m[2]:m[3]])
+	}
+	return base, ""
+}
+
+// loosePartStem also strips trailing -1/-2/-A/-B when checking multi-part movie siblings.
+func loosePartStem(base string) (stem, part string) {
+	if s, p := StripPartSuffix(base); p != "" {
+		return s, p
+	}
+	if m := reDashPart.FindStringSubmatch(base); m != nil && len(strings.TrimSpace(m[1])) >= 3 {
+		return strings.TrimSpace(m[1]), strings.ToUpper(m[2])
+	}
+	return base, ""
+}
+
+// sameFilmDir reports whether all non-extra videos in n belong to one movie
+// (a single file, multi-part CD1/CD2/Part1 files, or multi-version files of
+// the same film in its own folder).
+func sameFilmDir(n names, dirName string) bool {
+	films := n.films()
+	if len(films) <= 1 {
+		return true
+	}
+	firstStem := ""
+	allSame := true
+	for _, f := range films {
+		b := f
+		if isVideoName(b) {
+			b = b[:strings.LastIndexByte(b, '.')]
+		}
+		stem, _ := loosePartStem(b)
+		key := strings.ToLower(stem)
+		if firstStem == "" {
+			firstStem = key
+		} else if key != firstStem {
+			allSame = false
+			break
+		}
+	}
+	if allSame && firstStem != "" {
+		return true
+	}
+	if dirName != "" {
+		dl := strings.ToLower(strings.TrimSpace(dirName))
+		if n.file("movie.nfo", dirName+".nfo", dirName+"-cd1.nfo", dirName+"-part1.nfo") != "" {
+			matched := 0
+			for _, f := range films {
+				if strings.HasPrefix(strings.ToLower(f), dl) {
+					matched++
+				}
+			}
+			if matched == len(films) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // isExtra reports whether a video is named as a film's trailer, sample or
 // other extra, the way Kodi and tinyMediaManager do.
 func isExtra(name string) bool {
@@ -625,13 +767,24 @@ func (sc *Scraper) local(key string, g Guess, since time.Time, use besideUse) lo
 			base = file[:strings.LastIndexByte(file, '.')]
 		}
 	}
-	single := file == "" || n.videos() <= 1 && !isExtra(file) // the folder is this film's own
+	single := file == "" || (!isExtra(file) && sameFilmDir(n, dir.Name()))
 	var own *nfoDoc
 	if base != "" {
 		own = readOwn(n.file(base+".nfo"), base+"-")
+		if own == nil {
+			if stem, part := loosePartStem(base); part != "" {
+				own = readOwn(n.file(
+					stem+".nfo",
+					stem+"-cd1.nfo", stem+".cd1.nfo", stem+"_cd1.nfo", stem+" cd1.nfo",
+					stem+"-part1.nfo", stem+"-pt1.nfo", stem+"-disc1.nfo", stem+"-disk1.nfo",
+					stem+"-1.nfo", stem+"_1.nfo", stem+"-a.nfo", stem+"_a.nfo",
+				), stem+"-")
+			}
+		}
 	}
 	if own == nil && single {
-		own = readOwn(n.file("movie.nfo", dir.Name()+".nfo"), "")
+		dn := dir.Name()
+		own = readOwn(n.file("movie.nfo", dn+".nfo", dn+"-cd1.nfo", dn+"-part1.nfo"), "")
 	}
 	if own != nil {
 		switch own.root() {
@@ -741,7 +894,7 @@ func (sc *Scraper) copyArt(f Folder, name, tag string, since time.Time) string {
 		return ""
 	}
 	cache := artName(f, name, tag)
-	if fi, err := os.Stat(sc.store.ImagePath(cache)); err == nil && fi.Size() > 0 && (since.IsZero() || !fi.ModTime().Before(since)) {
+	if fi, err := os.Stat(sc.store.ImagePath(cache)); err == nil && fi.Size() > 0 && (since.IsZero() || fi.ModTime().After(since)) {
 		return cache // cached, or copied already during this re-scrape (a show's poster for each episode)
 	}
 	b, err := f.Read(name)
@@ -787,6 +940,10 @@ func (li *localInfo) applyArt(m *Meta) {
 // localOnly keeps off the network in any case. ok is false when the NFOs
 // don't name the film or show.
 func (sc *Scraper) fromNFO(ctx context.Context, li *localInfo, g Guess, localOnly bool) (Meta, bool) {
+	return sc.fromNFOWith(ctx, sc.config(), li, g, localOnly)
+}
+
+func (sc *Scraper) fromNFOWith(ctx context.Context, c Config, li *localInfo, g Guess, localOnly bool) (Meta, bool) {
 	main, kind := li.movie, "movie"
 	if main == nil {
 		main, kind = li.show, "tv"
@@ -795,9 +952,11 @@ func (sc *Scraper) fromNFO(ctx context.Context, li *localInfo, g Guess, localOnl
 		return Meta{}, false
 	}
 	season, episode := g.Season, g.Episode
+	seasonSet := g.SeasonSet
 	if li.episode != nil {
 		if s := atoi(strings.TrimSpace(li.episode.Season)); s > 0 || strings.TrimSpace(li.episode.Season) == "0" {
 			season = s
+			seasonSet = true
 		}
 		if e := atoi(strings.TrimSpace(li.episode.Episode)); e > 0 {
 			episode = e
@@ -832,7 +991,7 @@ func (sc *Scraper) fromNFO(ctx context.Context, li *localInfo, g Guess, localOnl
 		}
 		main, showTitle = nil, strings.TrimSpace(li.episode.ShowTitle)
 	}
-	online := !localOnly && (showTitle == "" || sc.config().NFOOnline)
+	online := !localOnly && (showTitle == "" || c.NFOOnline)
 	var m Meta
 	fetched := false
 	if main != nil && online {
@@ -841,7 +1000,7 @@ func (sc *Scraper) fromNFO(ctx context.Context, li *localInfo, g Guess, localOnl
 			m, err = sc.fetchMarked(ctx, main.own, season, episode)
 			fetched = err == nil
 		} else {
-			m, fetched = sc.byNFOIDs(ctx, main, kind, season, episode)
+			m, fetched = sc.byNFOIDsWith(ctx, c, main, kind, season, episode)
 		}
 	}
 	if !fetched && showTitle == "" {
@@ -870,6 +1029,7 @@ func (sc *Scraper) fromNFO(ctx context.Context, li *localInfo, g Guess, localOnl
 	m.Kind = kind
 	if kind == "tv" {
 		m.Season, m.Episode = season, episode
+		m.SeasonZero = season == 0 && seasonSet
 		li.overlayEpisode(&m)
 	}
 	if mark == nil && li.movie == nil && li.show != nil {
@@ -910,7 +1070,10 @@ func (li *localInfo) overlayEpisode(m *Meta) {
 // byNFOIDs fetches a film or show by the NFO's TMDB id, or its IMDb or
 // TheTVDB id looked up on TMDB. Needs a TMDB key.
 func (sc *Scraper) byNFOIDs(ctx context.Context, d *nfoDoc, kind string, season, episode int) (Meta, bool) {
-	c := sc.config()
+	return sc.byNFOIDsWith(ctx, sc.config(), d, kind, season, episode)
+}
+
+func (sc *Scraper) byNFOIDsWith(ctx context.Context, c Config, d *nfoDoc, kind string, season, episode int) (Meta, bool) {
 	p, err := sc.provider(c, "tmdb")
 	if err != nil {
 		return Meta{}, false

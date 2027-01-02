@@ -3,6 +3,7 @@ import type {
   FolderShortcut,
   FontFolder,
   HdrToneMappingSettings,
+  LocalLibrary,
   LocalProfile,
   MediaItem,
   MountServer,
@@ -10,6 +11,43 @@ import type {
   SubtitleStyleSettings,
 } from '../types/app';
 import type { MusicInfo, SongLyrics } from '../lib/bridge';
+
+export const INITIAL_LOCAL_LIBRARIES: LocalLibrary[] = [
+  {
+    id: 'lib-movies',
+    name: '电影',
+    type: 'movie',
+    folders: ['D:\\Movies', 'D:\\STRM\\Movies'],
+    pinned: true,
+    showOnHome: true,
+    scan: {},
+    scrape: { mode: 'local_only', saveNfo: 'off' },
+    createdAt: 1735689600000,
+  },
+  {
+    id: 'lib-tv',
+    name: '电视剧',
+    type: 'tv',
+    folders: ['D:\\TV', 'D:\\STRM\\TV'],
+    pinned: true,
+    showOnHome: true,
+    scan: {},
+    scrape: { mode: 'local_first', saveNfo: 'off' },
+    createdAt: 1735689601000,
+  },
+  {
+    id: 'lib-vr',
+    name: 'VR',
+    type: 'vr',
+    folders: ['D:\\STRM\\VR'],
+    pinned: true,
+    showOnHome: true,
+    viewMode: 'backdrop',
+    scan: {},
+    scrape: { mode: 'local_only', saveNfo: 'off' },
+    createdAt: 1735689602000,
+  },
+];
 
 export const INITIAL_SERVERS: MountServer[] = [
   {

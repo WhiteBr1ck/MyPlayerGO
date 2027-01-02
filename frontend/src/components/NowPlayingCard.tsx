@@ -121,7 +121,8 @@ export const NowPlayingCard: React.FC<{ collapsed: boolean }> = ({ collapsed }) 
     try {
       const p = await desktopBridge.playingPlace();
       const at = encodeURIComponent(p.path);
-      if (p.kind === 'shortcut') setNav(p.path === '/' ? `shortcut:${p.id}` : `browse:sc~${p.id}:${at}`);
+      if (p.kind === 'library') setNav(`library:${p.id}`);
+      else if (p.kind === 'shortcut') setNav(p.path === '/' ? `shortcut:${p.id}` : `browse:sc~${p.id}:${at}`);
       else if (p.kind === 'server') setNav(p.path === '/' ? `server:${p.id}` : `browse:${p.id}:${at}`);
       else if (p.kind === 'file') await desktopBridge.revealInExplorer(p.path);
       else if (p.kind === 'item') {

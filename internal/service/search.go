@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -14,6 +15,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
+	"github.com/WhiteBr1ck/MyPlayerGO/internal/library"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/search"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/store"
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/vfs"
@@ -46,7 +48,31 @@ const (
 )
 
 // playing: a file plays (background reads of the shares hold off).
-func (a *AppAPI) playing() bool { s := a.mpv.Snapshot(); return s.Running && s.Playing }
+func (a *AppAPI) playing() bool {
+	if a.mpv == nil {
+		return false
+	}
+	s := a.mpv.Snapshot()
+	return s.Running && s.Playing
+}
+
+func searchLoaded() *search.Index { return searchIdx }
+
+func parseLibrarySearchSrc(src string) (libID string, rootIdx int, ok bool) {
+	rest, has := strings.CutPrefix(src, "lib:")
+	if !has {
+		return "", 0, false
+	}
+	i := strings.LastIndexByte(rest, ':')
+	if i <= 0 || i+1 >= len(rest) {
+		return "", 0, false
+	}
+	n, err := strconv.Atoi(rest[i+1:])
+	if err != nil || n < 0 {
+		return "", 0, false
+	}
+	return rest[:i], n, true
+}
 
 func (a *AppAPI) searchIndex() *search.Index {
 	searchOnce.Do(func() {
@@ -128,6 +154,13 @@ func (a *AppAPI) searchSourceAlive(st store.State) func(string) bool {
 				}
 			}
 		}
+		if libID, rootIdx, ok := parseLibrarySearchSrc(id); ok {
+			for _, lib := range st.Libraries {
+				if lib.ID == libID && rootIdx < len(lib.Folders) && localPathHere(lib.Folders[rootIdx]) {
+					return true
+				}
+			}
+		}
 		return false
 	}
 }
@@ -182,6 +215,15 @@ func (a *AppAPI) searchRoots(st store.State) []search.Root {
 	for _, sc := range st.Shortcuts {
 		if (sc.SourceLabel == "本地" || sc.SourceLabel == "") && localPathHere(sc.Path) {
 			add(search.Root{Src: "sc:" + sc.ID, Path: "/", List: shortcutList(sc), Delay: searchLocalDelay})
+		}
+	}
+	for _, lib := range st.Libraries {
+		for idx, folder := range lib.Folders {
+			if !localPathHere(folder) {
+				continue
+			}
+			sc := store.FolderShortcut{Name: lib.Name, Path: folder}
+			add(search.Root{Src: "lib:" + lib.ID + ":" + strconv.Itoa(idx), Path: "/", List: shortcutList(sc), Delay: searchLocalDelay})
 		}
 	}
 	for _, pin := range st.Pins {
@@ -294,6 +336,12 @@ func (a *AppAPI) SearchResolveFile(src, p string) (vfs.MediaItem, error) {
 		l, err = a.ListDirectory(src[4:], dir)
 	case strings.HasPrefix(src, "sc:"):
 		l, err = a.ListLocalDirectory(src[3:], dir)
+	case strings.HasPrefix(src, "lib:"):
+		if libID, rootIdx, ok := parseLibrarySearchSrc(src); ok {
+			l, err = a.LocalLibraryBrowseDir(libID, rootIdx, dir)
+		} else {
+			err = errors.New(i18n.T("search.err.fileGone"))
+		}
 	default:
 		err = errors.New(i18n.T("search.err.fileGone"))
 	}
@@ -305,11 +353,66 @@ func (a *AppAPI) SearchResolveFile(src, p string) (vfs.MediaItem, error) {
 			m := *e.Media
 			if strings.HasPrefix(src, "sc:") {
 				m.ShortcutID = src[3:]
+			} else if libID, rootIdx, ok := parseLibrarySearchSrc(src); ok {
+				if lib, found := a.libraryByID(libID); found && rootIdx < len(lib.Folders) {
+					m.Library = lib.Name
+					m.LibraryPath = lib.Folders[rootIdx]
+				}
 			}
 			return m, nil
 		}
 	}
 	return vfs.MediaItem{}, errors.New(i18n.T("search.err.fileGone"))
+}
+
+// searchRecordLibrary feeds freshly scanned local library entries straight into
+// the live search index so global search sees new files immediately.
+func (a *AppAPI) searchRecordLibrary(lib store.LocalLibrary, entries []library.Entry) {
+	x := searchLoaded()
+	if x == nil {
+		return
+	}
+	set := a.store.Snapshot().Settings
+	if set.SearchIndexOff {
+		return
+	}
+	rootIdxOf := make(map[string]int, len(lib.Folders))
+	for i, f := range lib.Folders {
+		rootIdxOf[strings.ToLower(strings.TrimRight(strings.ReplaceAll(strings.TrimSpace(f), `\`, "/"), "/"))] = i
+	}
+	byRootDir := map[string]map[string][]search.Entry{}
+	for _, e := range entries {
+		rk := strings.ToLower(strings.TrimRight(strings.ReplaceAll(strings.TrimSpace(e.Root), `\`, "/"), "/"))
+		idx, ok := rootIdxOf[rk]
+		if !ok {
+			continue
+		}
+		dir := e.RelDir
+		if dir == "" {
+			dir = "/"
+		}
+		childPath := path.Join(dir, e.Name)
+		if !strings.HasPrefix(childPath, "/") {
+			childPath = "/" + childPath
+		}
+		if searchExcluded(set.SearchExclude, childPath) {
+			continue
+		}
+		srcID := "lib:" + lib.ID + ":" + strconv.Itoa(idx)
+		if byRootDir[srcID] == nil {
+			byRootDir[srcID] = map[string][]search.Entry{}
+		}
+		byRootDir[srcID][dir] = append(byRootDir[srcID][dir], search.Entry{
+			Path: childPath,
+			Size: e.Size,
+			Mod:  e.ModTime,
+		})
+	}
+	for srcID, dirs := range byRootDir {
+		for dir, list := range dirs {
+			x.Record(srcID, dir, list)
+		}
+	}
 }
 
 // SearchMeta is a scraped match as the search indexes it.

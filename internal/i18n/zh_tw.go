@@ -111,6 +111,10 @@ var zhTW = map[string]string{
 	// API / Service errors
 	"svc.err.serverNotFound":        "找不到這個伺服器",
 	"svc.err.folderNotFound":        "找不到這個資料夾",
+	"svc.err.libraryNotFound":       "找不到這個媒體庫",
+	"svc.err.libraryNameRequired":   "請填寫媒體庫名稱",
+	"svc.err.libraryShowNotFound":   "找不到這部劇集",
+	"svc.err.libraryRootInvalid":    "資料夾不存在或不在該媒體庫中",
 	"svc.err.notMediaServer":        "這不是 Jellyfin、Emby、Plex 或飞牛影视伺服器",
 	"svc.err.webUrlOnly":            "只能開啟網址",
 	"svc.err.syncHostRequired":      "請填寫同步伺服器的位址",

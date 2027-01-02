@@ -14,12 +14,57 @@ const known = new Map<string, MetaView | null>();
 const pending = new Map<string, string>();
 /** When each file was last asked for. */
 const askedAt = new Map<string, number>();
-const listeners = new Set<() => void>();
+const keyListeners = new Map<string, Set<() => void>>();
+const globalListeners = new Set<() => void>();
 let flushTimer = 0;
 let subscribed = false;
 
-function emit() {
-  listeners.forEach((f) => f());
+function subscribeKey(key: string, fn: () => void): () => void {
+  let set = keyListeners.get(key);
+  if (!set) {
+    set = new Set();
+    keyListeners.set(key, set);
+  }
+  set.add(fn);
+  return () => {
+    set!.delete(fn);
+    if (set!.size === 0) keyListeners.delete(key);
+  };
+}
+
+function emitKeys(keys: Iterable<string>) {
+  const notified = new Set<() => void>();
+  for (const k of keys) {
+    const set = keyListeners.get(k);
+    if (!set) continue;
+    for (const f of set) {
+      if (!notified.has(f)) {
+        notified.add(f);
+        f();
+      }
+    }
+  }
+}
+
+function emitKey(key: string) {
+  const set = keyListeners.get(key);
+  if (set) set.forEach((f) => f());
+}
+
+function emitAll() {
+  const notified = new Set<() => void>();
+  for (const f of globalListeners) {
+    notified.add(f);
+    f();
+  }
+  for (const set of keyListeners.values()) {
+    for (const f of set) {
+      if (!notified.has(f)) {
+        notified.add(f);
+        f();
+      }
+    }
+  }
 }
 
 function subscribe() {
@@ -27,20 +72,30 @@ function subscribe() {
   subscribed = true;
   onDesktopEvent<{ key: string; meta: MetaView | null }>('myplayergo:meta', (c) => {
     known.set(c.key, c.meta ?? null);
-    emit();
+    emitKey(c.key);
   });
 }
 
 function flush() {
-  flushTimer = 0;
+  if (flushTimer) {
+    window.clearTimeout(flushTimer);
+    flushTimer = 0;
+  }
   if (!pending.size) return;
   const reqs = [...pending].map(([key, name]) => ({ key, name }));
   pending.clear();
   void desktopBridge
     .metaLookup(reqs)
     .then((res) => {
-      for (const r of reqs) if (!known.has(r.key) || res[r.key]) known.set(r.key, res[r.key] ?? null);
-      emit();
+      const changed: string[] = [];
+      for (const r of reqs) {
+        const next = res[r.key] ?? null;
+        if (!known.has(r.key) || res[r.key]) {
+          known.set(r.key, next);
+          changed.push(r.key);
+        }
+      }
+      if (changed.length) emitKeys(changed);
     })
     .catch(() => {});
 }
@@ -82,7 +137,7 @@ export function setShowScrapedTitle(on: boolean) {
   showScraped = on;
   // New objects, so memoized cards (useMemo on the match) lay it over again.
   for (const [k, v] of known) if (v) known.set(k, { ...v });
-  emit();
+  emitAll();
 }
 
 /** Whether matched files show their scraped title. */
@@ -112,43 +167,57 @@ export function playTitle(item: MediaItem): string {
   return item.episodeLabel ? `${item.originalTitle || item.title} ${item.episodeLabel}` : item.title;
 }
 
-function ask(item: MediaItem) {
+function ask(item: MediaItem, immediate = false) {
   const key = metaKey(item);
   const now = Date.now();
   if (pending.has(key) || !shouldAsk(known.get(key), askedAt.get(key), now)) return;
   subscribe();
   askedAt.set(key, now);
   pending.set(key, fileName(item.path));
-  if (!flushTimer) flushTimer = window.setTimeout(flush, 40);
+  if (immediate) {
+    flush();
+  } else if (!flushTimer) {
+    flushTimer = window.setTimeout(flush, 40);
+  }
 }
 
 /** The match of a file, or null (none yet). */
-export function useMeta(item: MediaItem | null | undefined): MetaView | null {
+export function useMeta(item: MediaItem | null | undefined, opts?: { immediate?: boolean }): MetaView | null {
   const [, force] = useReducer((x: number) => x + 1, 0);
-  useEffect(() => {
-    listeners.add(force);
-    return () => {
-      listeners.delete(force);
-    };
-  }, []);
   const ok = Boolean(item && isMyGoDesktop() && scrapable(item));
+  const key = ok && item ? metaKey(item) : '';
+  const immediate = Boolean(opts?.immediate);
   useEffect(() => {
-    if (ok && item) ask(item);
-  }, [ok, item]);
-  return ok && item ? known.get(metaKey(item)) ?? null : null;
+    if (!key) return undefined;
+    globalListeners.add(force);
+    const offKey = subscribeKey(key, force);
+    return () => {
+      globalListeners.delete(force);
+      offKey();
+    };
+  }, [key]);
+  useEffect(() => {
+    if (ok && item) ask(item, immediate);
+  }, [ok, item, immediate]);
+  return key ? known.get(key) ?? null : null;
 }
 
 /** The matches of several files at once (the home page's hero picks among
  * them); asks for the ones not known yet, like the cards do. */
 export function useMetaList(items: MediaItem[]): (MetaView | null)[] {
   const [, force] = useReducer((x: number) => x + 1, 0);
-  useEffect(() => {
-    listeners.add(force);
-    return () => {
-      listeners.delete(force);
-    };
-  }, []);
   const desk = isMyGoDesktop();
+  const keysSig = useMemo(() => (desk ? items.filter(scrapable).map(metaKey).join('\n') : ''), [desk, items]);
+  useEffect(() => {
+    if (!keysSig) return undefined;
+    const keys = keysSig.split('\n');
+    globalListeners.add(force);
+    const offs = keys.map((k) => subscribeKey(k, force));
+    return () => {
+      globalListeners.delete(force);
+      offs.forEach((off) => off());
+    };
+  }, [keysSig]);
   useEffect(() => {
     if (desk) for (const it of items) if (scrapable(it)) ask(it);
   }, [desk, items]);
@@ -162,8 +231,10 @@ export async function findBackdrops(items: MediaItem[], max: number): Promise<vo
   subscribe();
   const keys = items.filter(scrapable).map(metaKey);
   if (!keys.length) return;
-  for (const [k, m] of Object.entries((await desktopBridge.metaBackdrops(keys, max)) ?? {})) known.set(k, m);
-  emit();
+  const res = (await desktopBridge.metaBackdrops(keys, max)) ?? {};
+  const entries = Object.entries(res);
+  for (const [k, m] of entries) known.set(k, m);
+  if (entries.length) emitKeys(entries.map(([k]) => k));
 }
 
 /** Whether a match is one episode. Season 0 (or none sent) is the specials. */
@@ -202,7 +273,7 @@ export function useMetaItem(item: MediaItem): MediaItem {
  * everything (the cache was cleared), so they are asked again. */
 export function resetMetaMisses(all = false) {
   for (const [k, v] of known) if (all || v === null || v.source === 'local') known.delete(k);
-  emit();
+  emitAll();
 }
 
 /** The match known for a file right now (no request), or null. */
@@ -213,7 +284,7 @@ export function metaOf(item: Pick<MediaItem, 'serverId' | 'path'>): MetaView | n
 /** Records a change made here (a match picked, one cleared). */
 export function setMeta(key: string, m: MetaView | null) {
   known.set(key, m);
-  emit();
+  emitKey(key);
 }
 
 /* ---------- The match picker ---------- */
@@ -345,6 +416,9 @@ export function metaToDetail(m: MetaView, fileTitle?: string): ItemDetail {
     overview: (ep && m.episodeOverview) || m.overview,
     tagline: m.tagline,
     genres: m.genres,
+    tags: m.tags,
+    studios: m.studios,
+    premiereDate: m.releaseDate || undefined,
     year: m.year,
     runtimeSec: m.runtimeMin * 60,
     rating: m.rating,

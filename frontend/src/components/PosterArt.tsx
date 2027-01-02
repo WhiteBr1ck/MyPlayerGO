@@ -41,3 +41,30 @@ export const PosterArt: React.FC<PosterArtProps> = ({ media, aspect = 'poster', 
     </div>
   );
 };
+
+/**
+ * Displays a vertical poster inside a 16:9 backdrop card with a soft blurred
+ * ambient fill so portrait artwork isn't awkwardly cropped.
+ */
+export const BackdropPosterFallback: React.FC<{ src: string }> = ({ src }) => (
+  <div className="media-art relative h-full w-full overflow-hidden" style={{ background: '#111' }}>
+    <img
+      src={src}
+      alt=""
+      aria-hidden="true"
+      draggable={false}
+      loading="lazy"
+      decoding="async"
+      className="absolute inset-0 h-full w-full scale-125 object-cover opacity-70"
+      style={{ filter: 'blur(20px) saturate(1.2)' }}
+    />
+    <img
+      src={src}
+      alt=""
+      draggable={false}
+      loading="lazy"
+      decoding="async"
+      className="relative h-full w-full object-contain drop-shadow-[0_6px_18px_rgba(0,0,0,0.65)]"
+    />
+  </div>
+);

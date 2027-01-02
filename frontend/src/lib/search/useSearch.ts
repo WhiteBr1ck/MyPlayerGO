@@ -8,7 +8,8 @@ import { isMediaServerProtocol } from '../servers';
 import { showsScrapedTitle } from '../meta';
 import { idSource } from '../workKey';
 import { mediaFromHistory } from '../../views/HomeView';
-import type { MediaItem, MetaCandidate, MountServer, MSItem } from '../../types/app';
+import { libraryTypeIcon } from '../libraryIcons';
+import type { LocalLibrary, MediaItem, MetaCandidate, MountServer, MSItem } from '../../types/app';
 import { cjkVersion, loadCjk, onCjk } from './cjk';
 import { search } from './store';
 import { buildActions, buildChannels, buildFiles, buildLibrary, epCode, orderGroups, scopeHas, type ActionDef, type Doc, type Group, type GroupId, type Hit, type LibraryDocs, type Result } from './engine';
@@ -43,10 +44,18 @@ export function isMediaServer(s: MountServer): boolean {
 }
 
 /** The app's pages and actions that the search finds; keywords in both languages. */
-function actionDefs(): ActionDef[] {
+function actionDefs(libraries: LocalLibrary[] = []): ActionDef[] {
   const set = t('nav.settings');
   const sec = (id: string, icon: ActionDef['icon'], kw: string): ActionDef => ({ id: `settings:${id}`, icon, label: t(`settings.sections.${id}` as 'settings.sections.general'), place: set, keywords: `设置 settings ${kw}` });
+  const libActions: ActionDef[] = libraries.map((lib) => ({
+    id: `nav:library:${lib.id}`,
+    icon: libraryTypeIcon(lib.type),
+    label: lib.name,
+    place: t('nav.localLibraries'),
+    keywords: `本地媒体库 媒体库 library local ${lib.name} ${lib.type}`,
+  }));
   return [
+    ...libActions,
     sec('appearance', 'appearance', '外观 主题 深色 浅色 强调色 颜色 一致性 theme dark light accent color appearance'),
     sec('general', 'settings', '通用 语言 托盘 启动 多开 缓存 language tray startup general cache'),
     sec('home', 'home', '首页 主页 欢迎页 片库 媒体中心 海报 最近播放 侧栏 侧边栏 顺序 排序 隐藏 home welcome library sidebar order hide'),
@@ -82,7 +91,7 @@ export interface Corpus {
 
 /** The library, file and action documents (kept between openings). */
 function useLocalDocs(active: boolean) {
-  const { media, servers, shortcuts, isDesktop, settings } = useApp();
+  const { media, servers, shortcuts, libraries, isDesktop, settings } = useApp();
   const locale = useLocale();
   const cjk = useCjk(active);
   const realMetas = useMetaAll(active);
@@ -91,8 +100,8 @@ function useLocalDocs(active: boolean) {
   const metas = isDesktop ? realMetas : kept('mockMetas', [media], () => mockMetas(media));
   const files = isDesktop ? realFiles : kept('mockFiles', [media], () => mockFileIndex(media));
   const library = kept('lib', [media, metas, showScraped, cjk, locale], () => buildLibrary(media, metas, showScraped));
-  const fileDocs = kept('files', [files, servers, shortcuts, metas, library.keys, showScraped, cjk], () => buildFiles(files, servers, shortcuts, metas, library.keys, showScraped));
-  const actionDocs = kept('actions', [cjk, locale], () => buildActions(actionDefs()));
+  const fileDocs = kept('files', [files, servers, shortcuts, libraries, metas, library.keys, showScraped, cjk], () => buildFiles(files, servers, shortcuts, metas, library.keys, showScraped, libraries));
+  const actionDocs = kept('actions', [libraries, cjk, locale], () => buildActions(actionDefs(libraries)));
   return { library, fileDocs, actionDocs, files, metas, cjk, locale };
 }
 

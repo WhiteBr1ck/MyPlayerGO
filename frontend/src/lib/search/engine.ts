@@ -2,7 +2,7 @@ import { t } from '../../i18n';
 import type { IconName } from '../../components/icons/Icon';
 import type { IptvChannel } from '../iptv';
 import { workKey } from '../workKey';
-import type { FolderShortcut, MediaItem, MetaCandidate, MountServer, MSItem } from '../../types/app';
+import type { FolderShortcut, LocalLibrary, MediaItem, MetaCandidate, MountServer, MSItem } from '../../types/app';
 import { isEmptyQuery, newScoreCtx, prepare, score, type FieldInput, type Prepared, type Query } from './match';
 import type { FileIndex, Scope, SMeta } from './sources';
 
@@ -46,6 +46,7 @@ export interface FileRef {
   src: string;
   serverId: string;
   shortcutId?: string;
+  libraryId?: string;
   path: string;
   dir: boolean;
   /** The source's name (a server, a local folder). */
@@ -363,13 +364,23 @@ export function buildLibrary(media: MediaItem[], metas: Map<string, SMeta>, show
 
 /* ---------- Files ---------- */
 
-export function buildFiles(index: FileIndex | null, servers: MountServer[], shortcuts: FolderShortcut[], metas: Map<string, SMeta>, libraryKeys: Set<string>, showScraped: boolean): Doc[] {
+export function buildFiles(index: FileIndex | null, servers: MountServer[], shortcuts: FolderShortcut[], metas: Map<string, SMeta>, libraryKeys: Set<string>, showScraped: boolean, libraries: LocalLibrary[] = []): Doc[] {
   if (!index) return [];
   const docs: Doc[] = [];
   const srcInfo = index.sources.map((src) => {
     if (src.startsWith('srv:')) {
       const s = servers.find((x) => x.id === src.slice(4));
       return s ? { src, serverId: s.id, name: s.name, root: '' } : null;
+    }
+    if (src.startsWith('lib:')) {
+      const rest = src.slice(4);
+      const sep = rest.lastIndexOf(':');
+      if (sep <= 0) return null;
+      const libId = rest.slice(0, sep);
+      const idx = Number(rest.slice(sep + 1));
+      const lib = libraries.find((x) => x.id === libId);
+      const root = lib && Number.isInteger(idx) && idx >= 0 ? lib.folders[idx] : undefined;
+      return lib && root ? { src, serverId: 'local', libraryId: lib.id, name: lib.name, root } : null;
     }
     const sc = shortcuts.find((x) => x.id === src.slice(3));
     return sc ? { src, serverId: 'local', shortcutId: sc.id, name: sc.name, root: sc.path } : null;
@@ -379,13 +390,19 @@ export function buildFiles(index: FileIndex | null, servers: MountServer[], shor
     if (!s) continue;
     const name = baseName(path);
     // The key a library item or a match of this file has.
-    const full = s.root ? s.root.replace(/[\\/]+$/, '') + path.replace(/\//g, '\\') : path;
+    const winRoot = s.root ? s.root.includes('\\') || /^[a-zA-Z]:/.test(s.root) : false;
+    const full = s.root ? s.root.replace(/[\\/]+$/, '') + (winRoot ? path.replace(/\//g, '\\') : path) : path;
     const key = metaKeyOf(s.serverId, full);
     const m = dir ? undefined : metas.get(key);
-    const facts: Facts = { uhd: UHD.test(name), dv: DV.test(name), hdr: DV.test(name) || HDR.test(name), source: s.shortcutId ? `sc:${s.shortcutId}` : s.serverId, path };
+    const facts: Facts = { uhd: UHD.test(name), dv: DV.test(name), hdr: DV.test(name) || HDR.test(name), source: s.libraryId ? `lib:${s.libraryId}` : s.shortcutId ? `sc:${s.shortcutId}` : s.serverId, path };
     const parent = parentPath(path) || '/';
     const fields: FieldInput[] = [{ text: name, w: 1, py: true, fuzzy: true }];
-    if (m) fields.push({ text: m.title, w: 0.9, py: true, fuzzy: true }, { text: m.originalTitle, w: 0.8, py: true, fuzzy: true });
+    if (m) {
+      fields.push({ text: m.title, w: 0.9, py: true, fuzzy: true }, { text: m.originalTitle, w: 0.8, py: true, fuzzy: true });
+      for (const d of (m.directors ?? []).slice(0, 3)) fields.push({ text: d, w: 0.55, py: true, fuzzy: true });
+      for (const c of (m.cast ?? []).slice(0, 6)) fields.push({ text: c, w: 0.5, py: true, fuzzy: true });
+      if (m.genres?.length) fields.push({ text: m.genres.join(' '), w: 0.4 });
+    }
     fields.push({ text: parent, w: 0.3 });
     docs.push({
       prep: prepare({ fields, parseSE: true, year: m?.year }),
@@ -399,7 +416,7 @@ export function buildFiles(index: FileIndex | null, servers: MountServer[], shor
         shape: m?.posterUrl ? 'poster' : 'square',
         icon: dir ? 'folder' : /\.(mp3|flac|m4a|aac|wav|ogg|opus|ape|wv|dsf|dff|wma)$/i.test(name) ? 'music' : /\.iso$/i.test(name) ? 'disc' : 'film',
         badges: dir ? [] : badgesOf(facts),
-        file: { src: s.src, serverId: s.serverId, shortcutId: s.shortcutId, path, dir: Boolean(dir), sourceName: s.name },
+        file: { src: s.src, serverId: s.serverId, shortcutId: s.shortcutId, libraryId: s.libraryId, path, dir: Boolean(dir), sourceName: s.name },
       },
       facts,
       dup: !dir && libraryKeys.has(key),

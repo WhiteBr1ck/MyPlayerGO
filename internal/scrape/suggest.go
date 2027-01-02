@@ -14,16 +14,18 @@ import (
 // first. It is the match picker's first search. The user's own sources are
 // asked as in automatic matching: for a number, or when nothing was found.
 func (sc *Scraper) Suggest(ctx context.Context, key, fileName string) (Guess, []Candidate, error) {
+	pol := sc.policyFor(key)
 	g := sc.guessBeside(key, fileName, time.Time{})
+	applyPolicyGuess(&g, pol)
 	if g.Title == "" && g.AltTitle == "" {
 		return g, nil, nil
 	}
-	c := sc.config()
+	c := sc.configFor(pol)
 	ps, err := sc.sources(c)
 	if err != nil && len(c.Own) == 0 {
 		return g, nil, err
 	}
-	ps = sortSources(ps, g, fileName)
+	ps = sortSourcesWithPolicy(ps, g, fileName, pol)
 	number, asked := "", len(c.Own) == 0
 	if !asked {
 		if n, sure := fileNumber(key, fileName); sure || len(ps) == 0 {

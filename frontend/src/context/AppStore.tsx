@@ -8,6 +8,7 @@ import {
   INITIAL_FAVORITE_IDS,
   INITIAL_FONT_FOLDERS,
   INITIAL_HISTORY,
+  INITIAL_LOCAL_LIBRARIES,
   INITIAL_MEDIA,
   INITIAL_PROFILES,
   INITIAL_SERVERS,
@@ -24,6 +25,7 @@ import { driveKind } from '../lib/drives';
 import { listFor, mediaClass } from '../lib/queue';
 import { metaOf, playTitle } from '../lib/meta';
 import { mockListDirectory, mockTestServer, displayAddress, playablePath } from '../lib/servers';
+import { createLibraryStartupCoordinator, type LibraryStartupCoordinator } from '../lib/libraryStartup';
 import type {
   FavoriteSong,
   AnalysisMode,
@@ -35,6 +37,10 @@ import type {
   FontFolder,
   HdrToneMappingSettings,
   HistoryEntry,
+  LibraryScanStatus,
+  LocalLibrary,
+  LocalLibraryScrapeMode,
+  LocalLibraryType,
   LocalProfile,
   MainNavId,
   MediaItem,
@@ -114,6 +120,17 @@ interface AppContextValue {
   addShortcut: (name: string, sourceLabel: ProtocolType, path: string) => void;
   pickAndAddShortcut: () => Promise<void>;
   removeShortcut: (id: string) => void;
+
+  /** Independent local media libraries (multi-folder, typed, per-library scrape policy). */
+  libraries: LocalLibrary[];
+  libraryStatuses: Record<string, LibraryScanStatus>;
+  libraryTick: Record<string, number>;
+  saveLocalLibrary: (lib: LocalLibrary) => Promise<LocalLibrary>;
+  deleteLocalLibrary: (id: string) => Promise<void>;
+  scanLocalLibrary: (id: string, full?: boolean) => Promise<void>;
+  cancelLibraryScan: (id: string) => void;
+  scrapeLocalLibrary: (id: string, force?: boolean) => Promise<void>;
+  convertShortcutToLibrary: (shortcutId: string, libType?: LocalLibraryType, scrapeMode?: LocalLibraryScrapeMode) => Promise<LocalLibrary | null>;
 
   favoriteIds: Set<string>;
   toggleFavorite: (mediaId: string) => void;
@@ -317,6 +334,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [scanning, setScanning] = useState(false);
   const [servers, setServers] = useState<MountServer[]>(() => (isDesktop || freshPreview ? [] : INITIAL_SERVERS));
   const [shortcuts, setShortcuts] = useState<FolderShortcut[]>(() => (isDesktop || freshPreview ? [] : INITIAL_SHORTCUTS));
+  const [libraries, setLibraries] = useState<LocalLibrary[]>(() => (isDesktop || freshPreview ? [] : INITIAL_LOCAL_LIBRARIES));
+  const [libraryStatuses, setLibraryStatuses] = useState<Record<string, LibraryScanStatus>>({});
+  const [libraryTick, setLibraryTick] = useState<Record<string, number>>({});
   const [pins, setPins] = useState<SidebarPin[]>([]);
   const [sidebarOrder, setSidebarOrder] = useState<string[]>([]);
   const [infoTarget, setInfoTarget] = useState<InfoTarget | null>(null);
@@ -338,6 +358,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [player, setPlayer] = useState<PlayerSession | null>(null);
   const [toast, setToast] = useState<string | null>(null);
   const toastTimer = useRef<number>(0);
+  const libStartupRef = useRef<LibraryStartupCoordinator | null>(null);
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -369,6 +390,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setGatewayBase(st.gatewayBase || '');
       setServers(st.servers || []);
       setShortcuts(st.shortcuts || []);
+      setLibraries(st.libraries || []);
       setPins(st.pins || []);
       setSidebarOrder(st.sidebarOrder || []);
       setFontFolders(st.fontFolders || []);
@@ -395,24 +417,49 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setHdrMap(st.defaultHdrMap);
       }
     };
+    // Coordinates local library status checks, immediate cold-start init, and
+    // deferred ~3s idle auto-scans (10s maxWait fallback), with zero-library skip.
+    const libStartup = createLibraryStartupCoordinator({
+      fetchStatuses: () => desktopBridge.localLibraryScanStatus(),
+      onStatuses: (statuses) => {
+        setLibraryStatuses(Object.fromEntries(statuses.map((s) => [s.libraryId, s])));
+      },
+      initLibrary: (libraryId) => desktopBridge.localLibraryScan(libraryId, false),
+      scanDue: () => desktopBridge.localLibraryScanDue(),
+    });
+    libStartupRef.current = libStartup;
+
     // The library: the index kept from last time at once, then a fresh scan
     // (a scan of the account switched away from is dropped).
     let libraryGen = 0;
-    const loadLibrary = async () => {
+    const loadLibrary = async (nextLibs: LocalLibrary[], accountId: string) => {
       const gen = ++libraryGen;
       const current = () => !cancelled && gen === libraryGen;
+      if (!current()) return;
+
+      if (nextLibs.length > 0) {
+        void libStartup.start(accountId, nextLibs);
+      } else {
+        libStartup.reset(accountId);
+        setLibraryStatuses({});
+      }
+
       try {
         const cached = await desktopBridge.getCachedLibrary();
-        if (current() && cached?.length) setMedia(cached);
+        if (!current()) return;
+        if (cached?.length) setMedia(cached);
       } catch {
         // no cache yet
       }
+      if (!current()) return;
       try {
         setScanning(true);
         const scanned = await desktopBridge.scanAllSources();
-        if (current() && scanned) setMedia(scanned);
+        if (!current()) return;
+        if (scanned) setMedia(scanned);
         const fresh = await desktopBridge.getState();
-        if (current()) setServers(fresh.servers || []);
+        if (!current()) return;
+        setServers(fresh.servers || []);
       } catch {
         // offline sources are skipped
       } finally {
@@ -420,17 +467,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     };
     (async () => {
+      let initialLibs: LocalLibrary[] = [];
+      let initialAccountId = '';
       try {
         // The plugins with it: a theme of theirs is there from the first page.
         const [st] = await Promise.all([desktopBridge.getState(), loadPlugins()]);
         if (cancelled) return;
         apply(st);
+        initialLibs = st.libraries || [];
+        initialAccountId = st.activeProfileId || '';
       } catch (err) {
         console.error('Failed to hydrate desktop state', err);
       } finally {
         if (!cancelled) setBooted(true);
       }
-      await loadLibrary();
+      if (!cancelled) {
+        await loadLibrary(initialLibs, initialAccountId);
+      }
     })();
     // Servers with a time set for 检查新影片 are read again while the app is open.
     const rescans = window.setInterval(() => {
@@ -443,11 +496,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     // Another account became active: the page follows it as a whole.
     const offSwitched = onDesktopEvent<BackendStatePayload>('myplayergo:account-switched', (st) => {
       if (!st) return;
+      const nextAccountId = st.activeProfileId || '';
+      libStartup.reset(nextAccountId);
       apply(st);
+      setLibraryStatuses({});
+      setLibraryTick({});
       setMedia([]);
       forgetAccount();
       setPages(firstPage('home'));
-      void loadLibrary();
+      void loadLibrary(st.libraries || [], nextAccountId);
     });
 
     const offDrop = onDesktopEvent<{ path?: string; title?: string }>('myplayergo:file-dropped', (p) => {
@@ -461,6 +518,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     const offWatched = onDesktopEvent<string[]>('myplayergo:watched-updated', (list) => {
       if (Array.isArray(list)) setWatchedIds((prev) => (prev.size === list.length && list.every((id) => prev.has(id)) ? prev : new Set(list)));
+    });
+    const offLibScan = onDesktopEvent<LibraryScanStatus>('myplayergo:library-scan', (st) => {
+      if (st?.libraryId) setLibraryStatuses((prev) => ({ ...prev, [st.libraryId]: st }));
+    });
+    const offLibUpdated = onDesktopEvent<string>('myplayergo:library-updated', (libId) => {
+      if (libId) setLibraryTick((prev) => ({ ...prev, [libId]: (prev[libId] ?? 0) + 1 }));
     });
     // Servers' statuses as this run learns them (the launch check, a
     // listing that worked or failed): only those fields, so a server being
@@ -497,6 +560,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         .then((st) => {
           setServers(st.servers || []);
           setShortcuts(st.shortcuts || []);
+          setLibraries(st.libraries || []);
           setPins(st.pins || []);
           setSidebarOrder(st.sidebarOrder || []);
           setFavoriteIdList(st.favoriteIds || []);
@@ -508,10 +572,14 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     });
     return () => {
       cancelled = true;
+      libStartup.dispose();
+      if (libStartupRef.current === libStartup) libStartupRef.current = null;
       offDrop();
       offHist();
       offSongs();
       offWatched();
+      offLibScan();
+      offLibUpdated();
       offStatus();
       offSettings();
       offSynced();
@@ -850,6 +918,130 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (next.length !== prev.length) persistPins(next);
       return next;
     });
+  };
+
+  /* ---------- Local Media Libraries ---------- */
+
+  const saveLocalLibrary = async (lib: LocalLibrary): Promise<LocalLibrary> => {
+    if (isDesktop) {
+      const saved = await desktopBridge.localLibrarySave(lib);
+      libStartupRef.current?.markManualAction(saved.id);
+      setLibraries((prev) => {
+        const i = prev.findIndex((x) => x.id === saved.id);
+        if (i < 0) return [...prev, saved];
+        const next = prev.slice();
+        next[i] = saved;
+        return next;
+      });
+      setLibraryTick((prev) => ({ ...prev, [saved.id]: (prev[saved.id] ?? 0) + 1 }));
+      showToast(t('localLib.savedToast', { name: saved.name }));
+      return saved;
+    }
+    const saved: LocalLibrary = {
+      ...lib,
+      id: lib.id || `lib-${Date.now().toString(36)}`,
+      createdAt: lib.createdAt || Date.now(),
+    };
+    setLibraries((prev) => {
+      const i = prev.findIndex((x) => x.id === saved.id);
+      if (i < 0) return [...prev, saved];
+      const next = prev.slice();
+      next[i] = saved;
+      return next;
+    });
+    showToast(t('localLib.savedToast', { name: saved.name }));
+    return saved;
+  };
+
+  const deleteLocalLibrary = async (id: string): Promise<void> => {
+    const target = libraries.find((x) => x.id === id);
+    libStartupRef.current?.onLibraryDeleted(id);
+    setLibraries((prev) => prev.filter((x) => x.id !== id));
+    setLibraryStatuses((prev) => {
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    setSidebarOrder((prev) => prev.filter((k) => k !== `library:${id}`));
+    setPages((prev) => dropPages(prev, (n) => n === `library:${id}`, 'home'));
+    if (isDesktop) {
+      await desktopBridge.localLibraryDelete(id).catch((err) => showToast(errorMessage(err)));
+    }
+    if (target) showToast(t('localLib.removedToast', { name: target.name }));
+  };
+
+  const scanLocalLibrary = async (id: string, full = false): Promise<void> => {
+    const target = libraries.find((x) => x.id === id);
+    libStartupRef.current?.markManualAction(id);
+    if (!isDesktop) {
+      setLibraryTick((prev) => ({ ...prev, [id]: (prev[id] ?? 0) + 1 }));
+      if (target) showToast(t('localLib.scanStarted', { name: target.name }));
+      return;
+    }
+    try {
+      await desktopBridge.localLibraryScan(id, full);
+      if (target) showToast(t('localLib.scanStarted', { name: target.name }));
+    } catch (err) {
+      showToast(errorMessage(err));
+    }
+  };
+
+  const cancelLibraryScan = (id: string) => {
+    libStartupRef.current?.markManualAction(id);
+    if (isDesktop) void desktopBridge.localLibraryScanCancel(id).catch(() => {});
+    showToast(t('localLib.scanCancelled'));
+  };
+
+  const scrapeLocalLibrary = async (id: string, force = false): Promise<void> => {
+    const target = libraries.find((x) => x.id === id);
+    if (!isDesktop) {
+      showToast(t('localLib.scrapeNone'));
+      return;
+    }
+    if (target?.scrape?.mode === 'off') {
+      showToast(t('localLib.scrapeDisabled'));
+      return;
+    }
+    try {
+      const r = await desktopBridge.localLibraryScrape(id, force);
+      if (!r.queued) showToast(t('localLib.scrapeNone'));
+      else if (target?.scrape?.mode === 'local_only') showToast(t('localLib.scrapeLocalStarted', { count: r.queued }));
+      else showToast(t('localLib.scrapeStarted', { count: r.queued }));
+    } catch (err) {
+      showToast(errorMessage(err));
+    }
+  };
+
+  const convertShortcutToLibrary = async (
+    shortcutId: string,
+    libType: LocalLibraryType = 'mixed',
+    scrapeMode: LocalLibraryScrapeMode = 'local_first',
+  ): Promise<LocalLibrary | null> => {
+    if (isDesktop) {
+      try {
+        const saved = await desktopBridge.shortcutToLibrary(shortcutId, libType, scrapeMode);
+        setLibraries((prev) => [...prev.filter((x) => x.id !== saved.id), saved]);
+        showToast(t('localLib.convertedToast', { name: saved.name }));
+        return saved;
+      } catch (err) {
+        showToast(errorMessage(err));
+        return null;
+      }
+    }
+    const sc = shortcuts.find((s) => s.id === shortcutId);
+    if (!sc) return null;
+    const saved = await saveLocalLibrary({
+      id: '',
+      name: sc.name,
+      type: libType,
+      folders: [sc.path],
+      pinned: true,
+      showOnHome: true,
+      scan: {},
+      scrape: { mode: scrapeMode, saveNfo: scrapeMode === 'local_only' ? 'off' : '' },
+      createdAt: Date.now(),
+    });
+    return saved;
   };
 
   /* ---------- Favorites / history ---------- */
@@ -1606,6 +1798,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     addShortcut,
     pickAndAddShortcut,
     removeShortcut,
+    libraries,
+    libraryStatuses,
+    libraryTick,
+    saveLocalLibrary,
+    deleteLocalLibrary,
+    scanLocalLibrary,
+    cancelLibraryScan,
+    scrapeLocalLibrary,
+    convertShortcutToLibrary,
     favoriteIds,
     toggleFavorite,
     songs,

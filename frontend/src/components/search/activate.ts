@@ -54,6 +54,10 @@ export function useActivate() {
       search.close();
       if (opts.reveal) {
         const f = hit.file;
+        if (f?.libraryId) {
+          setNav(`library:${f.libraryId}`);
+          return;
+        }
         const nav = f ? folderNav(f.serverId, f.path, shortcuts, f.shortcutId, f.dir) : hit.item ? folderNav(hit.item.serverId, hit.item.path, shortcuts, hit.item.shortcutId) : null;
         if (nav) setNav(nav);
         return;
@@ -83,6 +87,10 @@ export function useActivate() {
       if (hit.file) {
         const f = hit.file;
         if (f.dir) {
+          if (f.libraryId) {
+            setNav(`library:${f.libraryId}`);
+            return;
+          }
           const nav = folderNav(f.serverId, f.path, shortcuts, f.shortcutId, true);
           if (nav) setNav(nav);
           return;

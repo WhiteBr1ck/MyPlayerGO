@@ -84,12 +84,13 @@ type traktChange struct {
 
 // traktSitting is a film playing.
 type traktSitting struct {
-	part       *partWatch
-	skipReport bool
-	path       string
-	req        mpv.PlayRequest
-	pos, dur   float64
-	paused     bool
+	mediaInfoSaved bool
+	part           *partWatch
+	skipReport     bool
+	path           string
+	req            mpv.PlayRequest
+	pos, dur       float64
+	paused         bool
 	// Known once ready is closed.
 	ready chan struct{}
 	item  trakt.Item
@@ -509,6 +510,10 @@ func (a *AppAPI) traktObserve(s mpv.LiveSnapshot, request func() mpv.PlayRequest
 		}
 	}
 	cur := t.cur
+	if !cur.mediaInfoSaved && len(s.Tracks) > 0 && s.VideoWidth > 0 && s.VideoHeight > 0 {
+		cur.mediaInfoSaved = true
+		go a.rememberPlaybackMediaInfo(cur.req, s)
+	}
 	if cur.part != nil {
 		cur.part.observe(s.TimePos, s.Speed, cur.paused || s.Seeking || s.Buffering, time.Now())
 	}

@@ -342,6 +342,7 @@ func nfoWork(root string, m Meta) string {
 	b.tag("title", m.Title)
 	b.tag("originaltitle", m.OriginalTitle)
 	b.num("year", m.Year)
+	b.tag("premiered", m.ReleaseDate)
 	if m.Rating > 0 {
 		r := strconv.FormatFloat(m.Rating, 'f', -1, 64)
 		name := m.Source
@@ -363,7 +364,7 @@ func nfoWork(root string, m Meta) string {
 	for _, l := range []struct {
 		name string
 		list []string
-	}{{"genre", m.Genres}, {"studio", m.Studios}, {"director", m.Directors}, {"credits", m.Writers}} {
+	}{{"genre", m.Genres}, {"tag", m.Tags}, {"studio", m.Studios}, {"director", m.Directors}, {"credits", m.Writers}} {
 		for _, s := range l.list {
 			b.tag(l.name, s)
 		}

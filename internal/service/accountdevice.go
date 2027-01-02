@@ -16,7 +16,7 @@ func (c *syncCtx) staysHere(section, key string) bool {
 		return false
 	}
 	switch section {
-	case "sidebar":
+	case "sidebar", "libraries":
 		return true // one item, the whole order: it names folders too
 	case "settings":
 		return key == "app.blurayMenuEnabled" // the iOS app has no disc menus
@@ -26,7 +26,7 @@ func (c *syncCtx) staysHere(section, key string) bool {
 	case "profile":
 		return false
 	}
-	if strings.HasPrefix(key, folderKeyPrefix) {
+	if strings.HasPrefix(key, folderKeyPrefix) || strings.HasPrefix(key, libKeyPrefix) {
 		return true
 	}
 	owner, p, ok := strings.Cut(key, "|")

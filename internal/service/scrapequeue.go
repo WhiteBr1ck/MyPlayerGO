@@ -136,6 +136,7 @@ func (a *AppAPI) MetaReset(key, name string) error {
 	ms.store.Unblock(key)
 	ms.nfoGone(key)
 	MetaEvent.Broadcast(MetaChange{Key: key})
+	a.notifyLibraryMetaChanged(key)
 	ms.sc.Add([]scrape.Job{{Key: key, Name: name, Force: true, Reset: true}})
 	return nil
 }
@@ -153,6 +154,7 @@ func (a *AppAPI) MetaSaveCustom(key string, c scrape.Custom) (MetaView, error) {
 	ms.nfoMatched(key)
 	v := ms.view(a, key, m)
 	MetaEvent.Broadcast(MetaChange{Key: key, Meta: &v})
+	a.notifyLibraryMetaChanged(key)
 	return v, nil
 }
 

@@ -85,6 +85,22 @@ func visibleShortcuts(st store.State) []store.FolderShortcut {
 	return keep(st.Shortcuts, func(sc store.FolderShortcut) bool { return localPathHere(sc.Path) })
 }
 
+func libraryHere(lib store.LocalLibrary) bool {
+	if len(lib.Folders) == 0 {
+		return true
+	}
+	for _, f := range lib.Folders {
+		if localPathHere(f) {
+			return true
+		}
+	}
+	return false
+}
+
+func visibleLibraries(st store.State) []store.LocalLibrary {
+	return keep(st.Libraries, libraryHere)
+}
+
 func visiblePins(st store.State) []store.SidebarPin {
 	hidden := hiddenShortcuts(st)
 	return keep(st.Pins, func(p store.SidebarPin) bool { return pinHere(p, hidden) })

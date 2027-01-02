@@ -177,7 +177,7 @@ function useCardMenu(item: MediaItem, extra?: MenuEntry[]) {
   return (e: React.MouseEvent) => menu.open(e, () => menus.media(item, extra));
 }
 
-export const PosterCard: React.FC<CardProps> = ({ item: rawItem, index = 0, onPlay, onOpen: openGiven, subtitle, menuExtra }) => {
+export const PosterCard: React.FC<CardProps & { wide?: boolean }> = ({ item: rawItem, index = 0, wide = false, onPlay, onOpen: openGiven, subtitle, menuExtra }) => {
   const t = useT();
   const [item, onOpen] = useCardItem(rawItem, openGiven);
   const { playItem, isFavorite, toggleFavoriteOf } = useApp();
@@ -195,9 +195,9 @@ export const PosterCard: React.FC<CardProps> = ({ item: rawItem, index = 0, onPl
         aria-label={onOpen ? t('detail.viewDetailAria', { title: item.title }) : t('detail.playAria', { title: item.title })}
         onClick={primary}
         onKeyDown={(e) => e.key === 'Enter' && primary()}
-        className="media-frame relative aspect-[2/3] w-full overflow-hidden"
+        className={`media-frame relative ${wide ? 'aspect-video' : 'aspect-[2/3]'} w-full overflow-hidden`}
       >
-        <Art item={item} aspect="poster" />
+        <Art item={item} aspect={wide ? 'wide' : 'poster'} />
         <HoverClip item={rawItem} />
         <div className="media-scrim pointer-events-none absolute inset-0" />
         <div className="absolute top-2 left-2 flex gap-1">
@@ -221,7 +221,7 @@ export const PosterCard: React.FC<CardProps> = ({ item: rawItem, index = 0, onPl
         </button>
         {watched && <WatchedMark />}
         <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-          <PlayOrb onPlay={onOpen ? play : undefined} />
+          <PlayOrb size={wide ? 48 : undefined} onPlay={onOpen ? play : undefined} />
         </div>
         {!watched && item.progress > 0 && item.progress < 0.98 && (
           <div className="absolute inset-x-2.5 bottom-2.5 h-[3px] overflow-hidden rounded-full bg-white/25">

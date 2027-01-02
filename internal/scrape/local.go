@@ -25,6 +25,10 @@ func (sc *Scraper) Partial(key string) (Meta, bool) {
 	return m, ok
 }
 
+// PartialRevision returns a monotonic counter bumped whenever in-memory
+// partial artwork metadata changes or is cleared.
+func (sc *Scraper) PartialRevision() uint64 { return sc.partialRev.Load() }
+
 func (sc *Scraper) setPartial(key string, li *localInfo, g Guess) {
 	m := Meta{Source: "local", Kind: g.Kind, Title: g.Title, Year: g.Year}
 	if m.Kind == "" {
@@ -37,17 +41,24 @@ func (sc *Scraper) setPartial(key string, li *localInfo, g Guess) {
 	sc.mu.Lock()
 	defer sc.mu.Unlock()
 	if li.poster == "" && li.backdrop == "" {
-		delete(sc.partial, key)
+		if _, had := sc.partial[key]; had {
+			delete(sc.partial, key)
+			sc.partialRev.Add(1)
+		}
 		return
 	}
 	sc.partial[key] = m
+	sc.partialRev.Add(1)
 }
 
 // ClearPartial forgets them (the picture cache was cleared).
 func (sc *Scraper) ClearPartial() {
 	sc.mu.Lock()
 	defer sc.mu.Unlock()
-	clear(sc.partial)
+	if len(sc.partial) > 0 {
+		clear(sc.partial)
+		sc.partialRev.Add(1)
+	}
 }
 
 // ReadLocal reads the NFOs and artwork next to a file in the background,
@@ -73,15 +84,52 @@ func (sc *Scraper) ReadLocal(key, fileName string) {
 	}()
 }
 
-func (sc *Scraper) readLocal(key, fileName string) (Meta, bool) {
-	if m, ok := sc.store.Get(key); ok {
-		return m, true
+// ReadLocalSync synchronously reads NFOs and artwork beside key's file
+// without hitting the network. Used by local_only / fast-ingest library scans.
+func (sc *Scraper) ReadLocalSync(ctx context.Context, key, fileName string, force bool) (Meta, bool) {
+	m, ok := sc.readLocalWith(ctx, key, fileName, force, true)
+	if ok && sc.OnUpdate != nil {
+		sc.OnUpdate(key, m)
 	}
-	g := sc.guessBeside(key, fileName, time.Time{})
-	li := sc.local(key, g, time.Time{}, besideUse{offline: true})
-	if m, ok := sc.fromNFO(context.Background(), &li, g, true); ok {
+	return m, ok
+}
+
+// ReadLocalBulk reads local NFOs/artwork without immediately flushing index.json
+// or firing per-file OnUpdate events (caller flushes store.FlushIndex and emits
+// a coarse library update).
+func (sc *Scraper) ReadLocalBulk(ctx context.Context, key, fileName string, force bool) (Meta, bool) {
+	return sc.readLocalWith(ctx, key, fileName, force, false)
+}
+
+func (sc *Scraper) readLocal(key, fileName string) (Meta, bool) {
+	return sc.readLocalWith(context.Background(), key, fileName, false, true)
+}
+
+func (sc *Scraper) readLocalWith(ctx context.Context, key, fileName string, force, saveIndex bool) (Meta, bool) {
+	pol := sc.policyFor(key)
+	if pol.Mode == "off" && !force {
+		return Meta{}, false
+	}
+	if old, ok := sc.store.Get(key); ok && (old.Custom || old.Locked || !force) {
+		return old, true
+	}
+	var since time.Time
+	if force {
+		since = sc.now()
+	}
+	g := sc.guessBeside(key, fileName, since)
+	applyPolicyGuess(&g, pol)
+	li := sc.local(key, g, since, besideUse{rematch: false, offline: true})
+	c := sc.configFor(pol)
+	if m, ok := sc.fromNFOWith(ctx, c, &li, g, true); ok {
 		li.applyArt(&m)
-		if sc.store.Put(key, m) == nil {
+		var putErr error
+		if saveIndex {
+			putErr = sc.store.Put(key, m)
+		} else {
+			putErr = sc.store.PutDeferred(key, m)
+		}
+		if putErr == nil {
 			sc.mu.Lock()
 			delete(sc.partial, key)
 			sc.mu.Unlock()

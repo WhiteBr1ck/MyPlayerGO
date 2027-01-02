@@ -44,12 +44,26 @@ func (a *AppAPI) placeOf(req mpv.PlayRequest) PlayingPlace {
 	}
 	if onThisPC(p) {
 		dir := filepath.Dir(p)
+		st := a.store.Snapshot()
+		var bestLib store.LocalLibrary
+		bestLibRoot, bestLibRel := "", ""
+		for _, lib := range st.Libraries {
+			for _, folder := range lib.Folders {
+				if r, err := filepath.Rel(folder, dir); err == nil && filepath.IsLocal(r) && len(folder) > len(bestLibRoot) {
+					bestLib, bestLibRoot, bestLibRel = lib, folder, r
+				}
+			}
+		}
 		var best store.FolderShortcut
 		rel := ""
-		for _, s := range a.store.Snapshot().Shortcuts {
+		for _, s := range st.Shortcuts {
 			if r, err := filepath.Rel(s.Path, dir); err == nil && filepath.IsLocal(r) && len(s.Path) > len(best.Path) {
 				best, rel = s, r
 			}
+		}
+		if bestLib.ID != "" && len(bestLibRoot) >= len(best.Path) {
+			at := "/" + strings.TrimPrefix(filepath.ToSlash(bestLibRel), ".")
+			return PlayingPlace{Kind: "library", ID: bestLib.ID, Path: at, Name: folderName(at, bestLib.Name)}
 		}
 		if best.ID == "" {
 			return PlayingPlace{Kind: "file", Path: p, Name: filepath.Base(dir)}

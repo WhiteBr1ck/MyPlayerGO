@@ -407,12 +407,12 @@ func (c *tmdb) details(ctx context.Context, kind string, id int) (Meta, error) {
 	m := Meta{Source: "tmdb", ID: id, Kind: kind, Overview: d.Overview, Tagline: d.Tagline,
 		Rating: d.VoteAverage, RuntimeMin: d.Runtime}
 	if kind == "tv" {
-		m.Title, m.OriginalTitle, m.Year = d.Name, d.OriginalName, yearOf(d.FirstAirDate)
+		m.Title, m.OriginalTitle, m.Year, m.ReleaseDate = d.Name, d.OriginalName, yearOf(d.FirstAirDate), normalizeDate(d.FirstAirDate)
 		if len(d.EpisodeRunTime) > 0 {
 			m.RuntimeMin = d.EpisodeRunTime[0]
 		}
 	} else {
-		m.Title, m.OriginalTitle, m.Year = d.Title, d.OriginalTitle, yearOf(d.ReleaseDate)
+		m.Title, m.OriginalTitle, m.Year, m.ReleaseDate = d.Title, d.OriginalTitle, yearOf(d.ReleaseDate), normalizeDate(d.ReleaseDate)
 	}
 	for _, g := range d.Genres {
 		if lang := c.lang(); lang == "zh" { // some are in English all the same

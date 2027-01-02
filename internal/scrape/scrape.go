@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/WhiteBr1ck/MyPlayerGO/internal/i18n"
@@ -42,13 +43,16 @@ type Meta struct {
 	Kind                                 string // "movie" | "tv"
 	Title, OriginalTitle                 string
 	Year                                 int
+	ReleaseDate                          string // "YYYY-MM-DD" when known (premiered / releasedate)
 	Overview, Tagline                    string
 	Genres                               []string
-	Rating                               float64 // 0-10
+	Tags                                 []string `json:",omitempty"`
+	Rating                               float64  // 0-10
 	RuntimeMin                           int
 	Poster, Backdrop, Logo               string // cached image file names in the store's image dir ("" if none)
 	Cast                                 []Person
 	Season, Episode                      int
+	SeasonZero                           bool `json:",omitempty"` // true when Season==0 is explicitly Specials (S00 / <season>0</season>)
 	EpisodeTitle, EpisodeOverview, Still string // Still: cached file name
 	FetchedAt                            int64  // unix ms
 	Locked                               bool   // chosen by hand: never re-matched automatically
@@ -95,6 +99,8 @@ type Scraper struct {
 	OnDrop   func(key string)         // called when a re-scrape found nothing and dropped key's match
 	// Locate finds a key's folder for NFOs and local artwork; nil = none.
 	Locate Locator
+	// PolicyFor resolves per-file scraping overrides (e.g. local media libraries).
+	PolicyFor PolicyResolver
 
 	store *Store
 	cfg   func() Config
@@ -110,8 +116,9 @@ type Scraper struct {
 	flight    map[string]*flightCall
 	limits    map[string]*limiter
 	dirs      map[string]dirCache
-	partial   map[string]Meta // unmatched files with artwork of their own (see Partial)
-	locals    map[string]bool // keys ReadLocal is on
+	partial    map[string]Meta // unmatched files with artwork of their own (see Partial)
+	partialRev atomic.Uint64
+	locals     map[string]bool // keys ReadLocal is on
 	discarded map[string]bool // keys whose files of ours don't count (Discard)
 	localSem  chan struct{}
 	q         queueState
@@ -282,7 +289,11 @@ func (sc *Scraper) searchAll(ctx context.Context, c Config, query string, year i
 // Fetch loads details, cast and artwork of an item of source ("" = TMDB);
 // for a series with an episode number it also fills the Episode* fields.
 func (sc *Scraper) Fetch(ctx context.Context, source, kind string, id, season, episode int) (Meta, error) {
-	p, err := sc.provider(sc.config(), source)
+	return sc.fetchWith(ctx, sc.config(), source, kind, id, season, episode)
+}
+
+func (sc *Scraper) fetchWith(ctx context.Context, c Config, source, kind string, id, season, episode int) (Meta, error) {
+	p, err := sc.provider(c, source)
 	if err != nil {
 		return Meta{}, err
 	}
@@ -423,6 +434,13 @@ func (sc *Scraper) auto(ctx context.Context, job Job) (Meta, error) {
 	if had && (old.Custom || !force) {
 		return old, nil
 	}
+	pol := sc.policyFor(key)
+	if pol.Mode == "off" && !force {
+		return Meta{}, ErrNoMatch
+	}
+	localOnly := pol.Mode == "local_only"
+	c := sc.configFor(pol)
+
 	var since time.Time
 	var failed error // it failed lately: only what lies next to the file is read
 	if force {
@@ -444,7 +462,8 @@ func (sc *Scraper) auto(ctx context.Context, job Job) (Meta, error) {
 		}
 	}
 	g := sc.guessBeside(key, fileName, since)
-	li := sc.local(key, g, since, besideUse{rematch: force, offline: failed != nil})
+	applyPolicyGuess(&g, pol)
+	li := sc.local(key, g, since, besideUse{rematch: force, offline: failed != nil || localOnly})
 
 	put := func(m Meta) (Meta, error) {
 		if err := sc.store.Put(key, m); err != nil {
@@ -464,7 +483,12 @@ func (sc *Scraper) auto(ctx context.Context, job Job) (Meta, error) {
 		sc.ownMem.remember(old.Source, old.ID, old.Ref)
 	}
 	if had && old.Locked && old.Source != "nfo" && old.ID > 0 {
-		m, err := sc.Fetch(ctx, old.Source, old.Kind, old.ID, old.Season, old.Episode)
+		if localOnly {
+			m := old
+			li.applyArt(&m)
+			return put(m)
+		}
+		m, err := sc.fetchWith(ctx, c, old.Source, old.Kind, old.ID, old.Season, old.Episode)
 		if err != nil {
 			return Meta{}, err
 		}
@@ -472,35 +496,41 @@ func (sc *Scraper) auto(ctx context.Context, job Job) (Meta, error) {
 		li.applyArt(&m)
 		return put(m)
 	}
-	if li.chosen != nil && !job.Reset && !job.UseName && !sc.unwanted(key) {
+	if li.chosen != nil && !job.Reset && !job.UseName && !sc.unwanted(key) && !localOnly {
 		if m, ok, err := sc.keepChosen(ctx, key, g, li, since); err != nil {
 			return Meta{}, err
 		} else if ok {
 			return put(m)
 		}
 	}
-	if m, ok := sc.fromNFO(ctx, &li, g, failed != nil); ok {
+	if m, ok := sc.fromNFOWith(ctx, c, &li, g, failed != nil || localOnly); ok {
 		li.applyArt(&m)
 		return put(m)
 	}
 	guesses := []Guess{g}
 	if job.UseName {
 		guesses = namedGuesses(fileName, g)
+		for i := range guesses {
+			applyPolicyGuess(&guesses[i], pol)
+		}
 		g = guesses[0]
 	} else if _, p, ok := strings.Cut(key, "|"); ok {
 		if up, ok := upperGuess(p, g); ok {
+			applyPolicyGuess(&up, pol)
 			guesses = append(guesses, up)
 		}
 	}
 	sc.setPartial(key, &li, g)
+	if localOnly || pol.Mode == "off" {
+		return Meta{}, ErrNoMatch
+	}
 	if failed != nil {
 		return Meta{}, failed
 	}
 	// An explicit ID takes precedence over title matching, but never over
 	// local metadata, a manual match or the user's choice of providers.
-	c := sc.config()
 	if g.tmdbID > 0 && c.TMDBKey != "" && slices.Contains(c.Providers, "tmdb") {
-		m, err := sc.byMarker(ctx, g)
+		m, err := sc.byMarkerWith(ctx, c, g)
 		switch {
 		case err == nil:
 			li.overlayEpisode(&m)
@@ -557,7 +587,7 @@ func (sc *Scraper) auto(ctx context.Context, job Job) (Meta, error) {
 		}
 	}
 	for _, g := range guesses {
-		for _, p := range sortSources(ps, g, fileName) {
+		for _, p := range sortSourcesWithPolicy(ps, g, fileName, pol) {
 			m, err := sc.autoWith(ctx, p, g)
 			if err == nil && sure && !holdsNumber(number, m.Title, m.OriginalTitle) {
 				err = ErrNoMatch // "ABCDEF-123" isn't the film "Abcdef"
@@ -612,14 +642,18 @@ func namedGuesses(name string, file Guess) []Guess {
 // when there is none, or when it isn't this file's. Films and shows count
 // their ids apart, so the wrong kind is some other title altogether.
 func (sc *Scraper) byMarker(ctx context.Context, g Guess) (Meta, error) {
+	return sc.byMarkerWith(ctx, sc.config(), g)
+}
+
+func (sc *Scraper) byMarkerWith(ctx context.Context, c Config, g Guess) (Meta, error) {
 	film := g.Kind == "movie"
 	if g.tmdbDir != "" && (g.Junk || film && !g.tmdbOwn) {
 		return Meta{}, errNotFound // a trailer, or an extra in a show's folder
 	}
-	m, err := sc.Fetch(ctx, "tmdb", g.Kind, g.tmdbID, g.Season, g.Episode)
+	m, err := sc.fetchWith(ctx, c, "tmdb", g.Kind, g.tmdbID, g.Season, g.Episode)
 	if err != nil {
 		if errors.Is(err, errNotFound) && film && !g.KindSure && g.tmdbDir == "" {
-			return sc.Fetch(ctx, "tmdb", "tv", g.tmdbID, 0, 0)
+			return sc.fetchWith(ctx, c, "tmdb", "tv", g.tmdbID, 0, 0)
 		}
 		return m, err
 	}

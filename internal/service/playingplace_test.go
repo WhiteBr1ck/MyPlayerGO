@@ -33,3 +33,25 @@ func TestPlayingPlace(t *testing.T) {
 		}
 	}
 }
+
+func TestPlayingPlaceLocalLibrary(t *testing.T) {
+	root := t.TempDir()
+	dirA := filepath.Join(root, "movies-a")
+	dirB := filepath.Join(root, "movies-b")
+	a := &AppAPI{store: store.NewManager(t.TempDir())}
+	_ = a.store.Update(func(st *store.State) {
+		st.Shortcuts = []store.FolderShortcut{{ID: "sc-a", Name: "FolderA", Path: dirA}}
+		st.Libraries = []store.LocalLibrary{{ID: "lib-mov", Name: "电影", Type: store.LibraryTypeMovie, Folders: []string{dirA, dirB}}}
+	})
+	// Same-path tie favors local library over folder shortcut.
+	gotA := a.placeOf(mpv.PlayRequest{DisplayPath: filepath.Join(dirA, "Dune.mkv"), ServerID: "local"})
+	wantA := PlayingPlace{Kind: "library", ID: "lib-mov", Path: "/", Name: "电影"}
+	if gotA != wantA {
+		t.Fatalf("dirA: got %+v, want %+v", gotA, wantA)
+	}
+	gotB := a.placeOf(mpv.PlayRequest{DisplayPath: filepath.Join(dirB, "SciFi", "Arrival.strm"), ServerID: "local"})
+	wantB := PlayingPlace{Kind: "library", ID: "lib-mov", Path: "/SciFi", Name: "SciFi"}
+	if gotB != wantB {
+		t.Fatalf("dirB: got %+v, want %+v", gotB, wantB)
+	}
+}

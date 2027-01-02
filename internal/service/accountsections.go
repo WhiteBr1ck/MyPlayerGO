@@ -48,6 +48,7 @@ var syncSections = []syncSectionDef{
 	{name: loginsSection, collect: collectLogins, apply: applyLogins},
 	{name: twinLoginsSection, collect: collectTwinLogins, apply: applyLogins},
 	{name: "shortcuts", collect: collectShortcuts, apply: applyShortcuts},
+	{name: "libraries", collect: collectLibraries, apply: applyLibraries},
 	{name: "history", collect: collectHistory, vanishOK: historyVanishOK, apply: applyHistory},
 	{name: "favorites", collect: collectFavorites, apply: applyFavorites},
 	{name: "songs", collect: collectSongs, apply: applySongs},
@@ -649,6 +650,12 @@ func (c *syncCtx) sidebarSyncKey(st store.State, k string) string {
 		if fk := c.fkOf[id]; fk != "" {
 			return "dir|" + fk
 		}
+	case "library":
+		for _, lib := range st.Libraries {
+			if lib.ID == id {
+				return "lib|" + libKeyPrefix + lib.ID
+			}
+		}
 	}
 	return ""
 }
@@ -763,6 +770,80 @@ func applyShortcuts(c *syncCtx, ch syncChanges) map[string]bool {
 		}
 		st.Shortcuts = out
 	})
+	c.refresh()
+	return nil
+}
+
+/* ---------- Local media libraries (本地媒体库: multi-folder configs on PCs) ---------- */
+
+const libKeyPrefix = "@library:"
+
+func librarySyncKey(id string) string {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return ""
+	}
+	return libKeyPrefix + id
+}
+
+func collectLibraries(c *syncCtx) (map[string]localItem, bool) {
+	out := map[string]localItem{}
+	for _, lib := range c.st.Libraries {
+		k := librarySyncKey(lib.ID)
+		if k == "" {
+			continue
+		}
+		out[k] = localItem{V: mustJSON(store.NormalizeLocalLibrary(lib))}
+	}
+	return out, true
+}
+
+func applyLibraries(c *syncCtx, ch syncChanges) map[string]bool {
+	gone := map[string]bool{}
+	for _, k := range ch.Del {
+		gone[k] = true
+	}
+	keys := make([]string, 0, len(ch.Set))
+	for k := range ch.Set {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	var removedIDs []string
+	_ = c.a.store.Update(func(st *store.State) {
+		out := make([]store.LocalLibrary, 0, len(st.Libraries)+len(keys))
+		for _, lib := range st.Libraries {
+			if gone[librarySyncKey(lib.ID)] {
+				removedIDs = append(removedIDs, lib.ID)
+				continue
+			}
+			out = append(out, lib)
+		}
+		for _, k := range keys {
+			var lib store.LocalLibrary
+			if json.Unmarshal(ch.Set[k], &lib) != nil {
+				continue
+			}
+			lib = store.NormalizeLocalLibrary(lib)
+			if librarySyncKey(lib.ID) != k || lib.Name == "" {
+				continue
+			}
+			found := false
+			for j := range out {
+				if out[j].ID == lib.ID {
+					out[j] = lib
+					found = true
+					break
+				}
+			}
+			if !found {
+				out = append(out, lib)
+			}
+		}
+		st.Libraries = out
+	})
+	for _, id := range removedIDs {
+		c.a.libraries().Delete(id)
+	}
 	c.refresh()
 	return nil
 }

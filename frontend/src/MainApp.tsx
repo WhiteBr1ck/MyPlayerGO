@@ -1,4 +1,4 @@
-import React, { Activity, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { Activity, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { DropGuide } from './components/DropGuide';
 import { MediaDetail } from './components/MediaDetail';
 import { closeLocalDetail, openLocalDetail, setDetailPage, useLocalDetail } from './lib/detail';
@@ -24,6 +24,9 @@ import { IptvView } from './views/IptvView';
 import { SettingsView } from './views/SettingsView';
 import { MediaServerView } from './views/MediaServerView';
 import { ServerEditor } from './components/ServerEditor';
+
+const LocalLibraryView = React.lazy(() => import('./views/LocalLibraryView'));
+const LocalLibraryEditor = React.lazy(() => import('./components/LocalLibraryEditor'));
 import { SyncServerDeleteSheet } from './components/SyncServerDeleteSheet';
 import { AddShortcutModal } from './components/MountModals';
 import { PlayerWindow } from './components/player/PlayerWindow';
@@ -40,7 +43,7 @@ import { AgentHost } from './components/AgentHost';
 import { OnboardingHost } from './components/Onboarding';
 import { t, useT } from './i18n';
 import { isLinux, modKbd } from './lib/bridge';
-import type { HomeStyle, MountServer } from './types/app';
+import type { HomeStyle, LocalLibrary, MountServer } from './types/app';
 
 /** The home page's title doubles as its style switch: the app's own
  * dropdown (the same Popover and rows as every Select), under the title. */
@@ -94,9 +97,9 @@ const HomeStylePicker: React.FC<{ value: HomeStyle; onChange: (id: HomeStyle) =>
   );
 };
 
-const Header: React.FC = () => {
+const Header: React.FC<{ onAddLibrary: () => void }> = ({ onAddLibrary }) => {
   const t = useT();
-  const { nav, servers, shortcuts, pins, settings, resolvedTheme, updateSettings, openLocalFilePicker, pickAndAddShortcut, isDesktop, playRawPath } = useApp();
+  const { nav, servers, shortcuts, libraries, pins, settings, resolvedTheme, updateSettings, openLocalFilePicker, pickAndAddShortcut, isDesktop, playRawPath } = useApp();
   const accentBtn = useRef<HTMLButtonElement | null>(null);
   const [accentOpen, setAccentOpen] = useState(false);
   // Open: a local file, or a network video by its address.
@@ -124,13 +127,14 @@ const Header: React.FC = () => {
     if (nav === 'iptv') return t('iptv.nav');
     if (nav === 'search') return t('nav.search');
     if (nav === 'settings') return t('nav.settings');
+    if (nav.startsWith('library:')) return libraries.find((l) => l.id === nav.slice(8))?.name ?? t('common.library');
     if (nav.startsWith('server:')) return servers.find((s) => s.id === nav.slice(7))?.name ?? t('common.server');
     if (nav.startsWith('shortcut:')) return shortcuts.find((s) => s.id === nav.slice(9))?.name ?? t('common.folder');
     if (nav.startsWith('pin:')) return pins.find((p) => p.id === nav.slice(4))?.name ?? t('common.folder');
     if (nav.startsWith('browse:sc~')) return shortcuts.find((s) => s.id === nav.slice(10).split(':')[0])?.name ?? t('common.folder');
     if (nav.startsWith('browse:')) return servers.find((s) => s.id === nav.slice(7).split(':')[0])?.name ?? t('common.server');
     return '';
-  }, [nav, servers, shortcuts, pins, t]);
+  }, [nav, servers, shortcuts, libraries, pins, t]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -212,6 +216,15 @@ const Header: React.FC = () => {
             }}
           >
             {t('header.openUrl')}
+          </MenuItem>
+          <MenuItem
+            leading={<Icon name="library-plus" size={15} />}
+            onClick={() => {
+              setOpenMenu(false);
+              onAddLibrary();
+            }}
+          >
+            {t('nav.newLibrary')}
           </MenuItem>
           <MenuItem
             leading={<Icon name="folder-plus" size={15} />}
@@ -305,7 +318,7 @@ class PageBoundary extends React.Component<{ resetKey: string; children: React.R
 const serverPage = (nav?: string) => Boolean(nav && /^(server|pin|browse):/.test(nav));
 
 /** One of the kept pages, with the film page open over it. */
-const PageStage: React.FC<{ page: Page; from?: string; shown: boolean; onOpenAddServer: () => void; onEditServer: (s: MountServer) => void }> = ({ page, from, shown, onOpenAddServer, onEditServer }) => {
+const PageStage: React.FC<{ page: Page; from?: string; shown: boolean; onOpenAddServer: () => void; onAddLibrary: () => void; onEditServer: (s: MountServer) => void; onEditLibrary: (lib: LocalLibrary) => void }> = ({ page, from, shown, onOpenAddServer, onAddLibrary, onEditServer, onEditLibrary }) => {
   const { pins, servers, isDesktop } = useApp();
   const nav = page.nav;
   const isMS = (id: string) => {
@@ -329,7 +342,7 @@ const PageStage: React.FC<{ page: Page; from?: string; shown: boolean; onOpenAdd
   const kept = useRef(false);
   if (!shown) kept.current = true;
   let view: React.ReactNode = null;
-  if (nav === 'home') view = <HomeView onOpenAddServer={onOpenAddServer} />;
+  if (nav === 'home') view = <HomeView onOpenAddServer={onOpenAddServer} onAddLibrary={onAddLibrary} />;
   else if (nav === 'servers') view = <ServersView onAdd={onOpenAddServer} onEdit={onEditServer} />;
   else if (nav === 'history') view = <HistoryView />;
   else if (nav === 'favorites') view = <FavoritesView />;
@@ -339,6 +352,18 @@ const PageStage: React.FC<{ page: Page; from?: string; shown: boolean; onOpenAdd
   else if (nav === 'iptv') view = <IptvView />;
   else if (nav === 'search') view = <SearchView />;
   else if (nav === 'settings') view = <SettingsView />;
+  else if (nav.startsWith('library:'))
+    view = (
+      <Suspense
+        fallback={
+          <div className="flex min-h-[50vh] items-center justify-center" style={{ color: 'var(--ink-3)' }}>
+            <span className="spinner anim-fade" style={{ width: 22, height: 22 }} />
+          </div>
+        }
+      >
+        <LocalLibraryView key={nav} libraryId={nav.slice(8)} onEditLibrary={onEditLibrary} />
+      </Suspense>
+    );
   else if (nav.startsWith('server:') && isMS(nav.slice(7))) view = <MediaServerView key={nav} server={msServer(nav.slice(7))} onEditServer={onEditServer} />;
   else if (nav.startsWith('server:')) view = <BrowserView key={nav} kind="server" targetId={nav.slice(7)} onEditServer={onEditServer} />;
   else if (nav.startsWith('shortcut:')) view = <BrowserView key={nav} kind="shortcut" targetId={nav.slice(9)} onEditServer={onEditServer} />;
@@ -373,7 +398,7 @@ const PageStage: React.FC<{ page: Page; from?: string; shown: boolean; onOpenAdd
 };
 
 /** The pages one came through: the last is shown, the others wait as they were left. */
-const ViewStage: React.FC<{ onOpenAddServer: () => void; onEditServer: (s: MountServer) => void }> = (props) => {
+const ViewStage: React.FC<{ onOpenAddServer: () => void; onAddLibrary: () => void; onEditServer: (s: MountServer) => void; onEditLibrary: (lib: LocalLibrary) => void }> = (props) => {
   const { pages, goBack, media, isDesktop, history } = useApp();
   useBaseBack(goBack);
   const top = pages[pages.length - 1];
@@ -417,7 +442,7 @@ const ViewStage: React.FC<{ onOpenAddServer: () => void; onEditServer: (s: Mount
 };
 
 const Shell: React.FC = () => {
-  const { isDesktop, settings, player, toast, booted } = useApp();
+  const { isDesktop, settings, player, toast, booted, setNav } = useApp();
   const { servers } = useApp();
   const [editor, setEditor] = useState<{ open: boolean; server: MountServer | null }>(() => {
     const p = !isDesktop ? new URLSearchParams(window.location.search).get('editor') : null;
@@ -425,6 +450,15 @@ const Shell: React.FC = () => {
     if (p) return { open: true, server: servers.find((s) => s.id === p) ?? null };
     return { open: false, server: null };
   });
+  const [libEditor, setLibEditor] = useState<{ open: boolean; library: LocalLibrary | null; seed?: Partial<LocalLibrary> }>({
+    open: false,
+    library: null,
+  });
+  const [libEditorMounted, setLibEditorMounted] = useState(false);
+  const openLibEditor = (next: { library: LocalLibrary | null; seed?: Partial<LocalLibrary> }) => {
+    setLibEditorMounted(true);
+    setLibEditor({ open: true, ...next });
+  };
   const [addShortcutOpen, setAddShortcutOpen] = useState(false);
   const isFloating = !isDesktop && settings.windowFrameMode === 'floating';
 
@@ -449,14 +483,23 @@ const Shell: React.FC = () => {
           transition: 'opacity var(--dur-4) var(--ease-out)',
         }}
       >
-        <Sidebar onEditServer={(s) => setEditor({ open: true, server: s })} />
+        <Sidebar
+          onEditServer={(s) => setEditor({ open: true, server: s })}
+          onAddLibrary={(seed) => openLibEditor({ library: null, seed })}
+          onEditLibrary={(library) => openLibEditor({ library })}
+        />
         <div className="flex min-w-0 flex-1 py-2 pr-2">
           <main className="surface-canvas relative flex min-w-0 flex-1 flex-col overflow-hidden">
-            <Header />
+            <Header onAddLibrary={() => openLibEditor({ library: null })} />
             {/* A page's own bar under the top bar (a media server's tabs): it
                 floats with it, above the blur. */}
             <div id="chrome-sub" className="pointer-events-none absolute inset-x-0 top-[58px] z-30 [&>*]:pointer-events-auto" />
-            <ViewStage onOpenAddServer={() => setEditor({ open: true, server: null })} onEditServer={(s) => setEditor({ open: true, server: s })} />
+            <ViewStage
+              onOpenAddServer={() => setEditor({ open: true, server: null })}
+              onAddLibrary={() => openLibEditor({ library: null })}
+              onEditServer={(s) => setEditor({ open: true, server: s })}
+              onEditLibrary={(library) => openLibEditor({ library })}
+            />
           </main>
         </div>
       </div>
@@ -470,6 +513,19 @@ const Shell: React.FC = () => {
       )}
 
       <ServerEditor open={editor.open} server={editor.server} onClose={() => setEditor((e) => ({ ...e, open: false }))} />
+      {libEditorMounted && (
+        <Suspense fallback={null}>
+          <LocalLibraryEditor
+            open={libEditor.open}
+            library={libEditor.library}
+            seed={libEditor.seed}
+            onClose={() => setLibEditor((e) => ({ ...e, open: false }))}
+            onSaved={(saved) => {
+              if (!libEditor.library) setNav(`library:${saved.id}`);
+            }}
+          />
+        </Suspense>
+      )}
       <SyncServerDeleteSheet />
       <MediaInfoSheet />
       <MatchSheet />
@@ -505,6 +561,7 @@ const NativeMenuGuard: React.FC = () => {
   }, [menu]);
   return null;
 };
+
 
 export const MainApp: React.FC = () => (
   <AppProvider>

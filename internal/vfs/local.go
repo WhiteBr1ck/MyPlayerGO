@@ -122,6 +122,25 @@ func IsVideoFile(name string) bool {
 
 var yearRe = regexp.MustCompile(`\b(19\d{2}|20\d{2})\b`)
 
+// extractYearFromName extracts a plausible release year from a filename while
+// ignoring catalog/serial codes like "DEMO-2009-CD1" or "DEMO-1944" where a
+// hyphen directly joins an ASCII letter prefix to a 4-digit number.
+func extractYearFromName(name string) int {
+	for _, loc := range yearRe.FindAllStringSubmatchIndex(name, -1) {
+		start := loc[2]
+		if start >= 2 && name[start-1] == '-' {
+			prev := name[start-2]
+			if (prev >= 'A' && prev <= 'Z') || (prev >= 'a' && prev <= 'z') {
+				continue
+			}
+		}
+		if y, err := strconv.Atoi(name[loc[2]:loc[3]]); err == nil {
+			return y
+		}
+	}
+	return 0
+}
+
 var paletteThemes = []PosterTheme{
 	{Base: "#171514", Mid: "#4d2b18", Accent: "#d97736", Highlight: "#f7c58a", Motif: "beam"},
 	{Base: "#121820", Mid: "#2c465d", Accent: "#7ea8be", Highlight: "#e6eff4", Motif: "wave"},
@@ -213,10 +232,7 @@ func BuildMediaItemFromPath(fullPath, displayName string, size int64, serverID, 
 		audio = "AAC"
 	}
 
-	year := 0
-	if m := yearRe.FindStringSubmatch(displayName); len(m) == 2 {
-		year, _ = strconv.Atoi(m[1])
-	}
+	year := extractYearFromName(displayName)
 
 	kind := "movie"
 	if strings.Contains(lower, "s0") || strings.Contains(lower, "e0") || strings.Contains(lower, "ep") {
@@ -305,10 +321,13 @@ func ScanLocalDir(root, shortcutID string) ([]MediaItem, error) {
 			return nil
 		}
 		var sz int64
+		var mod int64
 		if fi, err := d.Info(); err == nil {
 			sz = fi.Size()
+			mod = fi.ModTime().UnixMilli()
 		}
 		m := BuildMediaItemFromPath(p, d.Name(), sz, "local", shortcutID, "", false)
+		m.ModTime = mod
 		if rel, err := filepath.Rel(root, filepath.Dir(p)); err == nil {
 			m.Dir = "/" + strings.TrimPrefix(filepath.ToSlash(rel), ".")
 		}

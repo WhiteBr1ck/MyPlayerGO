@@ -822,10 +822,12 @@ func (j *calShow) readLibrary() {
 	for _, f := range j.files {
 		want[f.server+"|"+f.path] = true
 	}
-	lib := map[string]vfs.MediaItem{}
+	lib := j.c.a.localLibraryMediaByPath(want)
 	for _, m := range j.c.a.GetCachedLibrary() {
 		if k := m.ServerID + "|" + m.Path; want[k] {
-			lib[k] = m
+			if _, exists := lib[k]; !exists {
+				lib[k] = m
+			}
 		}
 	}
 	j.set(func() { j.lib = lib })
@@ -1110,7 +1112,10 @@ func (j *calShow) view() (CalendarShow, bool) {
 		return x.item.SizeBytes > y.item.SizeBytes
 	}
 	add := func(s CalendarSource, pick map[int]choice) {
-		s.Key, s.Episodes = s.ServerID, map[int]vfs.MediaItem{}
+		if s.Key == "" {
+			s.Key = s.ServerID
+		}
+		s.Episodes = map[int]vfs.MediaItem{}
 		for n, x := range pick {
 			s.Episodes[n] = x.item
 			s.PlayedAt = max(s.PlayedAt, x.played)
@@ -1120,6 +1125,7 @@ func (j *calShow) view() (CalendarShow, bool) {
 		}
 	}
 	picks := map[string]map[int]choice{}
+	libPicks := map[string]map[int]choice{}
 	for _, f := range j.files {
 		ep := at(f.ref)
 		if ep == nil {
@@ -1135,11 +1141,27 @@ func (j *calShow) view() (CalendarShow, bool) {
 			item = a.fileItem(st, f, j.sizes[f.key])
 		}
 		x := choice{item, h.PlayedAt, known}
+		if f.server == "local" {
+			if owner, ok := a.libraryForLocalPath(f.path); ok {
+				if libPicks[owner.ID] == nil {
+					libPicks[owner.ID] = map[int]choice{}
+				}
+				if was, ok := libPicks[owner.ID][ep.Ep]; !ok || better(x, was) {
+					libPicks[owner.ID][ep.Ep] = x
+				}
+				continue
+			}
+		}
 		if picks[f.server] == nil {
 			picks[f.server] = map[int]choice{}
 		}
 		if was, ok := picks[f.server][ep.Ep]; !ok || better(x, was) {
 			picks[f.server][ep.Ep] = x
+		}
+	}
+	for _, lib := range st.Libraries {
+		if pick := libPicks[lib.ID]; len(pick) > 0 {
+			add(CalendarSource{Key: "lib:" + lib.ID, Kind: "local", Name: lib.Name, Protocol: "本地", ServerID: "local"}, pick)
 		}
 	}
 	add(CalendarSource{Kind: "local", Name: i18n.T("calendar.thisPC"), Protocol: "本地", ServerID: "local"}, picks["local"])

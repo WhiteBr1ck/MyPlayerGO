@@ -34,7 +34,8 @@ import { useItemMenus } from './menus';
 import { DownloadRing } from './DownloadControls';
 import { getDesktopPlatform, isLinux } from '../lib/bridge';
 import { downloadsSummary, useDownloadSelect } from '../lib/downloads';
-import type { MainNavId, MountServer, SidebarEntry } from '../types/app';
+import type { LocalLibrary, MainNavId, MountServer, SidebarEntry } from '../types/app';
+import { libraryTypeIcon } from '../lib/libraryIcons';
 import logoDark from '../assets/brand/logo-dark.png';
 import logoLight from '../assets/brand/logo-light.png';
 import { isCloudAccount } from '../lib/syncLocation';
@@ -43,6 +44,8 @@ import { sidebarEntries, withShown } from '../lib/sidebarEntries';
 
 interface SidebarProps {
   onEditServer: (s: MountServer) => void;
+  onAddLibrary: (seed?: Partial<LocalLibrary>) => void;
+  onEditLibrary: (lib: LocalLibrary) => void;
 }
 
 /** The app's logo in the theme's variant, as macOS icons do: the light
@@ -76,7 +79,7 @@ const DownloadsNavMark: React.FC = () => {
   ) : null;
 };
 
-export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
+export const Sidebar: React.FC<SidebarProps> = ({ onEditServer, onAddLibrary, onEditLibrary }) => {
   const t = useT();
   const {
     nav,
@@ -85,6 +88,11 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
     setSidebarCollapsed,
     servers,
     shortcuts,
+    libraries,
+    libraryStatuses,
+    scanLocalLibrary,
+    scrapeLocalLibrary,
+    deleteLocalLibrary,
     profiles,
     activeProfile,
     setActiveProfileId,
@@ -152,6 +160,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
       .map((x, i) => ({ x, i, r: rank.get(key(x)) ?? Number.POSITIVE_INFINITY }))
       .sort((a, b) => a.r - b.r || a.i - b.i)
       .map((e) => e.x);
+  const pinnedLibraries = ordered(
+    libraries.filter((l) => l.pinned),
+    (l) => `library:${l.id}`,
+  );
   const pinned = ordered(
     servers.filter((s) => s.pinned),
     (s) => `server:${s.id}`,
@@ -161,9 +173,10 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
     [...pins.map((p) => ({ key: `pin:${p.id}`, pin: p })), ...shortcuts.map((sc) => ({ key: `shortcut:${sc.id}`, sc }))],
     (f) => f.key,
   );
+  const libraryKeys = pinnedLibraries.map((l) => `library:${l.id}`);
   const serverKeys = pinned.map((s) => `server:${s.id}`);
   const folderKeys = folders.map((f) => f.key);
-  const orderKey = [...serverKeys, ...folderKeys].join('|');
+  const orderKey = [...libraryKeys, ...serverKeys, ...folderKeys].join('|');
   // The app's own entries, of which the user may hide and move any.
   const hidden = settings.sidebarHide ?? [];
   const allMain = sidebarEntries(settings.sidebarMain);
@@ -173,11 +186,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
     if (group === 'main') updateSettings({ sidebarMain: withShown(allMain.map((e) => e.id), keys as SidebarEntry[]) });
     else savePinOrder(group, keys);
   };
-  const savePinOrder = (group: string, keys: string[]) => saveSidebarOrder(group === 'servers' ? [...keys, ...folderKeys] : [...serverKeys, ...keys]);
+  const savePinOrder = (group: string, keys: string[]) =>
+    saveSidebarOrder(
+      group === 'libraries'
+        ? [...keys, ...serverKeys, ...folderKeys]
+        : group === 'servers'
+          ? [...libraryKeys, ...keys, ...folderKeys]
+          : [...libraryKeys, ...serverKeys, ...keys],
+    );
   const reorderProps = useSidebarReorder(listRef, commitOrder);
   // 上移 / 下移 / 移到最前, for those who don't drag (and the keyboard).
-  const moveEntries = (group: 'main' | 'servers' | 'folders', key: string): MenuEntry[] => {
-    const keys = group === 'main' ? mainKeys : group === 'servers' ? serverKeys : folderKeys;
+  const moveEntries = (group: 'main' | 'libraries' | 'servers' | 'folders', key: string): MenuEntry[] => {
+    const keys = group === 'main' ? mainKeys : group === 'libraries' ? libraryKeys : group === 'servers' ? serverKeys : folderKeys;
     const i = keys.indexOf(key);
     const move = (to: number) => {
       const next = keys.slice();
@@ -360,6 +380,48 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
             {/* {item('search', t('nav.search'), 'search')} */}
           </div>
 
+          {/* Local Media Libraries */}
+          <>
+            {section(t('nav.localLibraries'), { label: t('nav.newLibrary'), onClick: () => onAddLibrary() })}
+            <div className="space-y-[2px]">
+              {pinnedLibraries.map((lib) => {
+                const st = libraryStatuses[lib.id];
+                const trailingNode = st?.running ? (
+                  <span className="spinner shrink-0" style={{ width: 12, height: 12, color: 'var(--accent-ink)' }} />
+                ) : (
+                  count(st?.unitCount ?? 0)
+                );
+                return (
+                  <div key={lib.id} {...reorderProps('libraries', `library:${lib.id}`)}>
+                    {item(`library:${lib.id}`, lib.name, libraryTypeIcon(lib.type), trailingNode, undefined, () => [
+                      { label: t('common.open'), icon: 'folder-open', onSelect: () => setNav(`library:${lib.id}`) },
+                      { type: 'sep' },
+                      { label: t('localLib.scan'), icon: 'rotate-cw', onSelect: () => void scanLocalLibrary(lib.id, false) },
+                      { label: t('localLib.fullScan'), icon: 'sync', onSelect: () => void scanLocalLibrary(lib.id, true) },
+                      { label: t('localLib.scrapeUnmatched'), icon: 'wand', disabled: lib.scrape?.mode === 'off', onSelect: () => void scrapeLocalLibrary(lib.id, false) },
+                      { label: t('localLib.rescrapeAll'), icon: 'sync', disabled: lib.scrape?.mode === 'off', onSelect: () => void scrapeLocalLibrary(lib.id, true) },
+                      { type: 'sep' },
+                      { label: t('localLib.edit'), icon: 'pencil', onSelect: () => onEditLibrary(lib) },
+                      { label: t('localLib.remove'), icon: 'trash', danger: true, onSelect: () => void deleteLocalLibrary(lib.id) },
+                      ...moveEntries('libraries', `library:${lib.id}`),
+                    ])}
+                  </div>
+                );
+              })}
+              {pinnedLibraries.length === 0 && !collapsed && (
+                <button
+                  type="button"
+                  onClick={() => onAddLibrary()}
+                  className="app-no-drag ease-ui flex h-[34px] w-full items-center gap-2.5 rounded-[11px] px-3 text-left hover:bg-[var(--row-hover)]"
+                  style={{ color: 'var(--ink-3)' }}
+                >
+                  <Icon name="library-plus" size={16} still />
+                  <span className="t-xs font-medium">{t('nav.newLibrary')}</span>
+                </button>
+              )}
+            </div>
+          </>
+
           {/* Network shares: the servers the user pinned; no placeholder when empty. */}
           {pinned.length > 0 && (
             <>
@@ -411,6 +473,18 @@ export const Sidebar: React.FC<SidebarProps> = ({ onEditServer }) => {
                       : sc &&
                         item(`shortcut:${sc.id}`, sc.name, 'folder', count(sc.itemCount), undefined, () =>
                           menus.folder({ kind: 'shortcut', serverId: sc.id, path: '/', name: sc.name, open: () => setNav(`shortcut:${sc.id}`) }, [
+                            {
+                              label: t('localLib.convertFromShortcut'),
+                              icon: 'library-plus',
+                              onSelect: () =>
+                                onAddLibrary({
+                                  name: sc.name,
+                                  type: 'mixed',
+                                  folders: [sc.path],
+                                  pinned: true,
+                                  showOnHome: true,
+                                }),
+                            },
                             { label: t('nav.removeFolder'), icon: 'trash', danger: true, onSelect: () => removeShortcut(sc.id) },
                             ...moveEntries('folders', key),
                           ]),

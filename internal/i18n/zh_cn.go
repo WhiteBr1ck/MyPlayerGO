@@ -111,6 +111,10 @@ var zhCN = map[string]string{
 	// API / Service errors
 	"svc.err.serverNotFound":        "服务器不存在",
 	"svc.err.folderNotFound":        "文件夹不存在",
+	"svc.err.libraryNotFound":       "媒体库不存在",
+	"svc.err.libraryNameRequired":   "请填写媒体库名称",
+	"svc.err.libraryShowNotFound":   "找不到这部剧集",
+	"svc.err.libraryRootInvalid":    "目录不存在或不在该媒体库中",
 	"svc.err.notMediaServer":        "这不是 Jellyfin、Emby、Plex 或飞牛影视服务器",
 	"svc.err.webUrlOnly":            "只能打开网页地址",
 	"svc.err.syncHostRequired":      "请填写同步服务器的地址",
